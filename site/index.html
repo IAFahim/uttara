@@ -20,7 +20,7 @@
         <p>OPEN WORLD · STREET ATLAS</p>
       </div>
       <nav class="modes" aria-label="View mode">
-        <button type="button" data-mode="orbit" aria-pressed="true">Flyover</button>
+        <button type="button" data-mode="orbit" aria-pressed="true">Aerial</button>
         <button type="button" data-mode="street" aria-pressed="false">Street</button>
         <button type="button" data-mode="map" aria-pressed="false">2D</button>
       </nav>
@@ -38,9 +38,10 @@
           <div><b id="sectorsCount">…</b><span>sector labels</span></div>
         </div>
         <button id="streetTour" class="quiet tool street-tour" type="button" hidden>Explore near Zam Zam Tower</button>
+        <button id="flyoverTour" class="quiet tool street-tour" type="button" hidden>Under Kalshi Flyover</button>
       </section>
       <section class="card route-card">
-        <label for="search">Find a sector or road</label>
+        <label for="search">Find a sector, road or shop</label>
         <input id="search" type="search" placeholder="Search mapped names" autocomplete="off" spellcheck="false">
         <div id="results" aria-live="polite" class="results"></div>
       </section>

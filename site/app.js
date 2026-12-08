@@ -399,6 +399,16 @@ try{
     show($('streetTour'),true)
     $('streetTour').addEventListener('click',()=>{setMode('street');jump(coordinate(zam));select(zam,'Mapped landmark');if(matchMedia('(max-width:680px)').matches)togglePanel(false)})
   }
+  const kalshi=world.roads.find(f=>f.bridge&&/kalshi flyover/i.test(f.name??''))
+  if(kalshi&&state.ctl&&$('flyoverTour')){
+    const at=[-250.5,-3001.6]
+    show($('flyoverTour'),true)
+    $('flyoverTour').addEventListener('click',()=>{
+      setMode('street');jump(at);state.ctl.focus?.(...at,{street:true,lookAt:[-257.8,-3002.3]})
+      select(kalshi,'Mapped flyover')
+      if(matchMedia('(max-width:680px)').matches)togglePanel(false)
+    })
+  }
   $('exportEdits').disabled=Object.keys(state.edits).length===0
   show($('startup'),false)
   fetch('./data/block-audit.json').then(r=>r.ok?r.json():null).then(d=>{
