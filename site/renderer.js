@@ -17,6 +17,7 @@ export async function createUttaraRenderer(canvas,options){
  const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
  const mod=await import('./modules.js').catch(()=>null),model=makeFeatures(world,mod?.architectureProfile),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
+ const realShops=options.streetEvidence?.byBuilding??new Map();
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;
  let eye=[0,0,0],fwd=[0,0,-1],right=[1,0,0],up=[0,1,0],aspect=1;
@@ -38,7 +39,7 @@ export async function createUttaraRenderer(canvas,options){
   const candidates=new Set(),inStreet=mode==='street',radius=inStreet?118:145,px0=(Math.floor(x/35)+.5)*35,pz0=(Math.floor(n/35)+.5)*35,canProfile=!!mod.architectureProfile;
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
-  for(const o of sorted.filter(o=>o.art?.kind!=='mapped-shell').slice(0,inStreet?45:37)){
+  for(const o of sorted.filter(o=>o.art?.kind!=='mapped-shell'||realShops.has(o.id)).slice(0,inStreet?45:37)){
    const p=o.rr[0],out=polygonArea(p)>0?1:-1,{min,h,levels}=buildingMeasures(o),edges=[];
    for(let j=0;j<p.length;j++){
     const a=p[j],b=p[(j+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<3.6||len>140)continue;const px=(a[0]+b[0])/2,pz=(a[1]+b[1])/2,nx=dz/len*out,nn=-dx/len*out,eyeside=(px0-px)*nx+(pz0-pz)*nn;
@@ -46,11 +47,14 @@ export async function createUttaraRenderer(canvas,options){
     const wanted=facesRoad?clamp(faceDistance-road.width*.5-.85,0,1.6):.22, clearance=facadeClearance(model,o,px,pz,nx,nn,len,wanted);if(clearance===0&&wanted>0)continue;const clear=facesRoad?clearance:0;edges.push({x:px,z:pz,len,yaw:Math.atan2(nx,nn),j,clear,faceDistance,roadClass:facesRoad?road.road.f.highway:null,rank:len+(facesRoad?25:0)+(eyeside>0?10:0)});
    }
    edges.sort((a,b)=>b.rank-a.rank||a.j-b.j);
-   const first=edges[0];if(!first)continue;
-   const profile=mod.architectureProfile?.(o.f,{area:o.area,roadClass:first.roadClass,roadDistance:first.faceDistance});
+   const shops=realShops.get(o.id);
+   const first=shops?edges.find(e=>e.roadClass&&e.faceDistance<=30&&e.clear>=.18)??edges[0]:edges[0];
+   if(!first)continue;
+   const profile=mod.architectureProfile?.(o.f,{area:o.area,roadClass:first.roadClass,roadDistance:first.faceDistance,shops});
    const lod=Math.hypot(o.cx-px0,o.cn-pz0)<67&&inStreet?2:1;
-   for(const e of edges.slice(0,inStreet?2:1)){
-    const sideProfile=mod.architectureProfile?.(o.f,{area:o.area,roadClass:e.roadClass,roadDistance:e.faceDistance});
+   const chosen=shops?[first,...edges.filter(e=>e!==first)].slice(0,inStreet?2:1):edges.slice(0,inStreet?2:1);
+   for(const e of chosen){
+    const sideProfile=e===first?profile:mod.architectureProfile?.(o.f,{area:o.area,roadClass:e.roadClass,roadDistance:e.faceDistance});
     mod.emitDetail(canProfile?'uttara-facade':'facade',{x:e.x,z:e.z,y:min,id:o.id+'-'+e.j,yaw:e.yaw,width:e.len,height:h-min,levels,lod,profile:sideProfile,clearance:e.clear,windows:false,variant:['retail','commercial'].includes(o.f.type)?'retail':null},q=>{if(!canProfile&&q.part.startsWith('window-'))return;m.box(q)})
    }
    if(canProfile)mod.emitDetail('uttara-roof',{id:o.id,x:o.cx,z:o.cn,y:0,yaw:first.yaw,height:h,profile,footprint:p,holes:o.rr.slice(1),lod:inStreet?lod-1:lod},q=>m.box(q))
