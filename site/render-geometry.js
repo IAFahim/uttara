@@ -1,7 +1,7 @@
 import earcut from './vendor/earcut.js';
 import {prepareFlyovers,drawFlyover} from './flyover.js';
 import {prepareStreetGeometry,drawStreetCorners,walkRoadSections} from './road-junctions.js';
-export const palette={ground:[175,159,125],asphalt:[52,59,62],concrete:[184,178,161],stone:[170,157,132],brick:[174,112,84],glass:[62,99,108],metal:[115,132,135],green:[120,146,96],leaf:[78,117,82],trunk:[100,83,64],paint:[224,218,189],light:[248,216,149],water:[60,128,138],dark:[76,75,70],gold:[192,155,98],roof:[137,141,131],mud:[133,102,72],cream:[210,198,170],aqua:[153,181,168],rose:[190,152,128],white:[224,222,200],sand:[196,169,119],moss:[91,111,72],shutter:[115,136,113],grille:[94,109,101],terracotta:[160,100,77],bluegray:[125,146,143],plaster:[195,182,154]};
+export const palette={ground:[175,159,125],asphalt:[52,59,62],concrete:[184,178,161],stone:[170,157,132],brick:[174,112,84],glass:[62,99,108],metal:[115,132,135],green:[120,146,96],leaf:[78,117,82],trunk:[100,83,64],paint:[224,218,189],light:[248,216,149],water:[60,128,138],dark:[76,75,70],gold:[192,155,98],roof:[137,141,131],mud:[133,102,72],cream:[210,198,170],aqua:[153,181,168],rose:[190,152,128],white:[224,222,200],sand:[196,169,119],moss:[91,111,72],shutter:[115,136,113],grille:[94,109,101],terracotta:[160,100,77],bluegray:[125,146,143],plaster:[195,182,154],oxide:[193,91,55]};
 const keys=Object.keys(palette);
 export const swatch=k=>Math.max(0,keys.indexOf(k));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),mod=(v,n)=>(v%n+n)%n;
