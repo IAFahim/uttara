@@ -1,3 +1,5 @@
+import {emitAlternateCityFacade} from './city-facade-alternate.js'
+import {emitInferredShallowFrontage} from './architecture-shallow-bd.js'
 import {residentialForm,emitResidentialFacade} from './architecture-residential-bd.js'
 import {emitDetail} from './modules.js'
 import {stableFacadeEdges} from './facade-placement.js'
@@ -30,11 +32,12 @@ export function cityFacadeEdges(model,o){
   return edges
 }
 
-export function emitCityFacades(model,o,{context=true,shops,detailed=true}={},emitBox){
+export function emitCityFacades(model,o,{context=true,shops,detailed=true,shallow=true,alternate=true}={},emitBox){
   if(o.art?.photoPlaced)return {parts:0,estimateParts:0}
   const {min,h,levels}=buildingMeasures(o),height=h-min,edges=cityFacadeEdges(model,o)
   const base=o.art??architectureProfile(o.f),form=residentialForm(o.f,{context,area:o.area,height,levels,profile:base})
-  if(!edges.length||(!form&&!shops?.length&&base.kind==='mapped-shell'))return {parts:0,estimateParts:0}
+  const shallowFallback=()=>{const n=shallow?emitInferredShallowFrontage(model,o,{context,shops,detailed,existingParts:0},emitBox):0;return {parts:n,estimateParts:n}}
+  if(!edges.length||(!form&&!shops?.length&&base.kind==='mapped-shell'))return shallowFallback()
   const best=stableFacadeEdges(edges,!!shops?.length||!!form,detailed?2:1)
   let parts=0,estimateParts=0
   for(let j=0;j<best.length;j++){
@@ -48,5 +51,9 @@ export function emitCityFacades(model,o,{context=true,shops,detailed=true}={},em
       parts+=emitDetail('uttara-facade',s,emitBox)
     }
   }
-  return {parts,estimateParts}
+  if(!parts&&context&&alternate){
+    const n=emitAlternateCityFacade(o,edges,best[0],{model,form,min,h,levels,shops,detailed,priorParts:parts},emitBox)
+    if(n)return {parts:n,estimateParts:n}
+  }
+  return parts?{parts,estimateParts}:shallowFallback()
 }
