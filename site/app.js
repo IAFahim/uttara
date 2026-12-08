@@ -1,5 +1,6 @@
 import { readOverrides } from './world-contract.js'
 import { makeAudit } from './audit.js'
+import { indexStreetEvidence, describeMappedHeight } from './street-evidence.js'
 const $ = (id) => document.getElementById(id)
 const text = (id, value) => { $(id).textContent = value }
 const show = (node, yes) => { node.hidden = !yes }
@@ -90,8 +91,9 @@ function select(f,type=null) {
   if (!f) { drawMini();return }
   const id=keyOf(f)
   const isRoad=state.roadKeys?.has(id) || Boolean(f.highway) || type==='Road'
-  text('selType',type || (isRoad ? 'MAPPED ROAD' : 'MAPPED FEATURE'))
-  text('selName',named(f)?f.name:(isRoad?'Unnamed '+classify(f).replaceAll('_',' '):'Mapped feature'))
+  const isBuilding=!isRoad&&Array.isArray(pts(f))&&pts(f).length>=3&&typeof f.heightSource==='string'
+  text('selType',type || (isRoad ? 'MAPPED ROAD' : isBuilding ? 'MAPPED BUILDING OUTLINE' : 'MAPPED FEATURE'))
+  text('selName',named(f)?f.name:(isRoad?'Unnamed '+classify(f).replaceAll('_',' '):isBuilding?'Unnamed building':'Mapped feature'))
   const osm=$('osmFeature')
   if(osm){
     const part=String(f.osmId??keyOf(f)).match(/^([wnr])(\d+)(?::|$)/)
@@ -103,7 +105,12 @@ function select(f,type=null) {
     facts.push(classify(f).replaceAll('_',' '))
     if (Number.isFinite(Number(f.width))&&Number(f.width)>0) facts.push('~'+Math.round(Number(f.width))+' m wide')
     if (f.bridge) facts.push('bridge layer')
-  } else if (Number.isFinite(Number(f.height))&&Number(f.height)>0) facts.push('~'+Math.round(Number(f.height))+' m high')
+  } else if(isBuilding){
+    const height=describeMappedHeight(f)
+    if(height)facts.push(height)
+    const shops=state.streetEvidence?.byBuilding.get(id)?.length??0
+    if(shops)facts.push(shops===1?'1 mapped shop':shops+' mapped shops')
+  }
   if (id) facts.push('ID '+id)
   text('selSummary',facts.join(' · ') || 'Named point in the map dataset')
   show($('surfaceControls'),Boolean(isRoad&&id))
@@ -347,6 +354,7 @@ window.addEventListener('resize',()=>{drawMini();drawMain()})
 if(matchMedia('(max-width:680px)').matches)togglePanel(false)
 
 try{
+  const streetRequest=fetch('./data/street-evidence.json').then(r=>r.ok?r.json():null).catch(()=>null)
   const r=await fetch('./data/world.json')
   if(!r.ok)throw new Error('Map data is unavailable.')
   const world=await r.json()
@@ -361,6 +369,7 @@ try{
   world._major=world.roads.filter(f=>upper.has(classify(f)))
   world._minor=world.roads.filter(f=>!upper.has(classify(f)))
   state.world=world
+  state.streetEvidence=indexStreetEvidence(await streetRequest,world)
   state.roadKeys=new Set(world.roads.map(keyOf).filter(Boolean))
   state.featureKeys=new Map([...world.buildings,...world.landmarks,...world.sectors,...world.roads].map(x=>[keyOf(x),x]).filter(([k])=>k))
   state.items=makeAtlas(world)
@@ -369,7 +378,7 @@ try{
   text('startupText','Building the 3D world…')
   try {
     const r=await import('./renderer.js')
-    const options={textures:textureUrls,onSelect:(f)=>select(featureFrom(f)),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
+    const options={textures:textureUrls,streetEvidence:state.streetEvidence,onSelect:(f)=>select(featureFrom(f)),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
     state.ctl=await r.mount($('world'),world,options)
     if(!state.ctl)throw new Error('Renderer is unavailable')
     state.ctl.setLighting?.(state.light)

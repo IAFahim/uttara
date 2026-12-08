@@ -39,7 +39,7 @@ globalThis.requestAnimationFrame=(f)=>{f(0);return 1}
 globalThis.setInterval=()=>0
 const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
-globalThis.fetch=async(url)=>{assert.equal(url,'./data/world.json');return{ok:true,json:async()=>world}}
+globalThis.fetch=async(url)=>{if(url!=='./data/world.json')return{ok:false};return{ok:true,json:async()=>world}}
 const warn=console.warn
 console.warn=noop
 try{await import('../site/app.js')}finally{console.warn=warn}
