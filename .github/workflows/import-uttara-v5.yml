@@ -1,0 +1,21 @@
+name: Import verified Uttara V5 review branches
+on:
+  push:
+    branches: [support/import-uttara-v5]
+permissions:
+  contents: write
+concurrency:
+  group: uttara-v5-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.repository == 'IAFahim/uttara' && github.ref == 'refs/heads/support/import-uttara-v5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Verify and publish review branches only
+        shell: bash
+        run: bash migration/import.sh
