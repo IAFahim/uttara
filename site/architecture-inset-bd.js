@@ -1,6 +1,6 @@
 import {buildingMeasures,findRoad,polygonArea,swatch} from './render-geometry.js'
 
-const pilotIds=new Set(['w587809868','w593240078','w593250932','w593250933','w593266879','w445344789','w1450322932','w1127330969','w1127330973','w986663086','w989168128','w1039988272'])
+const pilotIds=new Set(['w587809868','w593240078','w593250932','w593250933','w593266879','w445344789','w1450322932','w1127330969','w1127330973','w986663086','w989168128','w1039988272','w988076685'])
 export const hasInsetPilot=id=>pilotIds.has(id)
 const residential=/^(?:yes|house|residential|apartments|terrace|detached|semidetached_house|bungalow)$/
 const street=/^(?:primary|secondary|tertiary|unclassified|residential|service|living_street|pedestrian)(?:_link)?$/
