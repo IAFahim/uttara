@@ -43,12 +43,19 @@ def width(t,k):
     lanes=t.get('lanes','')
     if lanes.isdigit() and 1<=int(lanes)<=16: return int(lanes)*3.2,'lanes-estimate'
     return WIDTH.get(k,5.5) if not k.endswith('_link') else WIDTH.get(k[:-5],8)*.62,'class-estimate'
-def heights(t):
-    tagged=bounded(metric(t.get('height')),0.5,1000)
+def height_facts(t):
+    raw=t.get('height')
+    tagged=bounded(metric(raw),0.5,1000)
     lv=bounded(metric(t.get('building:levels')),0.1,200)
-    if tagged: return round(tagged,1),lv,'height'
-    if lv: return round(lv*3.1,1),lv,'levels-estimate'
-    return {'garage':3.1,'garages':3.1,'shed':3.1,'roof':3.5,'hut':3,'industrial':6,'warehouse':6,'apartments':15.5,'commercial':9.3,'retail':6.2,'hotel':12.4,'house':6.2}.get(t.get('building'),9.3),None,'type-estimate'
+    review=None
+    if tagged is not None:
+        if lv is None or lv<2 or 1.8<=tagged/lv<=8:
+            return round(tagged,1),lv,'height',review
+        review={'reason':'height-level-ratio-outside-1.8-to-8m','osmHeight':raw,'osmHeightM':tagged,'osmLevels':lv}
+    if lv is not None: return round(lv*3.1,1),lv,'levels-estimate',review
+    return {'garage':3.1,'garages':3.1,'shed':3.1,'roof':3.5,'hut':3,'industrial':6,'warehouse':6,'apartments':15.5,'commercial':9.3,'retail':6.2,'hotel':12.4,'house':6.2}.get(t.get('building'),9.3),None,'type-estimate',review
+def heights(t):
+    return height_facts(t)[:3]
 def name(t): return t.get('name:en') or t.get('name') or ''
 def sn(t):
     for s in [t.get('name:en',''),t.get('name',''),t.get('name:bn','')]:
@@ -162,8 +169,9 @@ def build(pbf,gpkg):
             uid=sid if ix==0 else f'{sid}:{ix}'; nm=name(t)
             if sn(t): sector(t,sid,p,body)
             if t.get('building') and t['building'] not in ('no','construction','demolished') and not t.get('building:part'):
-                h,lv,hs=heights(t)
+                h,lv,hs,review=height_facts(t)
                 rec={'id':uid,'osmId':sid,'type':t['building'],'height':h,'heightSource':hs,'levels':lv,**body}
+                if review is not None:rec['heightReview']=review
                 if nm:rec['name']=nm
                 buildings.append(rec)
                 if re.search(r'\bzam\s*zam\b',nm,re.I) and re.search(r'tower',nm,re.I):

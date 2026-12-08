@@ -8,7 +8,7 @@
 | --- | --- |
 | Roads and paths | 3,572 distinct existing mapped OSM highway ways, split into 7,866 intersection-to-intersection or way-end pieces. About 746 km summed over geometries; includes paths and separately mapped carriageways, not unique drivable corridor length. |
 | Road width | 1 segment from an OSM width tag; 470 inferred from lane count; 7,395 from road-class defaults. Map position is not a survey, road width is not a measured carriageway model. |
-| Buildings | 67,067 polygon pieces; only 7 tagged heights and 150 level-derived heights. The other 66,910 heights are display defaults, **not measured storey counts**. Holes are preserved where present. |
+| Buildings | 67,067 polygon pieces; 7 raw tagged heights, of which 4 are accepted. 153 heights are level-derived (including 3 conflicting height tags), and 66,910 are display defaults, **not measured storey counts**. See [height credibility and reference evidence](height-credibility.md). Holes are preserved where present. |
 | Water/green | 292 water polygons, 47 mapped waterway lines, and 62 park/green polygons. No inferred shorelines or seasonal water levels. |
 | Grade | 112 road segments tagged as bridges. Layer/bridge/tunnel tags are relative, not measured elevation. No terrain DEM or measured bridge clearances in this dataset. |
 | Landmark | Two OSM marketplace nodes ~19 m apart named Zam Zam Tower are grouped into one marker retaining both IDs. The marker does not assert an exact tower footprint or link an invented facade. |
