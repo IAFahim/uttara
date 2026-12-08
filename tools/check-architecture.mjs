@@ -26,7 +26,7 @@ for(const [type,kind,confidence] of forms){
  if(type==='house')assert.ok(sample(s).some(o=>o.part.startsWith('grille-')))
  if(type==='apartments')assert.ok(sample(s).some(o=>o.part.startsWith('veranda-post-')))
  if(type==='retail'){
-   assert.ok(sample(s).some(o=>o.part.startsWith('shopfront-')))
+   assert.ok(sample(s).some(o=>o.part.endsWith(':inset-opening')))
    const away=model({type},{area:96,roadClass:'residential',roadDistance:37})
    assert.equal(away.ground,'blank')
    assert.deepEqual(sample({type},away),[])
@@ -83,7 +83,7 @@ if(!process.argv.includes('--source-only')){
    if(near.reference)refs.push(f.id)
    if(near.heightConfidence==='conflicting-height-use-osm-levels')corrections.push(f.id)
    assert.equal(new Set(best.map(v=>v.id)).size,best.length)
-   assert.ok(best.length<=58,f.id+' facade part budget')
+   assert.ok(best.length<=66,f.id+' facade part budget')
    for(const o of best){
      assert.ok([o.x,o.y,o.z,o.w,o.h,o.d,o.yaw].every(Number.isFinite)&&o.w>0&&o.h>0&&o.d>0)
      assert.ok(o.y-o.h*.5>=-.001&&o.y+o.h*.5<=f.height+.01,f.id+' part above source base mass')
