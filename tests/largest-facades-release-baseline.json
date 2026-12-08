@@ -1,0 +1,721 @@
+{
+ "beforeCellsSha256": "95d70aaddb026beecac75ac950071efa0cb27d8f8666b7bbde50bdef7dbb29a4",
+ "afterCellsSha256": "7e89cc72ba4011efdfa864acc4f6354e6a815da19bb56950adec9cad8508a88e",
+ "delta": {
+  "styleReadyCells": 0,
+  "anyFacadeCells": 1,
+  "withFacade": 225,
+  "withEstimatedFacade": 225,
+  "insetBuildings": 225,
+  "insetPanels": 374,
+  "mainTriangles": 5984,
+  "classes": {
+   "modeledFacade": 225,
+   "modeledParapetOnly": -147,
+   "plainMass": -78
+  }
+ },
+ "changes": [
+  [
+   {
+    "tile": [
+     -18,
+     6
+    ],
+    "roads": 8,
+    "overlaps": 74,
+    "owned": 73,
+    "sourceOwners": 73,
+    "unnamedOwned": 73,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 36,
+     "modeledParapetOnly": 28,
+     "plainMass": 9
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 36,
+     "modeledParapetOnly": 29,
+     "plainMass": 9
+    },
+    "heightSources": {
+     "type-estimate": 73
+    },
+    "examples": {
+     "modeledFacade": "w593327837",
+     "modeledParapetOnly": "w593327927",
+     "plainMass": "w593327957"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     -18,
+     6
+    ],
+    "roads": 8,
+    "overlaps": 74,
+    "owned": 73,
+    "sourceOwners": 73,
+    "unnamedOwned": 73,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 37,
+     "modeledParapetOnly": 27,
+     "plainMass": 9
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 37,
+     "modeledParapetOnly": 28,
+     "plainMass": 9
+    },
+    "heightSources": {
+     "type-estimate": 73
+    },
+    "examples": {
+     "modeledFacade": "w593327837",
+     "modeledParapetOnly": "w593327927",
+     "plainMass": "w593327957"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     -18,
+     7
+    ],
+    "roads": 2,
+    "overlaps": 69,
+    "owned": 66,
+    "sourceOwners": 66,
+    "unnamedOwned": 66,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 32,
+     "modeledParapetOnly": 32,
+     "plainMass": 2
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 32,
+     "modeledParapetOnly": 35,
+     "plainMass": 2
+    },
+    "heightSources": {
+     "type-estimate": 66
+    },
+    "examples": {
+     "modeledFacade": "w1275364923",
+     "modeledParapetOnly": "w593326722",
+     "plainMass": "w593326851"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     -18,
+     7
+    ],
+    "roads": 2,
+    "overlaps": 69,
+    "owned": 66,
+    "sourceOwners": 66,
+    "unnamedOwned": 66,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 33,
+     "modeledParapetOnly": 31,
+     "plainMass": 2
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 36,
+     "modeledParapetOnly": 31,
+     "plainMass": 2
+    },
+    "heightSources": {
+     "type-estimate": 66
+    },
+    "examples": {
+     "modeledFacade": "w1275364923",
+     "modeledParapetOnly": "w593326722",
+     "plainMass": "w593326851"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     -17,
+     6
+    ],
+    "roads": 7,
+    "overlaps": 126,
+    "owned": 118,
+    "sourceOwners": 118,
+    "unnamedOwned": 118,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 44,
+     "modeledParapetOnly": 62,
+     "plainMass": 12
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 47,
+     "modeledParapetOnly": 66,
+     "plainMass": 13
+    },
+    "heightSources": {
+     "type-estimate": 118
+    },
+    "examples": {
+     "modeledFacade": "w1275364925",
+     "plainMass": "w593326954",
+     "modeledParapetOnly": "w593326958"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     -17,
+     6
+    ],
+    "roads": 7,
+    "overlaps": 126,
+    "owned": 118,
+    "sourceOwners": 118,
+    "unnamedOwned": 118,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 47,
+     "modeledParapetOnly": 59,
+     "plainMass": 12
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 54,
+     "modeledParapetOnly": 59,
+     "plainMass": 13
+    },
+    "heightSources": {
+     "type-estimate": 118
+    },
+    "examples": {
+     "modeledFacade": "w1275364925",
+     "plainMass": "w593326954",
+     "modeledParapetOnly": "w593326958"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     -17,
+     7
+    ],
+    "roads": 7,
+    "overlaps": 125,
+    "owned": 116,
+    "sourceOwners": 116,
+    "unnamedOwned": 116,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 48,
+     "modeledParapetOnly": 59,
+     "plainMass": 9
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 52,
+     "modeledParapetOnly": 64,
+     "plainMass": 9
+    },
+    "heightSources": {
+     "type-estimate": 116
+    },
+    "examples": {
+     "modeledFacade": "w1275364924",
+     "modeledParapetOnly": "w593326725",
+     "plainMass": "w593326728"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     -17,
+     7
+    ],
+    "roads": 7,
+    "overlaps": 125,
+    "owned": 116,
+    "sourceOwners": 116,
+    "unnamedOwned": 116,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 106,
+     "modeledParapetOnly": 7,
+     "plainMass": 3
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 115,
+     "modeledParapetOnly": 7,
+     "plainMass": 3
+    },
+    "heightSources": {
+     "type-estimate": 116
+    },
+    "examples": {
+     "modeledFacade": "w1275364924",
+     "modeledParapetOnly": "w593326731",
+     "plainMass": "w593327001"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     -4,
+     -14
+    ],
+    "roads": 5,
+    "overlaps": 15,
+    "owned": 9,
+    "sourceOwners": 9,
+    "unnamedOwned": 9,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 0,
+     "modeledParapetOnly": 7,
+     "plainMass": 2
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 0,
+     "modeledParapetOnly": 11,
+     "plainMass": 4
+    },
+    "heightSources": {
+     "type-estimate": 9
+    },
+    "examples": {
+     "modeledParapetOnly": "w431276366",
+     "plainMass": "w431276386"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     -4,
+     -14
+    ],
+    "roads": 5,
+    "overlaps": 15,
+    "owned": 9,
+    "sourceOwners": 9,
+    "unnamedOwned": 9,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 2,
+     "modeledParapetOnly": 5,
+     "plainMass": 2
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 8,
+     "modeledParapetOnly": 5,
+     "plainMass": 2
+    },
+    "heightSources": {
+     "type-estimate": 9
+    },
+    "examples": {
+     "modeledParapetOnly": "w431276366",
+     "plainMass": "w431276386",
+     "modeledFacade": "w431277198"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     -4,
+     -13
+    ],
+    "roads": 17,
+    "overlaps": 573,
+    "owned": 564,
+    "sourceOwners": 564,
+    "unnamedOwned": 564,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 80,
+     "modeledParapetOnly": 93,
+     "plainMass": 391
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 82,
+     "modeledParapetOnly": 98,
+     "plainMass": 393
+    },
+    "heightSources": {
+     "type-estimate": 564
+    },
+    "examples": {
+     "modeledFacade": "w1020338193",
+     "plainMass": "w1128281436",
+     "modeledParapetOnly": "w1250656943"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     -4,
+     -13
+    ],
+    "roads": 17,
+    "overlaps": 573,
+    "owned": 564,
+    "sourceOwners": 564,
+    "unnamedOwned": 564,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 174,
+     "modeledParapetOnly": 69,
+     "plainMass": 321
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 178,
+     "modeledParapetOnly": 72,
+     "plainMass": 323
+    },
+    "heightSources": {
+     "type-estimate": 564
+    },
+    "examples": {
+     "modeledFacade": "w1020338193",
+     "plainMass": "w1128281436",
+     "modeledParapetOnly": "w1250656943"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     2,
+     -2
+    ],
+    "roads": 11,
+    "overlaps": 109,
+    "owned": 101,
+    "sourceOwners": 101,
+    "unnamedOwned": 101,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 35,
+     "modeledParapetOnly": 63,
+     "plainMass": 3
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 38,
+     "modeledParapetOnly": 68,
+     "plainMass": 3
+    },
+    "heightSources": {
+     "type-estimate": 101
+    },
+    "examples": {
+     "modeledParapetOnly": "w1082057940",
+     "modeledFacade": "w1082057951",
+     "plainMass": "w502281006"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     2,
+     -2
+    ],
+    "roads": 11,
+    "overlaps": 109,
+    "owned": 101,
+    "sourceOwners": 101,
+    "unnamedOwned": 101,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 35,
+     "modeledParapetOnly": 63,
+     "plainMass": 3
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 40,
+     "modeledParapetOnly": 66,
+     "plainMass": 3
+    },
+    "heightSources": {
+     "type-estimate": 101
+    },
+    "examples": {
+     "modeledParapetOnly": "w1082057940",
+     "modeledFacade": "w1082057951",
+     "plainMass": "w502281006"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     2,
+     -1
+    ],
+    "roads": 17,
+    "overlaps": 157,
+    "owned": 150,
+    "sourceOwners": 150,
+    "unnamedOwned": 150,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 69,
+     "modeledParapetOnly": 77,
+     "plainMass": 4
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 74,
+     "modeledParapetOnly": 79,
+     "plainMass": 4
+    },
+    "heightSources": {
+     "type-estimate": 150
+    },
+    "examples": {
+     "modeledFacade": "w1082057951",
+     "modeledParapetOnly": "w1082057955",
+     "plainMass": "w502062517"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     2,
+     -1
+    ],
+    "roads": 17,
+    "overlaps": 157,
+    "owned": 150,
+    "sourceOwners": 150,
+    "unnamedOwned": 150,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 134,
+     "modeledParapetOnly": 14,
+     "plainMass": 2
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 140,
+     "modeledParapetOnly": 15,
+     "plainMass": 2
+    },
+    "heightSources": {
+     "type-estimate": 150
+    },
+    "examples": {
+     "modeledFacade": "w1082057951",
+     "modeledParapetOnly": "w1082057958",
+     "plainMass": "w502062517"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     2,
+     0
+    ],
+    "roads": 29,
+    "overlaps": 123,
+    "owned": 112,
+    "sourceOwners": 112,
+    "unnamedOwned": 110,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 55,
+     "modeledParapetOnly": 53,
+     "plainMass": 4
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 60,
+     "modeledParapetOnly": 59,
+     "plainMass": 4
+    },
+    "heightSources": {
+     "type-estimate": 111,
+     "levels-estimate": 1
+    },
+    "examples": {
+     "modeledFacade": "w1031047245",
+     "modeledParapetOnly": "w1082071227",
+     "plainMass": "w502553429"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     2,
+     0
+    ],
+    "roads": 29,
+    "overlaps": 123,
+    "owned": 112,
+    "sourceOwners": 112,
+    "unnamedOwned": 110,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 55,
+     "modeledParapetOnly": 53,
+     "plainMass": 4
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 61,
+     "modeledParapetOnly": 58,
+     "plainMass": 4
+    },
+    "heightSources": {
+     "type-estimate": 111,
+     "levels-estimate": 1
+    },
+    "examples": {
+     "modeledFacade": "w1031047245",
+     "modeledParapetOnly": "w1082071229",
+     "plainMass": "w502553429"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ],
+  [
+   {
+    "tile": [
+     3,
+     -1
+    ],
+    "roads": 14,
+    "overlaps": 222,
+    "owned": 205,
+    "sourceOwners": 205,
+    "unnamedOwned": 205,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 95,
+     "modeledParapetOnly": 106,
+     "plainMass": 4
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 102,
+     "modeledParapetOnly": 116,
+     "plainMass": 4
+    },
+    "heightSources": {
+     "type-estimate": 205
+    },
+    "examples": {
+     "modeledFacade": "w1031047258",
+     "modeledParapetOnly": "w1082057948",
+     "plainMass": "w1082057979"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   },
+   {
+    "tile": [
+     3,
+     -1
+    ],
+    "roads": 14,
+    "overlaps": 222,
+    "owned": 205,
+    "sourceOwners": 205,
+    "unnamedOwned": 205,
+    "anchored": {
+     "photoPlaced": 0,
+     "modeledFacade": 96,
+     "modeledParapetOnly": 105,
+     "plainMass": 4
+    },
+    "intersects": {
+     "photoPlaced": 0,
+     "modeledFacade": 106,
+     "modeledParapetOnly": 112,
+     "plainMass": 4
+    },
+    "heightSources": {
+     "type-estimate": 205
+    },
+    "examples": {
+     "modeledFacade": "w1031047258",
+     "modeledParapetOnly": "w1082057948",
+     "plainMass": "w1082057979"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+   }
+  ]
+ ]
+}

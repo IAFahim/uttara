@@ -1,0 +1,78 @@
+[
+  [
+    "-18,6",
+    [
+      1,
+      -1,
+      0
+    ],
+    [
+      1,
+      -1,
+      0
+    ],
+    false,
+    {
+      "modeledFacade": "w593327837",
+      "modeledParapetOnly": "w593327927",
+      "plainMass": "w593327957"
+    }
+  ],
+  [
+    "-18,7",
+    [
+      4,
+      -4,
+      0
+    ],
+    [
+      1,
+      -1,
+      0
+    ],
+    false,
+    {
+      "modeledFacade": "w1275364923",
+      "modeledParapetOnly": "w593326722",
+      "plainMass": "w593326851"
+    }
+  ],
+  [
+    "-17,6",
+    [
+      7,
+      -7,
+      0
+    ],
+    [
+      3,
+      -3,
+      0
+    ],
+    false,
+    {
+      "modeledFacade": "w1275364925",
+      "plainMass": "w593326954",
+      "modeledParapetOnly": "w593326958"
+    }
+  ],
+  [
+    "-17,7",
+    [
+      63,
+      -57,
+      -6
+    ],
+    [
+      58,
+      -52,
+      -6
+    ],
+    false,
+    {
+      "modeledFacade": "w1275364924",
+      "modeledParapetOnly": "w593326731",
+      "plainMass": "w593327001"
+    }
+  ]
+]
