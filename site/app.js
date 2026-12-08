@@ -36,7 +36,7 @@ function coordinate(f) {
 function makeAtlas(w) {
   const byName=new Map()
   const features=(a,type)=>a.filter(f=>named(f)&&valid(coordinate(f))).map(f=>({id:keyOf(f),name:f.name.trim(),p:coordinate(f),type,f}))
-  for (const f of [...features(w.sectors,'Sector'),...features(w.landmarks,'Landmark'),...features(w.roads,'Road')]) {
+  for (const f of [...features(w.sectors,'Sector'),...features(w.landmarks,'Landmark'),...features(w.buildings,'Building'),...features(w.roads,'Road')]) {
     const k=norm(f.name)
     const o=byName.get(k)
     if (!o || (f.type==='Road'&&o.type==='Road'&&pts(f.f).length>pts(o.f).length)) byName.set(k,f)
@@ -48,7 +48,7 @@ function drawResults() {
   if (!state.world) return
   const box=$('results'), query=norm($('search').value)
   const initial=state.items.filter(i=>i.type!=='Road')
-  const results=(query?state.items.filter(i=>norm(i.name).includes(query)):initial.length?initial:state.items).slice(0,query?12:7)
+  const results=(query?state.items.filter(i=>norm(i.name).includes(query)||norm(i.name).replaceAll(' ','').includes(query.replaceAll(' ',''))):initial.length?initial:state.items).slice(0,query?12:7)
   box.replaceChildren()
   if (!results.length) {const p=document.createElement('span');p.className='muted';p.textContent='No mapped names match.';box.append(p);return}
   for (const item of results) {
@@ -147,22 +147,30 @@ function painter(ctx, tr, simple) {
   ctx.fillStyle=simple?'#0d2020':'#101c1c'
   ctx.fillRect(0,0,tr.w,tr.h)
   const p=tr.to, range=tr.from(0,0), end=tr.from(tr.w,tr.h)
-  const paint=(features, {width=1, stroke='#91a19a',fill=null}={})=>{
+  const paint=(features, {width=1, stroke='#91a19a',fill=null,minPixels=0}={})=>{
     ctx.beginPath()
     for (const f of features){
       const pp=pts(f)
       if(pp.length<2||!valid(pp[0])) continue
       const b=f.bbox
-      if(Array.isArray(b)&&b.length===4&&(b[2]<range[0]||b[0]>end[0]||b[3]<end[1]||b[1]>range[1]))continue
-      let a=p(pp[0]);ctx.moveTo(a[0],a[1])
-      for (let i=1;i<pp.length;i++)if(valid(pp[i])){a=p(pp[i]);ctx.lineTo(a[0],a[1])}
-      if (fill) ctx.closePath()
+      if(Array.isArray(b)&&b.length===4&&(b[2]<range[0]||b[0]>end[0]||b[3]<end[1]||b[1]>range[1]||Math.max(b[2]-b[0],b[3]-b[1])*tr.scale<minPixels))continue
+      const rings=fill?[pp,...(f.holes??[])]:[pp]
+      for(const ring of rings){
+        if(!ring.length||!valid(ring[0]))continue
+        let a=p(ring[0]);ctx.moveTo(a[0],a[1])
+        for (let i=1;i<ring.length;i++)if(valid(ring[i])){a=p(ring[i]);ctx.lineTo(a[0],a[1])}
+        if (fill) ctx.closePath()
+      }
     }
     if(fill){ctx.fillStyle=fill;ctx.fill('evenodd')}
     if(width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
   }
-  if(layers.water) paint(w.water.filter(f=>f.kind!=='waterway'),{fill:'#19545b',width:0})
-  if(layers.buildings&&!simple) paint(w.buildings,{fill:'#2c3832',width:0})
+  paint(w.green,{fill:'#1b372c',width:0})
+  if(layers.water) {
+    paint(w.water,{fill:'#19545b',width:0})
+    paint(w.waterways,{stroke:'#376b70',width:simple?.45:Math.max(.5,Math.min(2.8,tr.scale*4))})
+  }
+  if(layers.buildings&&!simple) paint(w.buildings,{fill:'#2c3832',width:0,minPixels:.8})
   if(layers.roads) {
     paint(w._minor,{width:simple?.65:Math.max(.6,Math.min(2.4,tr.scale*4)),stroke:simple?'#5c7166':'#667b6c'})
     paint(w._major,{width:simple?1.8:Math.max(1.75,Math.min(9,tr.scale*11)),stroke:simple?'#c3ad78':'#cab382'})
@@ -279,8 +287,14 @@ try{
   const r=await fetch('./data/world.json')
   if(!r.ok)throw new Error('Map data is unavailable.')
   const world=await r.json()
-  for(const key of ['roads','buildings','water','sectors','landmarks']) if(!Array.isArray(world[key]))world[key]=[]
+  for(const key of ['roads','buildings','water','waterways','green','sectors','landmarks']) if(!Array.isArray(world[key]))world[key]=[]
   world.bounds=boundsFrom(world)
+  for(const f of world.buildings){
+    const outline=pts(f);if(!outline.length||f.bbox)continue
+    let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity
+    for(const p of outline)if(valid(p)){x=Math.min(x,p[0]);z=Math.min(z,p[1]);X=Math.max(X,p[0]);Z=Math.max(Z,p[1])}
+    if(Number.isFinite(x))f.bbox=[x,z,X,Z]
+  }
   world._major=world.roads.filter(f=>upper.has(classify(f)))
   world._minor=world.roads.filter(f=>!upper.has(classify(f)))
   state.world=world
