@@ -2,7 +2,6 @@ import {buildingMeasures,findRoad,geometry,polygonArea,swatch} from './render-ge
 import {insetFront,writeInsetWall} from './architecture-inset-bd.js'
 import {walkRoadSections} from './road-junctions.js'
 import {denseBlock15_6} from './data/dense-block-15-6.js'
-
 import {denseBlock15_5} from './data/dense-block-15-5.js'
 import {denseBlock15_4} from './data/dense-block-15-4.js'
 import {denseBlock16_4} from './data/dense-block-16-4.js'
@@ -18,11 +17,14 @@ import {denseBlockWestOne} from './data/dense-block-west-one.js'
 import {denseBlock6_8} from './data/dense-block-6-8.js'
 import {denseBlockTwinSpans} from './data/dense-block-twin-spans.js'
 import {denseBlock18_5} from './data/dense-block-18-5.js'
-
 import {denseBlockCentralGaps} from './data/dense-block-central-gaps.js'
+import {denseBlockNorthwestGaps} from './data/dense-block-northwest-gaps.js'
+import {denseBlockNorthwestConnect} from './data/dense-block-northwest-connect.js'
+import {denseBlockSwLowgaps} from './data/dense-block-sw-lowgaps.js'
+import {denseBlockEastAffordable} from './data/dense-block-east-affordable.js'
 
-const pins=new Map([...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
-const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354'])
+const pins=new Map([...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553'])
 function exactConcavePin(o){
  const r=pins.get(o?.id),p=o?.rr?.[0]
  return r&&concaveIds.has(o.id)&&p?.length===6&&p.flat().join(',')===r[4]?r:null

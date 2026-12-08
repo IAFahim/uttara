@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const read=p=>JSON.parse(readFileSync(p)),sha=p=>createHash('sha256').update(JSON.stringify(p)).digest('hex')
 const frozen=read(new URL('dense-block-central-gaps-baseline.json',import.meta.url))
-const next=read(process.argv[2]??new URL('../site/data/city-building-coverage.json',import.meta.url))
+const next=read((process.argv[2]==='-'?0:process.argv[2])??new URL('../site/data/city-building-coverage.json',import.meta.url))
 const prior=process.argv[3]?read(process.argv[3]):null
 const tiles=new Map([['-11,-3',['w1130591139',21,22]],['-10,-2',['w1450322927',2,3]],['-9,8',['w501890831',0,1]],['-9,11',['w991162388',0,1]]])
 const oldRows=new Map((prior?.cells??frozen.rows).filter(r=>tiles.has(r.tile.join(','))).map(r=>[r.tile.join(','),r]))
