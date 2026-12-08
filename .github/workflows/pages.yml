@@ -87,6 +87,9 @@ jobs:
             node tests/remaining-sparse-geometry.mjs
             node tests/sector18-v12-inset.mjs
             node tests/inset-static-64.mjs --verify-ledger
+            node tests/inset-single-gap-v13.mjs
+            node tests/diabari-width-witness.mjs
+            node tests/landmarks/sector18-community.mjs
           fi
       - name: Stage the public site and verify project-relative assets
         run: |
