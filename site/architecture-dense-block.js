@@ -1,0 +1,151 @@
+import {buildingMeasures,findRoad,geometry,polygonArea,swatch} from './render-geometry.js'
+import {insetFront,writeInsetWall} from './architecture-inset-bd.js'
+import {walkRoadSections} from './road-junctions.js'
+import {denseBlock15_6} from './data/dense-block-15-6.js'
+
+const pins=new Map(denseBlock15_6.map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+export const hasDenseBlockEstimate=id=>pins.has(id)
+const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
+function overlap(r,rect){
+ for(let k=0;k<4&&r.length;k++){
+  const a=rect[k],b=rect[(k+1)%4],out=[]
+  for(let i=0,j=r.length-1;i<r.length;j=i++){
+   const v=r[j],w=r[i],f=cross(a,b,v),g=cross(a,b,w)
+   if((f<0)!==(g<0)){const t=f/(f-g);out.push([v[0]+(w[0]-v[0])*t,v[1]+(w[1]-v[1])*t])}
+   if(g>=0)out.push(w)
+  }
+  r=out
+ }
+ return r.length>=3&&Math.abs(polygonArea(r))>1e-7
+}
+function roads(q){
+ let tris=roadCache.get(q);if(tris)return tris
+ const m=geometry({features:[q]},null,new Map()).main;tris=[]
+ for(let i=0;i<m.i.length;i+=3)tris.push(m.i.slice(i,i+3).map(j=>[m.v[j*11],-m.v[j*11+2]]))
+ if(q.layer==='roads'&&!(q.f.tunnel&&q.f.tunnel!=='no')&&!(+q.f.layer<0)){
+  for(const p of new Set([q.rr[0],q.profile?.points||q.streetPath||q.rr[0]])){
+   let prev
+   walkRoadSections(p,q.width+.36,(_,a,b)=>{if(prev)tris.push([prev[0],prev[1],b],[prev[0],b,a]);prev=[a,b]})
+  }
+ }
+ roadCache.set(q,tris);return tris
+}
+function box(q){
+ const c=Math.cos(q.yaw||0),s=Math.sin(q.yaw||0)
+ return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[q.x+a*q.w*c/2+b*q.d*s/2,q.z-a*q.w*s/2+b*q.d*c/2])
+}
+const touches=(a,b,pad)=>a[0]<=b[2]+pad&&a[2]>=b[0]-pad&&a[1]<=b[3]+pad&&a[3]>=b[1]-pad
+function parts(o,emit){
+ let cache=partCaches.get(emit);if(!cache)partCaches.set(emit,cache=new WeakMap())
+ if(!cache.has(o)){
+  const p=[],collect=q=>p.push(q&&[q.x,q.z,q.y,q.w,q.h,q.d,q.yaw??0].every(Number.isFinite)&&q.w>0&&q.h>0&&q.d>0?box(q):null)
+  emit(o,collect,true);emit(o,collect,false);cache.set(o,p)
+ }
+ return cache.get(o)
+}
+function clear(model,o,rect,neighborParts){
+ if(polygonArea(rect)<0)rect.reverse()
+ const xs=rect.map(p=>p[0]),zs=rect.map(p=>p[1]),bb=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]
+ for(const g of model.groups){
+  if(!['buildings','roads','water','channels'].includes(g.layer)||!touches(g.b,bb,75))continue
+  for(const q of g.features){
+   if(q===o||!touches(q.b,bb,q.layer==='roads'?70:q.layer==='channels'?16:q.layer==='buildings'?10:0))continue
+   if(q.layer==='roads'||q.layer==='channels'){if(roads(q).some(r=>overlap(r,rect)))return false;continue}
+   if(overlap(q.rr[0],rect))return false
+   if(q.layer==='buildings'){
+    if(parts(q,neighborParts).some(r=>!r||overlap(r,rect)))return false
+   }
+  }
+ }
+ return true
+}
+function eligible(o,opt){
+ const f=o?.f,p=o?.rr?.[0]
+ if(!opt||!opt.context||opt.priorParts!==0||typeof opt.neighborParts!=='function'||!f||f.id!==o.id||f.osmId!==o.id||f.type!=='yes'||f.height!==9.3||f.levels!=null||f.heightSource!=='type-estimate'||!Array.isArray(o.rr)||o.rr.length!==1||!Array.isArray(p)||p.length!==4||!p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||!Object.keys(f).every(k=>['id','osmId','type','height','heightSource','levels','pts'].includes(k))||opt.shops?.length||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding)return false
+ const s=Math.sign(polygonArea(p))
+ return !!s&&p.every((v,i)=>s*cross(v,p[(i+1)%4],p[(i+2)%4])>.03)
+}
+export function inspectDenseWall(model,o,opt,edge,t,window=null){
+ if(!model?.grid||!Array.isArray(model.groups)||!eligible(o,opt)||!Number.isInteger(edge)||edge<0||edge>3||!Number.isFinite(t)||t<.1||t>.9)return null
+ const p=o.rr[0],a=p[edge],b=p[(edge+1)%4],width=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/width,uz=(b[1]-a[1])/width,sign=Math.sign(polygonArea(p)),nx=uz*sign,nz=-ux*sign
+ const u=width*t,x=a[0]+u*ux,z=a[1]+u*uz
+ const half=window?.half??Math.min(1.48,width*.24,u-.38,width-u-.38),depth=window?.depth??.16
+ if(!Number.isFinite(half+u+width)||half<.58||window&&(window.a!==a||window.b!==b||t!==.5))return null
+ const point=(i,d)=>[x+i*ux+d*nx,z+i*uz+d*nz]
+ const inner=[point(-half-.10,-depth-.045),point(half+.10,-depth-.045)]
+ if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%4],c)>.018)))return null
+ const rect=[...inner,point(half+.10,2),point(-half-.10,2)]
+ if(!clear(model,o,rect,opt.neighborParts))return null
+ if(window){
+  const r=findRoad(model,x,z,{radius:38,paved:true,elevation:0}),f=r?.road?.f
+  if(!r||r.road.id!==window.road||f.access==='no'||f.bridge&&f.bridge!=='no'||f.tunnel&&f.tunnel!=='no'||Number(f.layer)!==0)return null
+  const s=1-(r.width/2+.55)/r.dist
+  if(!(s>0))return null
+  const d=[s*(r.x-x),s*(r.z-z)],l=point(-half-.10,.025),h=point(half+.10,.025)
+  if(!clear(model,o,[l,h,[h[0]+d[0],h[1]+d[1]],[l[0]+d[0],l[1]+d[1]]],opt.neighborParts))return null
+ }
+ return {id:o.id,a,b,min:0,h:buildingMeasures(o).h,x,z,ux,uz,nx,nz,width,u,half,depth,edge,t,window,mode:'style-estimate'}
+}
+export function denseBlockPlan(model,o,opt={}){
+ const r=pins.get(o?.id)
+ if(!r||!eligible(o,opt)||r[4]!==o.rr[0].flat().join(','))return null
+ const win=r[3]?insetFront(model,o,opt):null
+ if(r[3]&&!win)return null
+ return inspectDenseWall(model,o,opt,r[1],r[2],win)
+}
+function masonry(mesh,s,material,kind,misc){
+ const {a,b,u,width,nx,nz,ux,uz,x,z,half,depth,h}=s,band=half>1.02?2:1
+ const l=-half,r=half,lo=1.12,hi=2.67,full=[[-u,0,0],[width-u,0,0],[width-u,h,0],[-u,h,0]]
+ const hole=[[l,lo,0],[r,lo,0],[r,hi,0],[l,hi,0]]
+ function face(p,want,mat,tag=0,extra=0){
+  const v=p.map(([k,y,d])=>{const e=k===-u?a:k===width-u?b:null;return [(e?e[0]:x+k*ux)-d*nx,y,(e?e[1]:z+k*uz)-d*nz]})
+  const A=v[1].map((k,i)=>k-v[0][i]),B=v[2].map((k,i)=>k-v[0][i])
+  let n=[A[1]*B[2]-A[2]*B[1],A[2]*B[0]-A[0]*B[2],A[0]*B[1]-A[1]*B[0]]
+  if(n.reduce((v,k,i)=>v+k*want[i],0)<0){v.reverse();p.reverse();n=n.map(k=>-k)}
+  const len=Math.hypot(...n);const ix=v.map((q,i)=>mesh.vert(...q,...n.map(n=>n/len),mat,p[i][0]+u,q[1],tag,extra))
+  if(ix.length===4)mesh.quad(...ix);else mesh.i.push(...ix)
+ }
+ const of=[nx,0,nz],trim=swatch('concrete'),brick=swatch('brick')
+ if(band===1)for(let j=0;j<4;j++)face([full[j],full[(j+1)%4],hole[(j+1)%4],hole[j]],of,material,kind,misc)
+ else{
+  for(const j of [1,3])face([full[j],full[(j+1)%4],hole[(j+1)%4],hole[j]],of,material,kind,misc)
+  for(const [i,j,ye] of [[0,1,lo],[2,3,hi]]){
+   const v=i===0?[-half,-.12,.12,half]:[half,.12,-.12,-half]
+   face([full[i],full[j],hole[j]],of,material,kind,misc)
+   for(let k=v.length-1;k>0;k--)face([full[i],[v[k],ye,0],[v[k-1],ye,0]],of,material,kind,misc)
+  }
+  face([[-.12,lo,0],[.12,lo,0],[.12,hi,0],[-.12,hi,0]],of,trim)
+ }
+ const aims=[[0,1,0],[-ux,0,-uz],[0,-1,0],[ux,0,uz]]
+ for(const [a,b] of band===1?[[l,r]]:[[l,-.12],[.12,r]]){
+  const F=[[a,lo,0],[b,lo,0],[b,hi,0],[a,hi,0]],B=F.map(([k,y],i)=>[k+(i===0||i===3?.05:-.05),y+(i<2?.042:-.042),depth])
+  for(let i=0;i<4;i++){const j=(i+1)%4;face([F[i],F[j],B[j],B[i]],aims[i],i%2?swatch('plaster'):trim)}
+  face(B,of,brick)
+ }
+ return band
+}
+export function denseBlockWalls(mesh,model,o,opt,onApplied){
+ const s=denseBlockPlan(model,o,opt)
+ if(!s)return mesh
+ const proxy=Object.create(mesh);let done=false
+ proxy.wall=(a,b,lo,hi,mat,...rest)=>{
+  if(done||s.a!==a||s.b!==b||lo!==s.min||hi!==s.h)return mesh.wall(a,b,lo,hi,mat,...rest)
+  const begin=mesh.i.length;done=true
+  if(s.window){
+   const v0=mesh.v.length,openings=writeInsetWall(mesh,s.window,mat)
+   const point=(i,p)=>Math.abs(mesh.v[i*11]-p[0])<1e-8&&Math.abs(mesh.v[i*11+1]-lo)<1e-8&&Math.abs(mesh.v[i*11+2]+p[1])<1e-8
+   let direction=0,matches=0
+   for(let i=begin;i<mesh.i.length;i+=3)for(let j=0;j<3;j++){
+    const l=mesh.i[i+j],r=mesh.i[i+(j+1)%3]
+    if(point(l,a)&&point(r,b)){direction++;matches++}
+    if(point(l,b)&&point(r,a)){direction--;matches++}
+   }
+   if(matches!==1||Math.abs(direction)!==1){mesh.i.length=begin;mesh.v.length=v0;return mesh.wall(a,b,lo,hi,mat,...rest)}
+   if(direction<0)for(let i=begin;i<mesh.i.length;i+=3)[mesh.i[i+1],mesh.i[i+2]]=[mesh.i[i+2],mesh.i[i+1]]
+   onApplied?.({id:o.id,mode:'style-estimate',basis:'mapped-envelope-estimate',openings,triangles:(mesh.i.length-begin)/3});return
+  }
+  const panels=masonry(mesh,s,mat,rest[0]??0,rest[1]??0)
+  onApplied?.({id:o.id,mode:'style-estimate',basis:'mapped-envelope-estimate',panels,openings:0,triangles:(mesh.i.length-begin)/3})
+ }
+ return proxy
+}
