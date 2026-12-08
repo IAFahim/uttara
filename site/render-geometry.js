@@ -49,7 +49,7 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding){const 
     const path=o.profile?.points||o.streetPath||r,ys=o.profile?.y||null;ribbon(m,path,w,ys||y,mat,major?2:foot?0:3,Math.min(45,w));drawStreetCorners(m,o,mat,y);
     drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){
-   const {min,h,floor}=buildingMeasures(o),mat=swatch(o.art?.wall||'plaster'),roof=swatch(o.art?.roof||'roof'),style=o.art?.kind==='veranda'?9:['terrace','reference-office'].includes(o.art?.kind)?10:o.art?.kind==='utility'?11:o.art?.kind==='low-masonry'?12:o.art?.kind==='retail'?1:13;
+   const {min,h,floor}=buildingMeasures(o),mat=swatch(o.art?.wall||'plaster'),roof=swatch(o.art?.roof||'roof'),style=o.art?.cityMassing?13:o.art?.kind==='veranda'?9:['terrace','reference-office'].includes(o.art?.kind)?10:o.art?.kind==='utility'?11:o.art?.kind==='low-masonry'?12:o.art?.kind==='retail'?1:13;
    if(!replaceBuilding?.(m,f)&&!(o.art?.cityMassing&&rr.length===1&&renderParapet(m,r,min,h,{wall:mat,roof,trim:swatch('concrete')},13,floor))){
     for(let j=0;j<rr.length;j++){const p=rr[j],out=(polygonArea(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)m.wall(p[k],p[(k+1)%p.length],min,h,mat,style,floor,out)}
     m.face(rr,h,roof,6)
