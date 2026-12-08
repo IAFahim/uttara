@@ -12,3 +12,7 @@ python3 tests/landmark-study-gles.py /tmp/uttara-landmark-blind
 ```
 
 The native check needs Mesa EGL/GLES2, Python, NumPy, Pillow, and Node. It reads the actual web geometry, shader and camera and produces three unlabelled PNGs (`view-01` corner, `view-02` side, `view-03` low). Its checks verify mesh integrity, distinct unclipped renders and palette-file identity, not building identity. For a recognition trial, present the images before the name or description, offer plausible other local buildings plus “unsure”, and record each observer’s answer without prompting.
+
+## Independent identity review
+
+Two reviewers received the unlabeled first-pass PNGs without the source file or building name. Neither named the tower unaided. After independent public photo comparison, both identified Grand Zam Zam Tower and rejected plausible alternatives using the bowed glazing, recessed striped wing, checkered podium terrace and red arch. Both independently found the arch was drawn too thin and too flat: the revised version makes its upper sweep thicker and higher, with visible depth. The revised geometry was rendered again; the identification test is evidence for a photo-assisted match of the first pass, not assurance of unaided recognition or a survey of all elevations.

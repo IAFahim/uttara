@@ -16,6 +16,7 @@ for(const p of first){
 }
 const ys=id=>first.find(x=>x.id===id).vertices.filter((x,i)=>i%10===1)
 assert.ok(Math.max(...ys('02-shopping-terrace'))<16)
+assert.ok(Math.max(...ys('09-red-play-terrace-flourish'))>16&&Math.max(...ys('09-red-play-terrace-flourish'))<17)
 assert.ok(Math.min(...ys('07-open-deck-and-parapet'))>43)
 assert.ok(Math.max(...ys('08-observed-service-courts'))<47)
 const service=first.find(p=>p.id==='08-observed-service-courts').vertices

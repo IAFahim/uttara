@@ -84,8 +84,14 @@ export function makeTower(){
   }
  }
  add('09-red-play-terrace-flourish')
- for(let i=0;i<18;i++){const a=i/18,b=(i+1)/18,shape=t=>[4.04+14.0*t-3.5*t*t,-1.7+12.6*t*t],p=shape(a),q=shape(b);const z0=p[1],z1=q[1]
-  quad([-14.64,p[0],z0],[-14.64,q[0],z1],[-14.64,q[0]+.44+b*.34,z1],[-14.64,p[0]+.44+a*.34,z0],'red')
+ const arch=(t,x,up)=>[x,4.04+14.0*t-2.85*t*t+(up ? .36+1.02*t*t : 0),-1.7+12.6*t*t]
+ for(let i=0;i<18;i++){
+  const a=i/18,b=(i+1)/18,outer=-14.72,inner=-14.46
+  const A=arch(a,outer,false),B=arch(b,outer,false),C=arch(b,outer,true),D=arch(a,outer,true)
+  const E=arch(a,inner,false),F=arch(b,inner,false),G=arch(b,inner,true),I=arch(a,inner,true)
+  quad(A,B,C,D,'red');quad(D,C,G,I,'red');quad(B,A,E,F,'red')
+  if(i===0)quad(A,D,I,E,'red')
+  if(i===17)quad(B,F,G,C,'red')
  }
  return parts
 }
