@@ -10,7 +10,7 @@ const valid = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinit
 const pts = (f) => f?.pts ?? f?.points ?? []
 const named = (f) => typeof f?.name === 'string' && f.name.trim().length>0
 const classify = (f) => f.highway ?? f.kind ?? f.class ?? 'road'
-const keyOf = (f) => String(f.id ?? f.osmId ?? '')
+const keyOf = (f) => String(f?.id ?? f?.osmId ?? '')
 const norm = (s) => String(s).toLocaleLowerCase().replace(/[\s\-_]+/g,' ').trim()
 const allModes = () => [...document.querySelectorAll('[data-mode]')]
 const modeTips = {orbit:'Drag to orbit · scroll to zoom',street:'Drag to look · WASD to move',map:'Drag to pan · scroll to zoom'}
@@ -124,6 +124,7 @@ function reset() {
   state.map={x:(x+X)/2,z:(z+Z)/2,zoom:1}
   state.pose=null
   state.ctl?.reset?.()
+  if (state.mode==='street'&&state.ctl) setMode('orbit')
   if (state.mode==='map') drawMain()
   drawMini()
 }
@@ -312,9 +313,9 @@ $('importEdits').addEventListener('change',async(e)=>{
   try{
     if(file.size>1024*1024)throw new Error('This edit file is too large.')
     const {surfaces,ignored}=readOverrides(JSON.parse(await file.text()),state.world)
-    for(const [id,value] of Object.entries(surfaces)){
-      state.edits[id]=value;state.ctl?.setSurface?.(id,value)
-    }
+    for(const [id,value] of Object.entries(surfaces))state.edits[id]=value
+    if(state.ctl?.setSurfaces)state.ctl.setSurfaces(surfaces)
+    else for(const [id,value] of Object.entries(surfaces))state.ctl?.setSurface?.(id,value)
     try { storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits)) } catch {}
     $('exportEdits').disabled=Object.keys(state.edits).length===0
     if(state.focus)$('surface').value=state.edits[keyOf(state.focus)]??''
@@ -357,7 +358,9 @@ try{
     state.ctl=await r.mount($('world'),world,options)
     if(!state.ctl)throw new Error('Renderer is unavailable')
     state.ctl.setLighting?.(state.light)
-    for(const [id,v] of Object.entries(state.edits)) if(state.roadKeys.has(id)&&['asphalt','mud','concrete'].includes(v))state.ctl.setSurface?.(id,v)
+    const relevant=Object.fromEntries(Object.entries(state.edits).filter(([id,v])=>state.roadKeys.has(id)&&['asphalt','mud','concrete'].includes(v)))
+    if(state.ctl.setSurfaces)state.ctl.setSurfaces(relevant)
+    else for(const [id,v] of Object.entries(relevant))state.ctl.setSurface?.(id,v)
     setMode('orbit')
   } catch(err) {
     console.warn('3D unavailable:', err?.message??'Unknown')
