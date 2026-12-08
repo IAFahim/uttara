@@ -1,3 +1,4 @@
+import {attachedShopEvidence,shopfronts} from './shopfronts.js'
 const sane=x=>Number.isFinite(x)&&x>0?x:0
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v))
 const nameOf=f=>String(f.name??'').normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()
@@ -41,41 +42,32 @@ export function architectureProfile(f={},context={}){
   const reference=referenceFor(f),[preferredHeight,heightConfidence]=heightOf(f,reference)
   const knownLevel=reference?.levels||sane(f.levels)
   const kind=reference?.kind??(retail(type)?'retail':home(type)?(knownLevel>=8?'terrace':type==='apartments'||type==='residential'?'veranda':'low-masonry'):utility(type)?'utility':'mapped-shell')
+  const shops=attachedShopEvidence(f,context.shops??f.shops)
   const confidence=point?'reference-point':reference?'owner-reference':kind==='mapped-shell'?'footprint-only':'mapped-use'
   const facesRoad=arterial(context.roadClass)&&Number.isFinite(context.roadDistance)&&context.roadDistance>=0&&context.roadDistance<=30
-  const ground=kind==='retail'&&facesRoad?'shop':home(type)&&facesRoad?'entry':'blank'
+  const ground=(kind==='retail'||shops.length)&&facesRoad?'shop':home(type)&&facesRoad?'entry':'blank'
   const material=String(f.material??f['building:material']??'').toLowerCase()
   const taggedWall=material==='brick'?'brick':material==='concrete'?'concrete':null
   const occupation=point?'mixed-commercial':reference?.use??(home(type)?'residential':retail(type)?'retail':kind==='utility'?'non-residential':'unknown')
-  return {...kinds[kind],wall:taggedWall??kinds[kind].wall,area,confidence,occupation,heightConfidence,preferredHeight,ground,active:ground==='shop',observedUse:kind!=='mapped-shell',
+  return {...kinds[kind],wall:taggedWall??kinds[kind].wall,area,confidence,occupation,heightConfidence,preferredHeight,ground,shops,retailBuilding:kind==='retail',frontageEligible:facesRoad,active:ground==='shop',observedUse:kind!=='mapped-shell',
     referenceLevels:reference?.levels??null,reference:reference?{title:reference.title,source:reference.source,sector:reference.sector,observedGeometry:'mapped-footprint',roof:'unmodeled'}:
       point?{title:'Zam Zam Tower',source:'https://rafyhossain.com/ventures/zamzam-tower',sector:13,observedGeometry:'landmark-point',roof:'unmodeled'}:null}
 }
 function frontage(s,p,box,w,h){
-  if(p.kind==='retail'){
-    if(p.ground!=='shop'||h<2.50)return
-    const zone=Math.min(3.20,h-.29),bays=Math.min(4,Math.max(1,Math.floor(w/3.05))),bay=w/bays
-    box('shop-header',0,zone-.09,.092,w,.27,.18,'concrete')
-    for(let i=0;i<bays;i++){
-      const x=(i+.5-bays/2)*bay
-      box('shopfront-'+i,x,zone*.44,.032,bay-.14,zone*.68,.063,'glass')
-      box('shop-post-'+i,x-bay*.43,zone*.44,.084,.067,zone*.75,.137,'metal')
-    }
-    return
-  }
   if(p.ground==='entry'&&h>=2.80&&p.kind!=='terrace'){
     const width=Math.min(2.12,w*.27)
     box('entry-screen',-w*.22,1.13,.030,width,2.03,.061,p.screen)
     box('entry-lintel',-w*.22,2.26,.057,width+.19,.12,.113,p.trim)
   }
 }
-function panel(s,box){
+function panel(s,box,local){
   const {width,height:h}=s
-  if(!Number.isFinite(width)||!Number.isFinite(h)||width<3.6||width>140||h<2.5||h>180)return
+  if(!Number.isFinite(width)||!Number.isFinite(h)||width<3.2||width>140||h<2.5||h>180)return
   const p=Object.hasOwn(kinds,s.profile?.kind)?s.profile:architectureProfile(s)
-  if(p.kind==='mapped-shell'||p.kind==='utility')return
   const lod=clamp(Math.trunc(s.lod??2),0,2)
   if(!Number.isFinite(lod)||!lod)return
+  const shop=shopfronts(s,p,box,local)
+  if(p.kind==='mapped-shell'||p.kind==='utility'||p.kind==='retail')return
   const w=Math.min(width-.54,27),clearance=clamp(sane(s.clearance),0,1.6)
   if(p.kind==='reference-office'){
     if(h<16)return
@@ -85,8 +77,8 @@ function panel(s,box){
     box('referenced-concrete-fin-right',pane*.51,h*.51,.075,.15,h*.78,.12,'concrete')
     return
   }
-  frontage(s,p,box,w,h)
-  if(p.kind==='retail'||s.flat)return
+  if(!shop.length)frontage(s,p,box,w,h)
+  if(s.flat)return
   const fc=clamp(Math.round(sane(s.levels)||h/3.18),1,36),storey=h/fc
   if(fc<2||storey<2.15)return
   const tall=p.kind==='terrace', low=p.kind==='low-masonry'
@@ -116,6 +108,6 @@ function panel(s,box){
     }
   }
 }
-export function emitArchitecture(kind,s,box){
-  if(kind==='uttara-facade')panel(s,box)
+export function emitArchitecture(kind,s,box,local){
+  if(kind==='uttara-facade')panel(s,box,local)
 }
