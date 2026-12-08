@@ -88,3 +88,5 @@ footer a{pointer-events:auto}
 .audit-actions button{font-size:.74rem;padding:.4rem .55rem}
 #blockAudit input{accent-color:var(--accent)}
 #selection a{display:inline-block;font-size:.80rem;margin-top:.3rem}
+
+.street-tour{margin-top:.75rem;width:100%;padding:.5rem .65rem;white-space:normal;color:var(--accent)}

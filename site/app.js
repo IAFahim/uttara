@@ -382,6 +382,11 @@ try{
     for(const b of allModes()) if(b.dataset.mode!=='map')b.disabled=true
     setMode('map');text('tip','2D fallback · drag to pan · scroll to zoom')
   }
+  const zam=world.landmarks.find(f=>named(f)&&norm(f.name).replaceAll(' ','').includes('zamzamtower')&&valid(coordinate(f)))
+  if(zam&&state.ctl&&$('streetTour')){
+    show($('streetTour'),true)
+    $('streetTour').addEventListener('click',()=>{setMode('street');jump(coordinate(zam));select(zam,'Mapped landmark');if(matchMedia('(max-width:680px)').matches)togglePanel(false)})
+  }
   $('exportEdits').disabled=Object.keys(state.edits).length===0
   show($('startup'),false)
   fetch('./data/block-audit.json').then(r=>r.ok?r.json():null).then(d=>{
