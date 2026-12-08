@@ -150,22 +150,23 @@ function painter(ctx, tr, simple) {
   ctx.fillRect(0,0,tr.w,tr.h)
   const p=tr.to, range=tr.from(0,0), end=tr.from(tr.w,tr.h)
   const paint=(features, {width=1, stroke='#91a19a',fill=null,minPixels=0}={})=>{
-    ctx.beginPath()
+    if(fill)ctx.fillStyle=fill;else ctx.beginPath()
     for (const f of features){
       const pp=pts(f)
       if(pp.length<2||!valid(pp[0])) continue
       const b=f.bbox
       if(Array.isArray(b)&&b.length===4&&(b[2]<range[0]||b[0]>end[0]||b[3]<end[1]||b[1]>range[1]||Math.max(b[2]-b[0],b[3]-b[1])*tr.scale<minPixels))continue
       const rings=fill?[pp,...(f.holes??[])]:[pp]
+      if(fill)ctx.beginPath()
       for(const ring of rings){
         if(!ring.length||!valid(ring[0]))continue
         let a=p(ring[0]);ctx.moveTo(a[0],a[1])
         for (let i=1;i<ring.length;i++)if(valid(ring[i])){a=p(ring[i]);ctx.lineTo(a[0],a[1])}
         if (fill) ctx.closePath()
       }
+      if(fill)ctx.fill('evenodd')
     }
-    if(fill){ctx.fillStyle=fill;ctx.fill('evenodd')}
-    if(width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
+    if(!fill&&width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
   }
   paint(w.green,{fill:'#1b372c',width:0})
   if(layers.water) {
@@ -201,13 +202,18 @@ function marker(ctx,tr,pt,color,radius) {
   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()
   ctx.lineWidth=2;ctx.strokeStyle='#132421';ctx.stroke()
 }
+let pendingMap=false
 function drawMain() {
-  if(!state.world||state.mode!=='map')return
-  const dim=rectCanvas(mainCanvas);if(!dim)return
-  mapTransform=getTransform(...dim,false)
-  const c=mainCanvas.getContext('2d');painter(c,mapTransform,false)
-  const pt=coordinate(state.focus??{})
-  marker(c,mapTransform,pt,'#ffd099',6)
+  if(!state.world||state.mode!=='map'||pendingMap)return
+  pendingMap=true
+  requestAnimationFrame(()=>{
+    pendingMap=false
+    if(state.mode!=='map')return
+    const dim=rectCanvas(mainCanvas);if(!dim)return
+    mapTransform=getTransform(...dim,false)
+    const c=mainCanvas.getContext('2d');painter(c,mapTransform,false)
+    marker(c,mapTransform,coordinate(state.focus??{}),'#ffd099',6)
+  })
 }
 function drawMini() {
   if(!state.world)return
