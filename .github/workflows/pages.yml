@@ -123,7 +123,7 @@ jobs:
             node tests/dense-block-northwest-gaps.mjs
             node tests/dense-block-northwest-connect.mjs
             node tests/dense-block-sw-lowgaps.mjs
-            node tests/dense-block-east-affordable.mjs
+            node tests/dense-block-east-affordable.mjs --installed
             node tests/regional-facades-release-ledger.mjs
             node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
