@@ -1,10 +1,12 @@
 import {buildingMeasures,findRoad,polygonArea,swatch} from './render-geometry.js'
 import {insetStatic64} from './data/inset-static-64.js'
+import {insetStatic192} from './data/inset-static-192.js'
 
 const pilotIds=new Set(['w587809868','w593240078','w593250932','w593250933','w593266879','w445344789','w1450322932','w1127330969','w1127330973','w986663086','w989168128','w1039988272','w988076685'])
-const staticIds=new Set(insetStatic64)
+const staticIds=new Set(insetStatic64),extendedIds=new Set(insetStatic192)
 export const hasInsetPilot=id=>pilotIds.has(id)
-export const hasInsetBuilding=id=>pilotIds.has(id)||staticIds.has(id)
+export const hasInsetV13=id=>pilotIds.has(id)||staticIds.has(id)
+export const hasInsetBuilding=id=>hasInsetV13(id)||extendedIds.has(id)
 const residential=/^(?:yes|house|residential|apartments|terrace|detached|semidetached_house|bungalow)$/
 const street=/^(?:primary|secondary|tertiary|unclassified|residential|service|living_street|pedestrian)(?:_link)?$/
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
