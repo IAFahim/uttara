@@ -20,13 +20,14 @@ precision highp float;
 uniform sampler2D uBase,uEmit,uAttr;
 uniform vec2 uGlass,uLight,uPaint;
 uniform vec3 uEye,uFog,uSun,uSunColor;
-uniform float uNight,uHaze,uShade;
+uniform float uNight,uHaze,uShade,uDepthPass;
 varying vec3 vWorld,vNormal;
 varying vec2 vUV,vLocal;
 varying float vKind,vMisc,vDepth;
 float band(float l,float r,float x,float w){return smoothstep(l-w,l+w,x)*(1.-smoothstep(r-w,r+w,x));}
 float random(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.545);}
 void main(){
+ if(uDepthPass>.5){gl_FragColor=vec4(0.);return;}
  if(vKind>7.5){gl_FragColor=vec4(.12,.105,.11,uShade);return;}
  vec2 uv=vUV;vec3 N=normalize(vNormal);
  float eyeD=max(0.,vDepth),glaze=0.,seam=1.,windows=0.,light=0.,stripe=0.;vec2 lw=${ext?'min(fwidth(vLocal)*.7,vec2(2.))':'vec2(clamp(vDepth*.0006,.03,2.))'};
@@ -62,7 +63,7 @@ void main(){
 export function program(gl){const p=gl.createProgram();
  for(const [t,src] of [[gl.VERTEX_SHADER,glsl],[gl.FRAGMENT_SHADER,fragment(!!gl.getExtension('OES_standard_derivatives'))]]){const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error('Map shader: '+gl.getShaderInfoLog(sh));gl.attachShader(p,sh);gl.deleteShader(sh)}
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('Map program: '+gl.getProgramInfoLog(p));gl.useProgram(p);
- const un={},at={};for(const k of ['Eye','Forward','Right','Up','Frustum','Swatches','Glass','Light','Paint','Base','Attr','Emit','Fog','Sun','SunColor','Night','Haze','Shade'])un[k]=gl.getUniformLocation(p,'u'+k+(k==='Swatches'?'[0]':''));for(const k of ['Position','Normal','Local','Mat','Kind','Misc'])at[k]=gl.getAttribLocation(p,'a'+k);
+ const un={},at={};for(const k of ['Eye','Forward','Right','Up','Frustum','Swatches','Glass','Light','Paint','Base','Attr','Emit','Fog','Sun','SunColor','Night','Haze','Shade','DepthPass'])un[k]=gl.getUniformLocation(p,'u'+k+(k==='Swatches'?'[0]':''));for(const k of ['Position','Normal','Local','Mat','Kind','Misc'])at[k]=gl.getAttribLocation(p,'a'+k);
  return {p,un,at}
 }
 async function pixels(url){const img=new Image();img.crossOrigin='anonymous';img.src=url;await img.decode();if(!img.width||!img.height)throw Error('Invalid palette');const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);return ctx.getImageData(0,0,c.width,c.height)}

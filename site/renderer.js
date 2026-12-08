@@ -1,4 +1,4 @@
-import {Mesh,makeFeatures,geometry,nearestFeature,swatch,roadY} from './render-geometry.js';
+import {Mesh,makeFeatures,geometry,nearestFeature,swatch,roadY,roadLevelAt} from './render-geometry.js';
 import {program,loadPalette} from './render-program.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
 const LIGHTS={
@@ -14,7 +14,7 @@ function surfaceGL(gl,mesh,can32,shadow=false){let out=[];if(!mesh.i.length)retu
 function bbox(data){if(Array.isArray(data.bounds)&&data.bounds.length===4&&data.bounds.every(Number.isFinite))return data.bounds;let b=[Infinity,Infinity,-Infinity,-Infinity];for(const f of [...(data.roads||[]),...(data.buildings||[])])for(const q of f.pts||[]){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1])}if(!b.every(Number.isFinite))throw Error('Missing projected map extent');return b}
 const clearSurface=(gl,g)=>{for(const q of g){gl.deleteBuffer(q.vb);gl.deleteBuffer(q.ib)}};
 export async function createUttaraRenderer(canvas,options){
- const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true});if(!gl)throw Error('WebGL is unavailable');
+ const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
  const mod=await import('./modules.js').catch(()=>null),model=makeFeatures(world),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
@@ -22,10 +22,10 @@ export async function createUttaraRenderer(canvas,options){
  let eye=[0,0,0],fwd=[0,0,-1],right=[1,0,0],up=[0,1,0],aspect=1;
  const listeners=[],keys=new Set(),pointers=new Map();let pinch=null,drag=false;
  function add(el,ev,fn,opt){el.addEventListener(ev,fn,opt);listeners.push(()=>el.removeEventListener(ev,fn,opt))}
- function stage(mesh,layer,b,kind='main'){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
+ function stage(mesh,layer,b,kind='main',key=''){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind,key};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
  function retire(s){if(!s)return;const i=surfaces.indexOf(s);if(i>=0)surfaces.splice(i,1);for(const q of s.gpu){stats.triangles-=q.count/3;stats.gpuBytes-=q.bytes}clearSurface(gl,s.gpu)}
  const ground=new Mesh(),pad=Math.max(650,span*.1);ground.face([[[x0-pad,n0-pad],[x1+pad,n0-pad],[x1+pad,n1+pad],[x0-pad,n1+pad]]],-.42,swatch('ground'));stage(ground,'ground',[x0-pad,n0-pad,x1+pad,n1+pad]);
- function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null),newG=[stage(s.main,g.layer,g.b),stage(s.shadows,'shadows',g.b,'shadow')];byGroup.set(g,newG)}
+ function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
  function makeProps(){if(!mod?.emitDetail)return;let clusters=new Map();
   const list=[...(world.props||[]),...(world.landmarks||[]),...(world.trees||[])];
   const allowed={street_lamp:'lamp',lamp:'lamp',tree:'tree',bus_stop:'bus-stop','bus-stop':'bus-stop',bench:'bench',railing:'railing',kerb:'curb',curb:'curb',median:'median'};
@@ -52,16 +52,21 @@ export async function createUttaraRenderer(canvas,options){
  function render(now){frame=0;if(disposed||gl.isContextLost())return;const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
  if(fw||sd){move(fw,sd,dt*(mode==='street'?(keys.has('shift')?17:5):Math.max(12,distance*.52))*(fw&&sd?inv:1));if(mode==='street')refreshStreetY();viewDirty=true}
  if(!viewDirty)return;viewDirty=false;camera();updateCloseDetail();const l=LIGHTS[light];canvas.style.background=l.sky;
- gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p.p);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.depthMask(true);gl.stencilMask(255);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);gl.useProgram(p.p);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
  const near=mode==='street'?.16:Math.max(.2,distance*.02),far=mode==='street'?4000:Math.max(span*2.7,near+distance*3),A=(far+near)/(far-near),B=-2*far*near/(far-near);
  gl.uniform4fv(un.Frustum,[1/tan/aspect,1/tan,A,B]);for(const [k,v] of [['Eye',eye],['Right',right],['Up',up],['Forward',fwd],['Fog',l.fog],['Sun',l.sun],['SunColor',l.sunColor]])gl.uniform3fv(un[k],v);gl.uniform1f(un.Night,l.night);gl.uniform1f(un.Shade,l.shade);gl.uniform1f(un.Haze,l.haze);
- stats.drawCalls=0;for(const pass of [0,1]){if(pass){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthFunc(gl.LESS)}for(const s of surfaces){if((s.kind==='shadow')!==!!pass||!renderable(s))continue;for(const q of s.gpu){gl.bindBuffer(gl.ARRAY_BUFFER,q.vb);for(const [name,size,offset,type,norm,def] of [['Position',3,0,gl.FLOAT,false,0],['Normal',3,12,gl.BYTE,true,0],['Mat',1,15,gl.UNSIGNED_BYTE,false,0],['Local',2,16,gl.FLOAT,false,0],['Kind',1,24,gl.UNSIGNED_BYTE,false,8],['Misc',1,26,gl.UNSIGNED_SHORT,false,0]]){const loc=at[name];if(loc<0)continue;if(q.shadow&&name!=='Position'){gl.disableVertexAttribArray(loc);gl.vertexAttrib1f(loc,def)}else{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,norm,q.shadow?12:28,offset)}}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,q.ib);gl.drawElements(gl.TRIANGLES,q.count,q.type,0);stats.drawCalls++}}}
- gl.disable(gl.BLEND);options.onView?.(getPose());if(fw||sd)invalidate()}
+ stats.drawCalls=0;const priority={props:0,buildings:1,roads:2,water:3,channels:4,land:5,ground:6,shadows:7},visible=surfaces.filter(renderable).sort((a,b)=>priority[a.layer]-priority[b.layer]||(a.key<b.key?-1:a.key>b.key?1:0));
+ for(const pass of [0,1,2]){gl.uniform1f(un.DepthPass,pass===0?1:0);
+ if(pass===0){gl.colorMask(false,false,false,false);gl.depthMask(true);gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.STENCIL_TEST)}
+ if(pass===1){gl.colorMask(true,true,true,true);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-3);gl.enable(gl.STENCIL_TEST);gl.stencilMask(1);gl.stencilFunc(gl.NOTEQUAL,1,1);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)}
+ if(pass===2){gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.stencilMask(2);gl.stencilFunc(gl.NOTEQUAL,2,2);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)}
+ for(const s of visible){if((s.kind==='shadow')!==(pass===2))continue;for(const q of s.gpu){gl.bindBuffer(gl.ARRAY_BUFFER,q.vb);for(const [name,size,offset,type,norm,def] of [['Position',3,0,gl.FLOAT,false,0],['Normal',3,12,gl.BYTE,true,0],['Mat',1,15,gl.UNSIGNED_BYTE,false,0],['Local',2,16,gl.FLOAT,false,0],['Kind',1,24,gl.UNSIGNED_BYTE,false,8],['Misc',1,26,gl.UNSIGNED_SHORT,false,0]]){const loc=at[name];if(loc<0)continue;if(q.shadow&&name!=='Position'){gl.disableVertexAttribArray(loc);gl.vertexAttrib1f(loc,def)}else{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,norm,q.shadow?12:28,offset)}}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,q.ib);gl.drawElements(gl.TRIANGLES,q.count,q.type,0);stats.drawCalls++}}}
+ gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.stencilMask(255);options.onView?.(getPose());if(fw||sd)invalidate()}
  function pick(e){camera();const box=canvas.getBoundingClientRect(),sx=((e.clientX-box.left)/box.width*2-1)*tan*aspect,sy=(1-(e.clientY-box.top)/box.height*2)*tan,ray=fwd.map((v,i)=>v+sx*right[i]+sy*up[i]);if(ray[1]>=-.001)return null;const t=-eye[1]/ray[1];return nearestFeature(model,eye[0]+ray[0]*t,-eye[2]-ray[2]*t,clamp(t*.009,5,70))}
  function reset(){mode='orbit';x=cx;n=cn;heading=.15;pitch=.98;const side=(x1-x0)/Math.max(.55,aspect),deep=(n1-n0)*.94;distance=clamp(Math.max(side,deep)/(2*tan)*1.20,35,span*3.8);invalidate()}
- function refreshStreetY(){const a=nearestFeature(model,x,n,14);streetElevation=2.25+(a?.layer==='roads'?roadY(a.f):0)}
+ function refreshStreetY(){const a=nearestFeature(model,x,n,14);streetElevation=2.25+(a?.layer==='roads'?roadLevelAt(a,x,n):0)}
  function nearestRoad(x,n){const a=nearestFeature(model,x,n,70);if(a?.layer==='roads')return a;let best=null,dist=Infinity;for(const g of model.groups)if(g.layer==='roads')for(const o of g.features){let d=(o.cx-x)**2+(o.cn-n)**2;if(d<dist){best=o;dist=d}}return best}
- function streetStart(tx,tn){const q=nearestRoad(tx,tn);if(q){let best=Infinity;const p=q.rr[0];for(let j=1;j<p.length;j++){const a=p[j-1],b=p[j],u=b[0]-a[0],v=b[1]-a[1],f=clamp(((tx-a[0])*u+(tn-a[1])*v)/(u*u+v*v),0,1),px=a[0]+f*u,pz=a[1]+f*v,d=(tx-px)**2+(tn-pz)**2;if(d<best){best=d;x=px;n=pz;heading=Math.atan2(u,v)}}streetElevation=2.25+roadY(q.f)}else{x=tx;n=tn;streetElevation=2.25}mode='street';streetPitch=.035;invalidate()}
+ function streetStart(tx,tn){const q=nearestRoad(tx,tn);if(q){let best=Infinity;const p=q.rr[0];for(let j=1;j<p.length;j++){const a=p[j-1],b=p[j],u=b[0]-a[0],v=b[1]-a[1],f=clamp(((tx-a[0])*u+(tn-a[1])*v)/(u*u+v*v),0,1),px=a[0]+f*u,pz=a[1]+f*v,d=(tx-px)**2+(tn-pz)**2;if(d<best){best=d;x=px;n=pz;heading=Math.atan2(u,v)}}streetElevation=2.25+roadLevelAt(q,x,n)}else{x=tx;n=tn;streetElevation=2.25}mode='street';streetPitch=.035;invalidate()}
  function focus(tx,tz,o={}){if(!Number.isFinite(tx+tz))return;if(typeof o==='number')o={distance:o};if(o.street||mode==='street')streetStart(tx,tz);else{x=tx;n=tz;distance=clamp(o.distance||310,10,span*4);pitch=.66;invalidate()}}
  function zoom(f){if(mode==='street')move(1,0,clamp(-Math.log(f)*12,-10,10));else distance=clamp(distance*f,9,span*4);invalidate()}
  add(canvas,'contextmenu',e=>e.preventDefault());
@@ -76,7 +81,8 @@ export async function createUttaraRenderer(canvas,options){
   setMode(v){if(v==='street'&&mode!=='street')streetStart(x,n);else if(v==='orbit'&&mode!=='orbit'){mode='orbit';distance=260;pitch=.67;invalidate()}},
   setLayer(k,v){if(k in layers)layers[k]=!!v;invalidate()},setLighting(k){if(k==='sunset')k='gold';if(k in LIGHTS){light=k;invalidate()}},
   select(id){selected=model.registry.get(String(id));if(selected)options.onSelect?.(selected.f);return selected?.f},
-  setSurface(id,value){id=String(id);if(!['mud','asphalt','concrete',null,undefined,''].includes(value))return false;const a=model.registry.get('roads:'+id);if(!a)return false;if(value)overrides.set(id,value);else overrides.delete(id);const g=model.groups.find(g=>g.layer==='roads'&&g.features.includes(a));if(g)build(g);invalidate();return true},
+  setSurface(id,value){return result.setSurfaces({[id]:value})>0},
+  setSurfaces(values){const dirty=new Set;let count=0;for(const [raw,val] of Object.entries(values||{})){const id=String(raw);if(!['mud','asphalt','concrete',undefined,null,''].includes(val))continue;const a=model.registry.get('roads:'+id);if(!a)continue;count++;if(val===(overrides.get(id)??null))continue;if(val)overrides.set(id,val);else overrides.delete(id);dirty.add(a)}if(dirty.size)for(const g of model.groups)if(g.layer==='roads'&&g.features.some(f=>dirty.has(f)))build(g);if(dirty.size)invalidate();return count},
   dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();listeners.forEach(f=>f());surfaces.forEach(s=>clearSurface(gl,s.gpu));tex.forEach(t=>gl.deleteTexture(t));gl.deleteProgram(p.p)}};
  return result
 }
