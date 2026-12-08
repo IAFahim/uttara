@@ -42,8 +42,8 @@ const group=[...new Set(terrain.flat())]
 const detail=(q,s,detailed)=>emitCityFacades(m,q,{context:true,shops:e.byBuilding.get(q.id),detailed},s)
 const opts=o=>({context:true,shops:e.byBuilding.get(o.id),priorParts:0,neighborParts:detail})
 let received=[]
-const before=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r),id=>!pins.has(id))
-const after=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r))
+const before=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r),id=>!pins.has(id)&&!held.includes(id))
+const after=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r),id=>!held.includes(id))
 const evidenceOnly=cityInsetWalls(m,e.byBuilding,false,()=>assert.fail('evidence-only emitted a facade'))
 const render=(g,wr)=>geometry(g,null,new Map(),null,null,wr)
 const tri=q=>Array.from({length:q.i.length/3},(_,i)=>q.i.slice(i*3,i*3+3).map(j=>q.v.slice(j*11,j*11+11)))

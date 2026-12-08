@@ -1,3 +1,4 @@
+import {denseBlockCentralNotch,centralNotchId,matchingNotchOutline,centralNotchFits} from './architecture-central-11-notch.js'
 import {buildingMeasures,findRoad,geometry,polygonArea,swatch} from './render-geometry.js'
 import {insetFront,writeInsetWall} from './architecture-inset-bd.js'
 import {walkRoadSections} from './road-junctions.js'
@@ -22,12 +23,16 @@ import {denseBlockNorthwestGaps} from './data/dense-block-northwest-gaps.js'
 import {denseBlockNorthwestConnect} from './data/dense-block-northwest-connect.js'
 import {denseBlockSwLowgaps} from './data/dense-block-sw-lowgaps.js'
 import {denseBlockEastAffordable} from './data/dense-block-east-affordable.js'
+import {denseBlockNorthwestClosure} from './data/dense-block-northwest-closure.js'
+import {denseBlockEastExtended} from './data/dense-block-east-extended.js'
+import {denseBlockSwCourtyards} from './data/dense-block-sw-courtyards.js'
+import {denseBlockCentralStrip} from './data/dense-block-central-strip.js'
 
-const pins=new Map([...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const pins=new Map([...denseBlockCentralNotch,...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable,...denseBlockNorthwestClosure,...denseBlockEastExtended,...denseBlockSwCourtyards,...denseBlockCentralStrip].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
 const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553'])
 function exactConcavePin(o){
- const r=pins.get(o?.id),p=o?.rr?.[0]
- return r&&concaveIds.has(o.id)&&p?.length===6&&p.flat().join(',')===r[4]?r:null
+ const id=o?.id,r=pins.get(id),count=id===centralNotchId?11:id==='w502043005'?10:concaveIds.has(id)?6:0
+ return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:null
 }
 export const hasDenseBlockEstimate=id=>pins.has(id)
 const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
@@ -85,8 +90,10 @@ function clear(model,o,rect,neighborParts){
  return true
 }
 function eligible(o,opt){
- const f=o?.f,p=o?.rr?.[0]
- if(!opt||!opt.context||opt.priorParts!==0||typeof opt.neighborParts!=='function'||!f||f.id!==o.id||f.osmId!==o.id||f.type!=='yes'||f.height!==9.3||f.levels!=null||f.heightSource!=='type-estimate'||!Array.isArray(o.rr)||o.rr.length!==1||!Array.isArray(p)||(p.length!==4&&!exactConcavePin(o))||!p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||!Object.keys(f).every(k=>['id','osmId','type','height','heightSource','levels','pts'].includes(k))||opt.shops?.length||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding)return false
+ const f=o?.f,rr=o?.rr
+ if(!Array.isArray(rr)||rr.length!==1||!Array.isArray(rr[0]))return false
+ const p=rr[0]
+ if(!opt||!opt.context||opt.priorParts!==0||typeof opt.neighborParts!=='function'||!f||f.id!==o.id||f.osmId!==o.id||f.type!=='yes'||f.height!==9.3||f.levels!=null||f.heightSource!=='type-estimate'||(p.length!==4&&!exactConcavePin(o))||!p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||!Object.keys(f).every(k=>['id','osmId','type','height','heightSource','levels','pts'].includes(k))||opt.shops?.length||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding)return false
  const s=Math.sign(polygonArea(p))
  return !!s&&(exactConcavePin(o)||p.every((v,i)=>s*cross(v,p[(i+1)%4],p[(i+2)%4])>.03))
 }
@@ -99,7 +106,8 @@ export function inspectDenseWall(model,o,opt,edge,t,window=null){
  if(!Number.isFinite(half+u+width)||half<.58||window&&(window.a!==a||window.b!==b||t!==.5))return null
  const point=(i,d)=>[x+i*ux+d*nx,z+i*uz+d*nz]
  const inner=[point(-half-.10,-depth-.045),point(half+.10,-depth-.045)]
- if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%p.length],c)>.018)))return null
+ if(o.id===centralNotchId){if(!centralNotchFits(o,edge,t,half,depth))return null}
+ else if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%p.length],c)>.018)))return null
  const rect=[...inner,point(half+.10,2),point(-half-.10,2)]
  if(!clear(model,o,rect,opt.neighborParts))return null
  if(window){
