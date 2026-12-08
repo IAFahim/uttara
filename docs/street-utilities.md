@@ -1,0 +1,13 @@
+# Street-level utility silhouettes
+
+Small poles and overhead traces use the same PixPal material as the rest of the map, not a separate image atlas. They are part of the close-range game scenery. Position and source identity are data; visual height, diameter, colour and sag are illustrative. There is no electrical simulation, network routing, voltage, address lookup or facility detail.
+
+The renderer accepts `{poles:[{id:"n1",type:"pole",pt:[x,z]}],lines:[{id:"w1",type:"minor_line",nodes:[1,2],pts:[[x,z],[x,z]]}]}`, in the same east/north local metres as the baseline scene. Arrays may be empty. Only a mapped pole in bounds is placed. Two poles get a single stylized trace **only** when their IDs are adjacent in a mapped minor line and both recorded endpoint coordinates agree with the points. It never infers a span between nearest neighbours, across a missing support, or between similar addresses. Unmapped detail stays absent, even when nearby streets look empty. Conflicting duplicate pole positions, larger power infrastructure, incomplete ways, implausibly short/long spans, and out-of-bounds supports are suppressed. This conservative visibility rule is not comprehensive infrastructure coverage.
+
+Instantiate `createUtilityLayer(data,bounds)` once; render `emitUtilityDetail(layer,{x,z,radius,lod},mesh)` into the same street detail mesh using the existing material pass. Targets at LOD 0 are absent; ordinary street LOD uses one shaft per pole and two short tube sections per overhead trace. LOD 2 adds crosspieces only to source-connected supports and uses five tube sections at close range. A bounded spatial lookup returns at most 96 poles and 128 spans, in distance and stable source-ID order. Data imports and map exports do not require WebGL.
+
+`node tests/street-utilities.mjs` exercises the ordinary map renderer's actual mesh writer. Optionally pass the extracted street-elements JSON as its first argument to validate the available coverage.
+
+**Current Uttara evidence:** the pinned street-elements extract reports zero qualifying mapped street poles and zero confirmed neighborhood spans inside this study window. That is a coverage limitation, not evidence of underground service or the absence of wires. No electrical scenery is placed on the factual map.
+
+[Open the separate utility silhouette study](../site/utility-study.html). Its three supports and two short traces sit in an unlocated, fictional coordinate system. It does not load the real streets or modify the map layer. The switch hides only the traces; the posts remain. These are reusable visual shapes, not a replica of a named street.
