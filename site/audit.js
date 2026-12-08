@@ -4,7 +4,7 @@ const key=([x,z])=>x+','+z
 const count=(value)=>Number.isFinite(value)?fmt.format(value):Array.isArray(value)?fmt.format(value.length):'–'
 const word=(v)=>typeof v==='string'?v:''
 export function getAuditBlocks(data){
-  const size=Number(data.tileSizeMeters??data.tileSize??data.grid?.tileSizeMeters)
+  const size=Number(data.cellSizeM??data.tileSizeMeters??data.tileSize??data.grid?.tileSizeMeters)
   if(!Number.isFinite(size)||size<=0||size>4096)throw new Error('Block-audit grid is missing its size.')
   const raw=data.blocks??data.tiles
   if(!Array.isArray(raw))throw new Error('Block-audit list is missing.')
@@ -13,7 +13,7 @@ export function getAuditBlocks(data){
   for(const b of raw){
     const tile=b.tile??b.index??[b.x,b.z]
     if(!pt(tile)||!tile.every(Number.isInteger)||ids.has(key(tile)))continue
-    const center=pt(b.center)?b.center:tile.map(x=>(x+.5)*size)
+    const bounds=b.bounds;const center=pt(b.center)?b.center:Array.isArray(bounds)&&bounds.length===4&&bounds.every(Number.isFinite)?[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2]:tile.map(x=>(x+.5)*size)
     const metrics=b.counts??b.metrics??b
     const name=word(b.sectorNearest)||word(b.nearestSector?.name)||word(b.sector)||word(b.area)||(Number.isSafeInteger(b.sectorNearest)?'Sector '+b.sectorNearest:'')
     const hints=Array.isArray(b.flags)?b.flags.filter(f=>typeof f==='string').slice(0,3):[]
@@ -30,11 +30,14 @@ export function makeAudit(data, el, options){
   try{reviewed=new Set(JSON.parse(options.storage?.getItem('uttara:audit-reviewed:v2')||'[]').filter(s=>typeof s==='string'))}catch{reviewed=new Set()}
   function draw(){
     const b=blocks[index],m=b.metrics
-    el.title.textContent=(b.name?b.name+' area · ':'')+'Block '+b.tile.join(' / ')
+    const label=b.name||options.sectorNear?.(b.center)||''
+    el.title.textContent='Block '+b.tile.join(' / ')+(label?' · near '+label:'')
+    const hs=m.buildingHeightStatus
+    const estimated=hs?Number(hs['levels-estimate']??0)+Number(hs['type-estimate']??0):null
     el.facts.textContent=[
       count(m.roadSegments??m.roads??m.roadSegmentsTouching??m.roadsTouching)+' road segments',
       count(m.footprints??m.buildings??m.buildingsTouching??m.buildingsAnchored)+' footprints',
-      count(m.estimatedHeights??m.heightEstimated??m.estimatedBuildingHeights??m.buildingsHeightEstimated)+' estimated heights'
+      count(estimated??m.estimatedHeights??m.heightEstimated??m.estimatedBuildingHeights??m.buildingsHeightEstimated)+' estimated heights'
     ].join(' · ')
     el.status.textContent=(index+1)+' of '+fmt.format(blocks.length)+' · '+reviewed.size+' reviewed by you'+(b.hints.length?' · '+b.hints.join(', ').replaceAll('_',' '):'')
     el.checked.checked=reviewed.has(key(b.tile))
