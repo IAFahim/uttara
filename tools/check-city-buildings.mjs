@@ -100,7 +100,7 @@ function test(){
 }
 async function run(root,out,verify,lines){
   const src=p=>join(root,p),load=p=>import(pathToFileURL(src('site/'+p)).href)
-  const inputs=['city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','architecture-inset-bd.js','architecture-baunia-long.js','architecture-small-wall-bd.js','architecture-sector18-flat.js','landmarks/sector18-community.js','data/inset-static-64.js','data/inset-static-192.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
+  const inputs=['city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','architecture-inset-bd.js','architecture-baunia-long.js','architecture-small-wall-bd.js','architecture-ashulia-subsection.js','architecture-sector18-flat.js','architecture-sector18-east.js','landmarks/sector18-community.js','data/inset-static-64.js','data/inset-static-192.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
   const inputFingerprints=()=>Object.fromEntries(inputs.map(f=>[f,digest(readFileSync(src('site/'+f)))]))
   const inputHashes=inputFingerprints()
   const {makeFeatures,buildingMeasures,geometry}=await load('render-geometry.js')
