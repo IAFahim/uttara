@@ -64,6 +64,12 @@ if(street){
   assert.match(get('selSummary').textContent,/entrance unverified/)
   assert.match(get('osmFeature').href,/openstreetmap.org\/node\//)
 }
+get('search').value='IUBAT'
+await get('search').fire('input')
+const study=get('results').children.find(b=>b.children?.[1]?.textContent==='Building')
+assert.ok(study)
+await study.fire('click')
+assert.match(get('selSummary').textContent,/Photo-based model: about 40 m.*not surveyed/)
 await get('zoomIn').fire('click')
 await get('zoomOut').fire('click')
 await get('clearSelection').fire('click')
