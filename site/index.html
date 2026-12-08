@@ -37,12 +37,28 @@
           <div><b id="buildingsCount">…</b><span>footprints</span></div>
           <div><b id="sectorsCount">…</b><span>sector labels</span></div>
         </div>
+        <button id="streetTour" class="quiet tool street-tour" type="button" hidden>Explore near Zam Zam Tower</button>
       </section>
       <section class="card route-card">
         <label for="search">Find a sector or road</label>
         <input id="search" type="search" placeholder="Search mapped names" autocomplete="off" spellcheck="false">
         <div id="results" aria-live="polite" class="results"></div>
       </section>
+      <details id="blockAudit" class="card options" hidden>
+        <summary>Check blocks</summary>
+        <div class="settings">
+          <p id="auditBlock" class="audit-heading"></p>
+          <p id="auditFacts" class="muted"></p>
+          <p id="auditStatus" class="muted" aria-live="polite"></p>
+          <div class="audit-actions">
+            <button id="auditPrev" class="quiet tool" type="button">Previous</button>
+            <button id="auditNext" class="quiet tool" type="button">Next</button>
+            <button id="auditCurrent" class="quiet tool" type="button">Current view</button>
+          </div>
+          <label><input id="auditReviewed" type="checkbox"> Mark as reviewed</label>
+          <a href="./data/block-audit.json" download="uttara-block-audit.json">Download coverage audit</a>
+        </div>
+      </details>
       <details class="card options">
         <summary>Visual layers</summary>
         <div class="settings">
@@ -81,6 +97,7 @@
       <button type="button" id="clearSelection" class="quiet icon" aria-label="Clear selection">×</button>
       <h2 id="selName"></h2>
       <p id="selSummary" class="muted"></p>
+      <a id="osmFeature" hidden target="_blank" rel="noopener">Open mapped source</a>
       <div id="surfaceControls" class="surface" hidden>
         <label for="surface">Surface override</label>
         <select id="surface"><option value="">Original</option><option value="asphalt">Asphalt</option><option value="mud">Mud</option><option value="concrete">Concrete</option></select>
