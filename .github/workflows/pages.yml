@@ -75,6 +75,11 @@ jobs:
           node tests/landmark-glb.mjs
           if [ -f tools/check-city-buildings.mjs ]; then node tools/check-city-buildings.mjs --verify site/data/city-building-coverage.json; fi
           if [ -f tests/roof-massing.mjs ]; then node tests/roof-massing.mjs; fi
+          if [ -f tests/city-frontage-union.mjs ]; then
+            node tests/alternate-city-facade.mjs
+            node tests/shallow-bd-clearance.mjs
+            node tests/city-frontage-union.mjs
+          fi
       - name: Stage the public site and verify project-relative assets
         run: |
           mkdir -p _pages
