@@ -1,0 +1,21 @@
+name: Import verified Uttara V2 source
+on:
+  push:
+    branches: [support/import-uttara-v2]
+permissions:
+  contents: write
+concurrency:
+  group: uttara-v2-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.repository == 'IAFahim/uttara' && github.ref == 'refs/heads/support/import-uttara-v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Verify the bundle and publish the intended refs
+        shell: bash
+        run: bash migration/import.sh adb94ed346eddc3da5c578c0a8a18a93fc293217
