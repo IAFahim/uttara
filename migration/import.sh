@@ -13,6 +13,6 @@ while read -r sha ref; do
     [[ -z "$current" || "$current" == "$sha" ]]
     spec+=("$sha:$ref")
 done < migration/refs.txt
-[[ "${#spec[@]}" == 2 ]]
+[[ "${#spec[@]}" == 4 ]]
 git push --atomic origin "${spec[@]}"
 git ls-remote --refs origin
