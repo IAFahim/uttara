@@ -1,3 +1,4 @@
+import { iubatStudy, isIubatStudy, emitIubatStudy } from './iubat-study.js';
 import {stableFacadeEdges} from './facade-placement.js'
 import {createUtilityLayer,emitUtilityDetail} from './utility-streets.js'
 import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad,buildingMeasures,polygonArea,facadeClearance} from './render-geometry.js';
@@ -18,7 +19,11 @@ const clearSurface=(gl,g)=>{for(const q of g){gl.deleteBuffer(q.vb);gl.deleteBuf
 export async function createUttaraRenderer(canvas,options){
  const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
- const mod=await import('./modules.js').catch(()=>null),model=makeFeatures(world,mod?.architectureProfile),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
+ const mod=await import('./modules.js').catch(()=>null), profile=(f,c)=>{
+  const art=mod?.architectureProfile?.(f,c);
+  return isIubatStudy(f)?{...art,wall:iubatStudy.baseWall,roof:iubatStudy.baseRoof,preferredHeight:iubatStudy.illustrativeHeightMetres}:art;
+ };
+ const model=makeFeatures(world,profile),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;
@@ -34,6 +39,12 @@ export async function createUttaraRenderer(canvas,options){
   const allowed={street_lamp:'lamp',lamp:'lamp',tree:'tree',bus_stop:'bus-stop','bus-stop':'bus-stop',bench:'bench',railing:'railing',kerb:'curb',curb:'curb',median:'median'};
   for(const a of list){const k=allowed[a.kind||a.highway||a.natural||a.type];if(!k)continue;const px=Number(a.x??a.pt?.[0]),pz=Number(a.z??a.pt?.[1]);if(!Number.isFinite(px+pz))continue;const key=Math.floor(px/512)+','+Math.floor(pz/512),v=clusters.get(key)||{m:new Mesh(),b:[px,pz,px,pz]};mod.emitDetail(k,{...a,x:px,y:+a.y||0,z:pz,lod:1},box=>v.m.box(box));v.b=[Math.min(v.b[0],px),Math.min(v.b[1],pz),Math.max(v.b[2],px),Math.max(v.b[3],pz)];clusters.set(key,v)}
   for(const j of clusters.values())stage(j.m,'props',j.b)
+  const study=model.registry.get('buildings:'+iubatStudy.id);
+  if(study&&isIubatStudy(study.f)){
+    const m=new Mesh();
+    emitIubatStudy(study.f,q=>m.box(q));
+    stage(m,'buildings',[study.b[0]-9,study.b[1]-9,study.b[2]+9,study.b[3]+9],'main','observed-iubat');
+  }
  }
  let facadeMesh=null,facadeCell='',detailAnchor=null;
  function updateCloseDetail(){const enabled=layers.props&&layers.buildings&&(mode==='street'||distance<420);

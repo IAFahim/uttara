@@ -1,3 +1,4 @@
+import { isIubatStudy, iubatStudy } from './iubat-study.js'
 import { readOverrides } from './world-contract.js'
 import { makeAudit } from './audit.js'
 import { indexStreetEvidence, describeMappedHeight } from './street-evidence.js'
@@ -51,7 +52,7 @@ function drawResults() {
   if (!state.world) return
   const box=$('results'), query=norm($('search').value)
   const initial=state.items.filter(i=>i.type!=='Road'&&i.type!=='Mapped shop')
-  const results=(query?state.items.filter(i=>norm(i.name).includes(query)||norm(i.name).replaceAll(' ','').includes(query.replaceAll(' ',''))||(i.f.localName&&norm(i.f.localName).includes(query))):initial.length?initial:state.items).slice(0,query?12:7)
+  const results=(query?state.items.filter(i=>norm(i.name).includes(query)||norm(i.name).replaceAll(' ','').includes(query.replaceAll(' ',''))||(i.f.localName&&norm(i.f.localName).includes(query))||(i.f.id===iubatStudy.id&&'iubat'.includes(query))):initial.length?initial:state.items).slice(0,query?12:7)
   box.replaceChildren()
   if (!results.length) {const p=document.createElement('span');p.className='muted';p.textContent='No mapped names match.';box.append(p);return}
   for (const item of results) {
@@ -109,7 +110,7 @@ function select(f,type=null) {
     facts.push(f.kind.replaceAll('_',' '))
     facts.push(f.buildingId?'Mapped location inside a footprint; entrance unverified':'Mapped location; building not verified')
   } else if(isBuilding){
-    const height=describeMappedHeight(f)
+    const height=isIubatStudy(f)?'Photo-based model: about 40 m · historic OSM tag 6 storeys · not surveyed':describeMappedHeight(f)
     if(height)facts.push(height)
     const shops=state.streetEvidence?.byBuilding.get(id)?.length??0
     if(shops)facts.push(shops===1?'1 mapped shop':shops+' mapped shops')

@@ -10,6 +10,8 @@ SITE=ROOT/'site'
 SCENES={
  'zam-zam-sonargaon':([1200,1251],[1174.7,1224.6],'Sonargaon Janapath, Zam Zam vicinity'),
  'zam-zam-shop-block':([1217,1260],[1224.6,1281.0],'Sonargaon Janapath, north shop block'),
+ 'study-campus-front':([1177,2738],[1187,2795],'Campus building, unlabeled front'),
+ 'study-campus-oblique':([1231,2743],[1187,2795],'Campus building, unlabeled oblique'),
  'lake-drive':([1510,551],[1477,661],'Lake Drive Road'),
  'rabindra-sarani':([2135,520],[2180,541],'Rabindra Sarani'),
  'sector-17-bgmea':([-944,-1660],[-886.75,-1656.8],'Sector 17, mapped BGMEA Complex'),
@@ -28,7 +30,9 @@ a=ap.parse_args()
 if a.pose_probe:
     SCENES={
       'zam-zam-sonargaon':([1190,1224.82],[1190,1224.82],'Zam Zam neighbourhood, east-west detail cell'),
-      'lake-drive':([1505,662],[1505,662],'Lake Drive Road, east-west detail cell'),
+      'study-campus-front':([1177,2738],[1187,2795],'Campus building, unlabeled front'),
+ 'study-campus-oblique':([1231,2743],[1187,2795],'Campus building, unlabeled oblique'),
+ 'lake-drive':([1505,662],[1505,662],'Lake Drive Road, east-west detail cell'),
       'rabindra-sarani':([2170,540],[2170,540],'Rabindra Sarani, east-west detail cell'),
       'sector-17-bgmea':([-910,-1656],[-910,-1656],'BGMEA complex, east-west detail cell'),
       'sector-4-rosaleen':([2450,-477],[2450,-477],'Rosaleen, east-west detail cell')
