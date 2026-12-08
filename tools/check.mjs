@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { exportTiles } from './export-tiles.mjs'
+const trial={roads:[{id:'w1',pts:[[-26,-26],[26,26]],bridge:true,layer:1}]}
+const split=exportTiles(trial,16)
+assert.deepEqual(split.tiles.map(x=>x.tile),[[-2,-2],[-1,-1],[0,0],[1,1]])
+const pieces=split.tiles.flatMap(t=>t.roads)
+assert.deepEqual(pieces[0].pts,[[-26,-26],[-16,-16]])
+assert.deepEqual(pieces.at(-1).pts,[[16,16],[26,26]])
+assert.equal(new Set(pieces.map(p=>p.id)).size,4)
+assert.ok(pieces.every(p=>p.sourceId==='w1'&&p.bridge&&p.layer===1))
+assert.deepEqual(exportTiles(trial,16),split)
+assert.throws(()=>exportTiles(trial,0))
+if(!process.argv.includes('--source-only')){
+  const w=JSON.parse(await readFile('site/data/world.json','utf8'))
+  assert.ok(Array.isArray(w.roads)&&w.roads.length>50)
+  assert.ok(Array.isArray(w.buildings)&&w.buildings.length>100)
+  for (const which of ['roads','buildings']){
+    let n=0
+    for(const f of w[which]){
+      const p=f.pts??f.points
+      assert.ok(Array.isArray(p)&&p.length>=(which==='roads'?2:3))
+      assert.ok(p.every(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])))
+      ++n
+    }
+    console.log(which,n)
+  }
+  const hashes={
+    base:'9e6beb12e22bfe6eb5feb4d7cfe8f70ccbdd2fa9cf591bc2831faa66ca240eca',
+    emission:'ad1cc9093eb8c4a65cdfa9054e3e854ba3cb0df5dd71fe8a2139536d1f7c4dda',
+    attributes:'0e0a343e8d40354fcb89f3c46e873cf22366376627b9a61e19c7b5bad1a205fa'
+  }
+  for(const [k,h] of Object.entries(hashes)){
+    const png=await readFile('site/textures/'+k+'.png')
+    assert.equal(createHash('sha256').update(png).digest('hex'),h)
+    assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),128)
+  }
+  const map=exportTiles(w)
+  assert.ok(map.tiles.length>10)
+  console.log('verified original PixPal PNGs and '+map.tiles.length+' modular tiles')
+}
