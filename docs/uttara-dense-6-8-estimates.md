@@ -1,0 +1,9 @@
+# Block [-6,8]: complete modeled local-style coverage
+
+**READY for modeled style: 22/22 intersecting mapped footprints, up from 16/22; individual fidelity remains BLOCKED.** Six ordinary untyped four-vertex source footprints gain 12 opaque regional-style brick/concrete panels. The unchanged opaque guard authorizes each near-wall corridor. The entire outline of every admitted building, all relief and all backing lie inside the target tile. Relief is no deeper than 0.16 m inward. No opening, door, window, use, signage, surveyed dimension, or public-access claim is introduced.
+
+All 21 anchored buildings now have modeled facades. None of the other 1,007 coverage rows change. Mapped footprints, heights, road centerlines, road widths, water, utility evidence and palette images are unchanged. Native close-ups compare the actual production mesh, palette, and fixed pose, not a public route.
+
+**Existing pavement estimate caveat:** Five sampled footprints do not intersect rendered road/water triangles, and none intersect rendered water. For `w1127348352`, the opposite side of its preserved outline overlaps about 3.64 m² of the rendered 5.5 m, class-estimated pavement on `w1221743623`. The mapped raw and smoothed road centerlines do not cross the outline; the selected front relief on the other side is well outside that strip (the active near-wall guard is at least 5.922 m from the smoothed centerline). The candidate passes unchanged buffered clearance. This is a pre-existing pavement estimate, not a surveyed road conflict, and has not been redrawn, hidden or counted as corrected.
+
+The independent baseline is prepared #25 tree `30ff37193e656e20a9205b63960e913004d413df`. Run `node tests/dense-block-6-8.mjs`, the full city ledger plus `node tests/dense-block-6-8-ledger.mjs`, and `python tests/dense-block-6-8-native.py /tmp/dense-6-8-native --all` to replay six exact native comparisons. This batch adds 192 main triangles and 432 vertices.
