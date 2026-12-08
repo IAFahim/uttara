@@ -23,7 +23,7 @@ float horizon=exp(-abs(r.y+.02)*7.);float lightward=.5+.5*dot(normalize(vec2(r.x
 gl_FragColor=vec4(clamp(color+emit*.2,0.,1.),1.);}
 `
 export function camera(view,w,h){
- const cp=Math.cos(view.pitch),sp=Math.sin(view.pitch),sy=Math.sin(view.yaw),cy=Math.cos(view.yaw),d=view.dist*Math.max(1,1.03*h/w)
+ const cp=Math.cos(view.pitch),sp=Math.sin(view.pitch),sy=Math.sin(view.yaw),cy=Math.cos(view.yaw),d=view.dist*Math.max(1,1.25*h/w)
  const target=[-3,12,-8]
  return {eye:[target[0]+sy*cp*d,target[1]+sp*d,target[2]+cy*cp*d],front:[-sy*cp,-sp,-cy*cp],side:[cy,0,-sy],up:[-sy*sp,cp,-cy*sp],scale:[h/w*2.44,2.44]}
 }
