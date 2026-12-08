@@ -129,7 +129,12 @@ jobs:
             node tests/dense-block-east-extended.mjs --installed
             node tests/dense-block-sw-courtyards.mjs
             node tests/dense-block-central-strip.mjs --installed
-            node tests/regional-facades-release-ledger.mjs site/data/city-building-coverage.json closure-facades-release-baseline.json regional-facades-release-ledger.mjs
+            node tests/dense-block-northwest-kernel.mjs
+            node tests/dense-block-far-east.mjs --installed
+            node tests/dense-block-sw-pair.mjs
+            node tests/dense-block-central-two.mjs --installed
+            node tests/dense-block-sw-corners.mjs
+            node tests/regional-facades-release-ledger.mjs site/data/city-building-coverage.json wide-facades-release-baseline.json closure-facades-release-baseline.json regional-facades-release-baseline.json
             node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed

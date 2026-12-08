@@ -27,12 +27,17 @@ import {denseBlockNorthwestClosure} from './data/dense-block-northwest-closure.j
 import {denseBlockEastExtended} from './data/dense-block-east-extended.js'
 import {denseBlockSwCourtyards} from './data/dense-block-sw-courtyards.js'
 import {denseBlockCentralStrip} from './data/dense-block-central-strip.js'
+import {denseBlockNorthwestKernel} from './data/dense-block-northwest-kernel.js'
+import {denseBlockFarEast} from './data/dense-block-far-east.js'
+import {denseBlockSwPair} from './data/dense-block-sw-pair.js'
+import {denseBlockCentralTwo} from './data/dense-block-central-two.js'
+import {denseBlockSwCorners,southwestNotchPin,southwestNotchFits} from './data/dense-block-sw-corners.js'
 
-const pins=new Map([...denseBlockCentralNotch,...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable,...denseBlockNorthwestClosure,...denseBlockEastExtended,...denseBlockSwCourtyards,...denseBlockCentralStrip].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
-const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553'])
+const pins=new Map([...denseBlockCentralNotch,...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable,...denseBlockNorthwestClosure,...denseBlockEastExtended,...denseBlockSwCourtyards,...denseBlockCentralStrip,...denseBlockNorthwestKernel,...denseBlockFarEast,...denseBlockSwPair,...denseBlockCentralTwo,...denseBlockSwCorners].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553','w593328375'])
 function exactConcavePin(o){
  const id=o?.id,r=pins.get(id),count=id===centralNotchId?11:id==='w502043005'?10:concaveIds.has(id)?6:0
- return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:null
+ return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:southwestNotchPin(o)
 }
 export const hasDenseBlockEstimate=id=>pins.has(id)
 const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
@@ -107,6 +112,7 @@ export function inspectDenseWall(model,o,opt,edge,t,window=null){
  const point=(i,d)=>[x+i*ux+d*nx,z+i*uz+d*nz]
  const inner=[point(-half-.10,-depth-.045),point(half+.10,-depth-.045)]
  if(o.id===centralNotchId){if(!centralNotchFits(o,edge,t,half,depth))return null}
+ else if(southwestNotchPin(o)){if(!southwestNotchFits(o,edge,t,half,depth))return null}
  else if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%p.length],c)>.018)))return null
  const rect=[...inner,point(half+.10,2),point(-half-.10,2)]
  if(!clear(model,o,rect,opt.neighborParts))return null
