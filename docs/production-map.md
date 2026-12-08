@@ -2,7 +2,7 @@
 
 The geographic extract is the source of truth for road centrelines, mapped building outlines and water. A labelled sector point is not a surveyed polygon. Distinguish tagged height and width from modelling defaults. Keep base coordinates immutable and store game overrides by source ID. Do not infer a turn or junction merely because two ways cross in plan, especially when an OSM bridge or layer tag says otherwise.
 
-A road item in the map is an OpenStreetMap way, not a surveyed block. The tile exporter splits each centreline edge at 256 m boundaries. Its stable piece ID is the parent way ID, edge ordinal and split ordinal. Geometry remains editable; multiple pieces can share road art without sharing identity. Building footprints retain separate IDs. World chunks are suitable for streaming or baking into an engine. Their millimetre rounding is for file consistency, not claimed survey precision.
+Mapped ways are broken at shared OpenStreetMap nodes, not at every visually crossing line. The tile exporter further splits each centreline edge at 256 m boundaries. Its stable piece ID is the source segment ID, edge ordinal and split ordinal. Geometry remains editable; multiple pieces can share road art without sharing identity. Building footprints retain separate IDs. World chunks are suitable for streaming or baking into an engine. Their millimetre rounding is for file consistency, not claimed survey precision.
 
 ```sh
 node tools/check.mjs

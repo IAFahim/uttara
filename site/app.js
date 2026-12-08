@@ -265,7 +265,7 @@ $('surface').addEventListener('change',e=>{
   const value=e.target.value
   if(value)state.edits[id]=value;else delete state.edits[id]
   state.ctl?.setSurface?.(id,value||null)
-  storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits))
+  try { storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits)) } catch {}
   $('exportEdits').disabled=Object.keys(state.edits).length===0
 })
 $('exportEdits').addEventListener('click',()=>{
