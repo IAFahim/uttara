@@ -1,0 +1,312 @@
+const $ = (id) => document.getElementById(id)
+const text = (id, value) => { $(id).textContent = value }
+const show = (node, yes) => { node.hidden = !yes }
+const fmt = Intl.NumberFormat('en')
+const state = { world: null, ctl: null, mode: 'orbit', light: 'gold', focus: null, items: [], pose: null, edits: {}, layers: { roads:true, buildings:true, water:true, props:true }, map: { x:0, z:0, zoom:1 } }
+let storage
+try { storage = localStorage; const saved = JSON.parse(storage.getItem('uttara:block-edits:v1') || '{}'); if (saved && !Array.isArray(saved) && typeof saved==='object') state.edits = saved } catch {}
+const valid = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])
+const pts = (f) => f?.pts ?? f?.points ?? []
+const named = (f) => typeof f?.name === 'string' && f.name.trim().length>0
+const classify = (f) => f.highway ?? f.kind ?? f.class ?? 'road'
+const keyOf = (f) => String(f.id ?? f.osmId ?? '')
+const norm = (s) => String(s).toLocaleLowerCase().replace(/[\s\-_]+/g,' ').trim()
+const allModes = () => [...document.querySelectorAll('[data-mode]')]
+const modeTips = {orbit:'Drag to orbit · scroll to zoom',street:'Drag to look · WASD to move',map:'Drag to pan · scroll to zoom'}
+const textureUrls = { base:'./textures/base.png', emission:'./textures/emission.png', attributes:'./textures/attributes.png' }
+const mainCanvas = $('map'), miniCanvas = $('mini')
+const upper = new Set(['motorway','trunk','primary','secondary','primary_link','trunk_link','motorway_link','secondary_link'])
+let miniTransform, mapTransform, miniLayer
+
+function boundsFrom(world) {
+  const b=world.bounds
+  if (Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3]) return b
+  let a=[Infinity,Infinity,-Infinity,-Infinity]
+  for (const f of [...world.roads,...world.buildings]) for (const p of pts(f)) if (valid(p)) {
+    a[0]=Math.min(a[0],p[0]);a[1]=Math.min(a[1],p[1]);a[2]=Math.max(a[2],p[0]);a[3]=Math.max(a[3],p[1])
+  }
+  if (!a.every(Number.isFinite)||a[2]<=a[0]||a[3]<=a[1]) throw new Error('No valid mapped bounds.')
+  return a
+}
+function coordinate(f) {
+  if (valid(f.center)) return f.center
+  const p=pts(f)
+  return p.length?p[Math.floor(p.length/2)]:null
+}
+function makeAtlas(w) {
+  const byName=new Map()
+  const features=(a,type)=>a.filter(f=>named(f)&&valid(coordinate(f))).map(f=>({id:keyOf(f),name:f.name.trim(),p:coordinate(f),type,f}))
+  for (const f of [...features(w.sectors,'Sector'),...features(w.landmarks,'Landmark'),...features(w.roads,'Road')]) {
+    const k=norm(f.name)
+    const o=byName.get(k)
+    if (!o || (f.type==='Road'&&o.type==='Road'&&pts(f.f).length>pts(o.f).length)) byName.set(k,f)
+  }
+  const sort=new Intl.Collator('en',{numeric:true}).compare
+  return [...byName.values()].sort((a,b)=>sort(a.name,b.name))
+}
+function drawResults() {
+  if (!state.world) return
+  const box=$('results'), query=norm($('search').value)
+  const initial=state.items.filter(i=>i.type!=='Road')
+  const results=(query?state.items.filter(i=>norm(i.name).includes(query)):initial.length?initial:state.items).slice(0,query?12:7)
+  box.replaceChildren()
+  if (!results.length) {const p=document.createElement('span');p.className='muted';p.textContent='No mapped names match.';box.append(p);return}
+  for (const item of results) {
+    const button=document.createElement('button'), name=document.createElement('span'), type=document.createElement('small')
+    button.type='button';name.textContent=item.name;type.textContent=item.type;button.append(name,type)
+    button.addEventListener('click',()=>focusItem(item))
+    box.append(button)
+  }
+}
+function focusItem(item) {
+  if (!valid(item.p)) return
+  jump(item.p)
+  select(item.f, item.type)
+  if (matchMedia('(max-width:680px)').matches) togglePanel(false)
+}
+function jump(p) {
+  state.map.x=p[0];state.map.z=p[1]
+  if (state.mode==='map') {
+    state.map.zoom=Math.max(state.map.zoom,3)
+    drawMain()
+  } else state.ctl?.focus?.(p[0],p[1],{street:state.mode==='street'})
+  state.pose={x:p[0],z:p[1]}
+  drawMini()
+}
+function featureFrom(value) {
+  if (value && typeof value==='object') {
+    if (value.feature) return value.feature
+    const id=keyOf(value)
+    return state.featureKeys?.get(id) ?? value
+  }
+  return state.featureKeys?.get(String(value))
+}
+function select(f,type=null) {
+  show($('selection'),Boolean(f))
+  state.focus=f??null
+  if (!f) { drawMini();return }
+  const id=keyOf(f)
+  const isRoad=state.roadKeys?.has(id) || Boolean(f.highway) || type==='Road'
+  text('selType',type || (isRoad ? 'MAPPED ROAD' : 'MAPPED FEATURE'))
+  text('selName',named(f)?f.name:(isRoad?'Unnamed '+classify(f).replaceAll('_',' '):'Mapped feature'))
+  const facts=[]
+  if (isRoad) {
+    facts.push(classify(f).replaceAll('_',' '))
+    if (Number.isFinite(Number(f.width))&&Number(f.width)>0) facts.push('~'+Math.round(Number(f.width))+' m wide')
+    if (f.bridge) facts.push('bridge layer')
+  } else if (Number.isFinite(Number(f.height))&&Number(f.height)>0) facts.push('~'+Math.round(Number(f.height))+' m high')
+  if (id) facts.push('ID '+id)
+  text('selSummary',facts.join(' · ') || 'Named point in the map dataset')
+  show($('surfaceControls'),Boolean(isRoad&&id))
+  $('surface').value=state.edits[id]??''
+  drawMini()
+}
+function setMode(mode) {
+  if (!state.world || !['orbit','street','map'].includes(mode)) return
+  if (mode!=='map'&&!state.ctl) mode='map'
+  state.mode=mode
+  for (const b of allModes()) b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
+  show(mainCanvas,mode==='map')
+  show($('world'),mode!=='map')
+  text('tip',modeTips[mode])
+  if (mode==='map') drawMain()
+  else {state.ctl.resize?.(); state.ctl.setMode?.(mode)}
+}
+function togglePanel(next) {
+  show($('panel'),next)
+  $('panelToggle').setAttribute('aria-expanded',String(next))
+}
+function reset() {
+  if (!state.world) return
+  let [x,z,X,Z]=state.world.bounds
+  state.map={x:(x+X)/2,z:(z+Z)/2,zoom:1}
+  state.pose=null
+  state.ctl?.reset?.()
+  if (state.mode==='map') drawMain()
+  drawMini()
+}
+function rectCanvas(canvas) {
+  const r=canvas.getBoundingClientRect()
+  if (!r.width||!r.height) return null
+  const ratio=Math.min(devicePixelRatio||1,1.65), w=Math.round(r.width*ratio),h=Math.round(r.height*ratio)
+  if (canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  return [w,h]
+}
+function projection(w,h,cx,cz,scale) {
+  return {w,h,cx,cz,scale,to:([x,z])=>[w/2+(x-cx)*scale,h/2-(z-cz)*scale],
+    from:(x,y)=>[(x-w/2)/scale+cx,cz-(y-h/2)/scale]}
+}
+function getTransform(w,h,mini) {
+  const [x,z,X,Z]=state.world.bounds
+  const fit=Math.min(w/(X-x),h/(Z-z))*(mini?.95:.86)
+  return mini?projection(w,h,(x+X)/2,(z+Z)/2,fit):projection(w,h,state.map.x,state.map.z,fit*state.map.zoom)
+}
+function painter(ctx, tr, simple) {
+  const w=state.world
+  const layers=state.layers
+  ctx.fillStyle=simple?'#0d2020':'#101c1c'
+  ctx.fillRect(0,0,tr.w,tr.h)
+  const p=tr.to, range=tr.from(0,0), end=tr.from(tr.w,tr.h)
+  const paint=(features, {width=1, stroke='#91a19a',fill=null}={})=>{
+    ctx.beginPath()
+    for (const f of features){
+      const pp=pts(f)
+      if(pp.length<2||!valid(pp[0])) continue
+      const b=f.bbox
+      if(Array.isArray(b)&&b.length===4&&(b[2]<range[0]||b[0]>end[0]||b[3]<end[1]||b[1]>range[1]))continue
+      let a=p(pp[0]);ctx.moveTo(a[0],a[1])
+      for (let i=1;i<pp.length;i++)if(valid(pp[i])){a=p(pp[i]);ctx.lineTo(a[0],a[1])}
+      if (fill) ctx.closePath()
+    }
+    if(fill){ctx.fillStyle=fill;ctx.fill('evenodd')}
+    if(width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
+  }
+  if(layers.water) paint(w.water.filter(f=>f.kind!=='waterway'),{fill:'#19545b',width:0})
+  if(layers.buildings&&!simple) paint(w.buildings,{fill:'#2c3832',width:0})
+  if(layers.roads) {
+    paint(w._minor,{width:simple?.65:Math.max(.6,Math.min(2.4,tr.scale*4)),stroke:simple?'#5c7166':'#667b6c'})
+    paint(w._major,{width:simple?1.8:Math.max(1.75,Math.min(9,tr.scale*11)),stroke:simple?'#c3ad78':'#cab382'})
+  }
+  const marks=w.sectors.map(f=>({f,p:coordinate(f)})).filter(o=>valid(o.p))
+  ctx.font=simple?'600 9px system-ui':'700 13px system-ui'
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  for (const {f,p:pt} of marks) {
+    if(!named(f))continue
+    const [sx,sy]=p(pt)
+    if(sx<0||sy<0||sx>tr.w||sy>tr.h)continue
+    const label=simple?(f.name.match(/\d+/)?.[0]??'•'):f.name
+    const tw=ctx.measureText(label).width
+    ctx.fillStyle='#111d18e5';ctx.fillRect(sx-tw/2-3,sy-7,tw+6,14)
+    ctx.fillStyle=simple?'#bdedd0':'#d3f5d8';ctx.fillText(label,sx,sy)
+  }
+}
+function marker(ctx,tr,pt,color,radius) {
+  if(!valid(pt))return
+  const [x,y]=tr.to(pt)
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()
+  ctx.lineWidth=2;ctx.strokeStyle='#132421';ctx.stroke()
+}
+function drawMain() {
+  if(!state.world||state.mode!=='map')return
+  const dim=rectCanvas(mainCanvas);if(!dim)return
+  mapTransform=getTransform(...dim,false)
+  const c=mainCanvas.getContext('2d');painter(c,mapTransform,false)
+  const pt=coordinate(state.focus??{})
+  marker(c,mapTransform,pt,'#ffd099',6)
+}
+function drawMini() {
+  if(!state.world)return
+  const dim=rectCanvas(miniCanvas);if(!dim)return
+  if(!miniLayer||miniLayer.width!==dim[0]||miniLayer.height!==dim[1]){
+    miniLayer=document.createElement('canvas');[miniLayer.width,miniLayer.height]=dim;
+    miniTransform=getTransform(...dim,true);painter(miniLayer.getContext('2d'),miniTransform,true)
+  }
+  const ctx=miniCanvas.getContext('2d');ctx.drawImage(miniLayer,0,0)
+  const p=state.ctl?.getPose?.()||state.pose
+  if(p) marker(ctx,miniTransform,[p.x,p.z??p.north],'#bdf4af',4)
+  marker(ctx,miniTransform,coordinate(state.focus??{}),'#ffd099',3)
+}
+function fromEvent(canvas,e,t) {
+  const r=canvas.getBoundingClientRect()
+  return t.from((e.clientX-r.left)*t.w/r.width,(e.clientY-r.top)*t.h/r.height)
+}
+let start
+mainCanvas.addEventListener('pointerdown',e=>{
+  if(!mapTransform)return
+  mainCanvas.setPointerCapture(e.pointerId)
+  start={x:e.clientX,y:e.clientY,cx:state.map.x,cz:state.map.z,scale:mapTransform.scale*mainCanvas.getBoundingClientRect().width/mapTransform.w}
+})
+mainCanvas.addEventListener('pointermove',e=>{
+  if(!start)return
+  state.map.x=start.cx-(e.clientX-start.x)/start.scale;state.map.z=start.cz+(e.clientY-start.y)/start.scale;drawMain()
+})
+mainCanvas.addEventListener('pointerup',e=>{
+  if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5&&mapTransform) {
+    const p=fromEvent(mainCanvas,e,mapTransform)
+    let best, dist=25/mapTransform.scale
+    for (const f of state.world?.roads??[]) {
+      const path=pts(f)
+      for(let i=1;i<path.length;i++) {
+        const [x,z]=path[i-1], [X,Z]=path[i], dx=X-x,dz=Z-z,dd=dx*dx+dz*dz
+        const t=dd?Math.max(0,Math.min(1,((p[0]-x)*dx+(p[1]-z)*dz)/dd)):0
+        const d=Math.hypot(p[0]-x-dx*t,p[1]-z-dz*t)
+        if(d<dist){dist=d;best=f}
+      }
+    }
+    select(best,'Road')
+  }
+  start=null
+})
+mainCanvas.addEventListener('pointercancel',()=>{start=null})
+mainCanvas.addEventListener('wheel',e=>{
+  if(state.mode!=='map')return
+  e.preventDefault()
+  state.map.zoom=Math.min(35,Math.max(.6,state.map.zoom*Math.exp(-e.deltaY*.0015)))
+  drawMain()
+},{passive:false})
+miniCanvas.addEventListener('click',e=>{if(miniTransform)jump(fromEvent(miniCanvas,e,miniTransform))})
+$('search').addEventListener('input',drawResults)
+$('panelToggle').addEventListener('click',()=>togglePanel($('panel').hidden))
+$('reset').addEventListener('click',reset)
+$('clearSelection').addEventListener('click',()=>select(null))
+for(const b of allModes())b.addEventListener('click',()=>setMode(b.dataset.mode))
+for(const b of document.querySelectorAll('[data-light]')) b.addEventListener('click',()=>{
+  state.light=b.dataset.light
+  for(const b of document.querySelectorAll('[data-light]'))b.setAttribute('aria-pressed',String(b.dataset.light===state.light))
+  state.ctl?.setLighting?.(state.light)
+})
+for (const node of document.querySelectorAll('[data-layer]')) node.addEventListener('change',()=>{
+  const k=node.dataset.layer
+  state.layers[k]=node.checked;state.ctl?.setLayer?.(k,node.checked);miniLayer=null;drawMini();drawMain()
+})
+$('surface').addEventListener('change',e=>{
+  const id=keyOf(state.focus)
+  if(!id)return
+  const value=e.target.value
+  if(value)state.edits[id]=value;else delete state.edits[id]
+  state.ctl?.setSurface?.(id,value||null)
+  storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits))
+  $('exportEdits').disabled=Object.keys(state.edits).length===0
+})
+$('exportEdits').addEventListener('click',()=>{
+  const uri=URL.createObjectURL(new Blob([JSON.stringify({version:1,origin:state.world?.origin,surfaces:state.edits},null,2)],{type:'application/json'}))
+  const a=document.createElement('a');a.href=uri;a.download='uttara-surface-overrides.json';a.click();setTimeout(()=>URL.revokeObjectURL(uri),600)
+})
+window.addEventListener('resize',()=>{drawMini();drawMain()})
+if(matchMedia('(max-width:680px)').matches)togglePanel(false)
+
+try{
+  const r=await fetch('./data/world.json')
+  if(!r.ok)throw new Error('Map data is unavailable.')
+  const world=await r.json()
+  for(const key of ['roads','buildings','water','sectors','landmarks']) if(!Array.isArray(world[key]))world[key]=[]
+  world.bounds=boundsFrom(world)
+  world._major=world.roads.filter(f=>upper.has(classify(f)))
+  world._minor=world.roads.filter(f=>!upper.has(classify(f)))
+  state.world=world
+  state.roadKeys=new Set(world.roads.map(keyOf).filter(Boolean))
+  state.featureKeys=new Map([...world.buildings,...world.landmarks,...world.sectors,...world.roads].map(x=>[keyOf(x),x]).filter(([k])=>k))
+  state.items=makeAtlas(world)
+  text('roadsCount',fmt.format(world.roads.length));text('buildingsCount',fmt.format(world.buildings.length));text('sectorsCount',fmt.format(world.sectors.length))
+  drawResults();reset();drawMini()
+  text('startupText','Building the 3D world…')
+  try {
+    const r=await import('./renderer.js')
+    const options={textures:textureUrls,onSelect:(f)=>select(featureFrom(f)),onView:(v)=>{state.pose=v}}
+    state.ctl=await r.mount($('world'),world,options)
+    if(!state.ctl)throw new Error('Renderer is unavailable')
+    state.ctl.setLighting?.(state.light)
+    for(const [id,v] of Object.entries(state.edits)) if(state.roadKeys.has(id)&&['asphalt','mud','concrete'].includes(v))state.ctl.setSurface?.(id,v)
+    setMode('orbit')
+  } catch(err) {
+    console.warn('3D unavailable:', err?.message??'Unknown')
+    for(const b of allModes()) if(b.dataset.mode!=='map')b.disabled=true
+    setMode('map');text('tip','2D fallback · drag to pan · scroll to zoom')
+  }
+  $('exportEdits').disabled=Object.keys(state.edits).length===0
+  show($('startup'),false)
+  setInterval(drawMini,300)
+}catch(err){
+  text('startupText',err?.message||'The map could not be loaded.')
+  for(const b of allModes())b.disabled=true
+}
