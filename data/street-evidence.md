@@ -1,0 +1,15 @@
+# Mapped street evidence
+
+`site/data/street-evidence.json` contains shop/food POIs, street-visible minor utility records when supported, and explicit turning facility tags from the same [2026-12-07 Geofabrik Bangladesh OSM extract](https://download.geofabrik.de/asia/bangladesh/bangladesh-261207.osm.pbf) used by the main map. It does not change any roads or building polygons. The earlier trimmed regional PBF deliberately excluded all shop and power tags; this sidecar is rebuilt from the matching original country snapshot (SHA-256 validated). Data © OpenStreetMap contributors, [ODbL 1.0](ODbL.md). The base world uses stable WGS84 local east/north metres; the sidecar records the base regional archive hash for compatibility checking.
+
+- **Shop evidence:** OSM shop tags and a bounded list of restaurants, cafés, fast food, food courts, and ice cream. Labels include only source shop/food type and public names where available; phone, operator, website, address and other metadata are intentionally not included. A point uniquely covered by one mapped building or from the exact same building feature is an attachment candidate, **not** confirmation of unit, floor, entry, or occupancy. Explicitly above-ground or otherwise non-ground-floor/unknown tagged levels remain POI markers only. Nearby markers are not snapped to a shop. Source dates do not establish today's operating status.
+- **Turning facilities:** Preserve actual OSM turning-circle, turning-loop, mini-roundabout and explicit roundabout/circular IDs found in scope. Only turning-circle point [5835726267](https://www.openstreetmap.org/node/5835726267) is in scope. A turning circle is not evidence of a traffic roundabout, a central island, or an exact diameter. Zam Zam's nearby Sonargaon Janapath and Gareeb-E-Newaz links are mapped divided road geometries without a tagged ring.
+- **Wire evidence:** Only mapped power poles within 22 m of a surface road can enter the street layer; transmission towers and sensitive facility attributes are not exported. A wire needs two such mapped pole IDs on a single non-underground `power=minor_line` way and an observed path of at most 110 m. Missing data stays missing. Optional authored street utilities are not observations.
+- **Project comparison:** [God's Eye View at 2fd61c4](https://github.com/IAFahim/gods-eye-view/tree/2fd61c4aadb30f262349820dc87747cb518a7cfd) uses live OpenStreetMap/Overpass normalization and retains explicit roundabout identity. It has no committed Uttara shop/wire survey. Its [MIT code grant](https://github.com/IAFahim/gods-eye-view/blob/2fd61c4aadb30f262349820dc87747cb518a7cfd/LICENSE) expressly excludes third-party datasets. This project follows the stable-source-identity idea without moving over a live server, third-party imagery, or any source code.
+
+To regenerate where GDAL/OSM tooling requirements are installed:
+
+```sh
+python tools/extract_street_evidence.py bangladesh-261207.osm.pbf
+python -m unittest discover -s tools -p test_street_evidence.py
+```
