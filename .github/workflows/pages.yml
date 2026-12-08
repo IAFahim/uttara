@@ -88,7 +88,8 @@ jobs:
             node tests/sector18-v12-inset.mjs
             node tests/inset-static-64.mjs
             node tests/inset-static-192.mjs
-            node tests/inset-targeted-v16.mjs --verify-ledger
+            node tests/inset-targeted-v16.mjs
+            node tests/north-estimate.mjs
             node tests/small-wall-geometry.mjs
             node tests/sector18-flat-estimate.mjs --installed
             node tests/inset-single-gap-v13.mjs

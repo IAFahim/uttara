@@ -81,7 +81,7 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true)
     const evidence=shops.get(o.id)
     const generic=prepareCityInset(model,o,{context,shops:evidence})
     if(generic)return insetMesh(mesh,generic,onApplied)
-    if(context&&targeted&&(o.id==='w1127330897'||o.id==='w988076683'||hasSmallWallEstimate(o.id))){
+    if(context&&targeted&&(o.id==='w1127330897'||o.id==='w988076683'||hasSmallWallEstimate(o.id))&&(typeof targeted!=='function'||targeted(o.id))){
       const priorParts=emitCityFacades(model,o,{context,shops:evidence,detailed:true},()=>{}).parts
       const options={context,shops:evidence,priorParts}
       if(o.id==='w1127330897')return bauniaLongWalls(mesh,planBauniaLongFacade(model,o,options),onApplied)
