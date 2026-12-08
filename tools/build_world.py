@@ -74,6 +74,17 @@ def rows(conn,table,errors):
         tags=json.loads(d.pop('other_tags') or '{}')
         tags.update({k:str(v) for k,v in d.items() if k not in ('fid','osm_id','osm_way_id','z_order') and v is not None})
         yield sid,tags,g
+def endpoint_nodes(xy,rn,start,stop,line):
+    first,last=line.coords[0],line.coords[-1]
+    n0=rn[start] if xy[start]==first else None
+    n1=rn[stop] if xy[stop]==last else None
+    if first==last and (n0 is None or n1 is None):
+        matches={rn[i] for i in range(start,stop+1) if xy[i]==first and rn[i] is not None}
+        if len(matches)==1:
+            node=matches.pop()
+            n0=n0 if n0 is not None else node
+            n1=n1 if n1 is not None else node
+    return n0,n1
 def clip_rows(g):
     if not g.is_valid:g=shapely.make_valid(g)
     if CLIP.covers(g):return parts(g,'Polygon')
@@ -137,8 +148,7 @@ def build(pbf,gpkg):
             for ix,line in enumerate(parts(src.intersection(CLIP) if not CLIP.covers(src) else src,'LineString')):
                 ps=coords(line.coords)
                 if len(ps)<2:continue
-                n0=rn[start] if xy[start]==line.coords[0] else None
-                n1=rn[stop] if xy[stop]==line.coords[-1] else None
+                n0,n1=endpoint_nodes(xy,rn,start,stop,line)
                 rid=f'{sid}:{rn[start] or "p"+str(start)}:{rn[stop] or "p"+str(stop)}'+(f':{ix}' if ix else '')
                 row={'id':rid,'osmId':sid,'name':name(t),'highway':k,'width':round(w,1),'widthSource':ws,'layer':z,'bridge':bridge,'startNode':n0,'endNode':n1,'pts':ps}
                 for key in ('surface','lanes','oneway','junction','access'):
