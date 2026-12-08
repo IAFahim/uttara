@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 const read=p=>JSON.parse(readFileSync(p))
 const base=read(new URL('./onegap-release-baseline.json',import.meta.url))
-const next=read(process.argv[2]??new URL('../site/data/city-building-coverage.json',import.meta.url))
+const next=read((process.argv[2]==='-'?0:process.argv[2])??new URL('../site/data/city-building-coverage.json',import.meta.url))
 for(const k of ['worldSha256','blockAuditSha256','streetEvidenceSha256'])assert.equal(next[k],base[k])
 const before=new Map(base.cells.map(c=>[c.tile.join(','),c]))
 const ready=new Map([
