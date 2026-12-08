@@ -26,8 +26,7 @@ export function renderParapet(mesh,ring,lo,hi,colors,kind,floor){
   const inner=p.inner,n=ring.length,deck=hi-Math.min(.64,Math.max(.28,(hi-lo)*.054))
   for(let j=0;j<n;j++){
     const k=(j+1)%n
-    mesh.wall(ring[j],ring[k],lo,deck,colors.wall,kind,floor,p.sign)
-    mesh.wall(ring[j],ring[k],deck,hi,colors.trim,0,0,p.sign)
+    mesh.wall(ring[j],ring[k],lo,hi,colors.wall,kind,floor,p.sign)
     mesh.wall(inner[j],inner[k],deck,hi,colors.trim,0,0,-p.sign)
   }
   mesh.face([inner],deck,colors.roof,6)

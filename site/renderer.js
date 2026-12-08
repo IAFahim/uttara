@@ -1,8 +1,9 @@
-import { appendSmuct, matchesSmuct, smuctEvidence } from './landmarks/smuct.js';
+import { appendSmuct, matchesSmuct } from './landmarks/smuct.js';
 import { iubatStudy, isIubatStudy, emitIubatStudy } from './iubat-study.js';
+import {cityProfile,cityFacadeEdges} from './city-building.js'
 import {stableFacadeEdges} from './facade-placement.js'
 import {createUtilityLayer,emitUtilityDetail} from './utility-streets.js'
-import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad,buildingMeasures,polygonArea,facadeClearance} from './render-geometry.js';
+import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad,buildingMeasures} from './render-geometry.js';
 import {program,loadPalette} from './render-program.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
 const LIGHTS={
@@ -20,11 +21,7 @@ const clearSurface=(gl,g)=>{for(const q of g){gl.deleteBuffer(q.vb);gl.deleteBuf
 export async function createUttaraRenderer(canvas,options){
  const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
- const mod=await import('./modules.js').catch(()=>null), profile=(f,c)=>{
-  const art=mod?.architectureProfile?.(f,c);
-  if(matchesSmuct(f))return {...art,preferredHeight:smuctEvidence.nominalMaximumHeightMetres,wall:'white'};
-  return isIubatStudy(f)?{...art,wall:iubatStudy.baseWall,roof:iubatStudy.baseRoof,preferredHeight:iubatStudy.illustrativeHeightMetres}:art;
- };
+ const mod=await import('./modules.js').catch(()=>null),cityStyle=options.cityStyle!==false,profile=(f,c)=>cityProfile(f,c,cityStyle);
  const model=makeFeatures(world,profile),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
@@ -57,12 +54,7 @@ export async function createUttaraRenderer(canvas,options){
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
   for(const o of sorted.filter(o=>!matchesSmuct(o.f)&&(o.art?.kind!=='mapped-shell'||realShops.has(o.id))).slice(0,inStreet?45:37)){
-   const p=o.rr[0],out=polygonArea(p)>0?1:-1,{min,h,levels}=buildingMeasures(o),edges=[];
-   for(let j=0;j<p.length;j++){
-    const a=p[j],b=p[(j+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<3.6||len>140)continue;const px=(a[0]+b[0])/2,pz=(a[1]+b[1])/2,nx=dz/len*out,nn=-dx/len*out;
-    const road=findRoad(model,px,pz,{radius:36,paved:true}),faceDistance=road?Math.hypot(road.x-px,road.z-pz):Infinity,facesRoad=road&&((road.x-px)*nx+(road.z-pz)*nn)>Math.max(1,faceDistance*.35);
-    const wanted=facesRoad?clamp(faceDistance-road.width*.5-.85,0,1.6):.22, clearance=facadeClearance(model,o,px,pz,nx,nn,len,wanted);if(clearance===0&&wanted>0)continue;const clear=facesRoad?clearance:0;edges.push({x:px,z:pz,len,yaw:Math.atan2(nx,nn),j,clear,faceDistance,roadClass:facesRoad?road.road.f.highway:null,rank:len+(facesRoad?25:0)});
-   }
+   const p=o.rr[0],{min,h,levels}=buildingMeasures(o),edges=cityFacadeEdges(model,o);
    const shops=realShops.get(o.id),chosen=stableFacadeEdges(edges,!!shops,inStreet?2:1),first=chosen[0];
    if(!first)continue;
    const profile=mod.architectureProfile?.(o.f,{area:o.area,roadClass:first.roadClass,roadDistance:first.faceDistance,shops});
