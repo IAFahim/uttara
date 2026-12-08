@@ -95,6 +95,9 @@ jobs:
             node tests/dense-block-15-6.mjs
             node tests/dense-last-west-witness.mjs --integrated
             node tests/inland-release-ledger.mjs
+            node tests/adjacent-release-ledger.mjs
+            node tests/dense-block-15-5.mjs
+            node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed
             node tests/exterior-008-071.mjs

@@ -13,7 +13,9 @@ assert.equal(createHash('sha256').update(raw).digest('hex'),'4a8905eb73d51074322
 const w=JSON.parse(raw),m=makeFeatures(w,cityProfile),ev=indexStreetEvidence(JSON.parse(src('street-evidence.json')),w)
 const receipt=[],legacy=[],ids=new Set(denseBlock15_6.map(r=>r[0]))
 assert.equal(ids.size,142);assert.equal(denseBlock15_6.length,142)
-const walls=cityInsetWalls(m,ev.byBuilding,true,r=>receipt.push(r))
+import {denseBlock15_5} from '../site/data/dense-block-15-5.js'
+const later=new Set(denseBlock15_5.map(r=>r[0]))
+const walls=cityInsetWalls(m,ev.byBuilding,true,r=>receipt.push(r),id=>!later.has(id))
 const old=cityInsetWalls(m,ev.byBuilding,true,r=>legacy.push(r),id=>!hasDenseBlockEstimate(id))
 const inactive=cityInsetWalls(m,ev.byBuilding,false,()=>assert.fail('estimate emitted in evidence-only mode'))
 const neighborParts=(o,emit,detailed)=>emitCityFacades(m,o,{context:true,shops:ev.byBuilding.get(o.id),detailed},emit)
