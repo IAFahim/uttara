@@ -45,4 +45,10 @@ for(const [i,k] of ['base','emission','attributes'].entries()){
 }
 assert.equal(triangleCount,2820)
 assert.equal(j.materials[0].extras.pixPalAttributesTextureIndex,2)
+const other=await exportLandmarkGlb(undefined,'university'), ol=other.readUInt32LE(12)
+const u=JSON.parse(other.toString('utf8',20,20+ol))
+assert.equal(u.nodes.length,6)
+assert.equal(u.asset.extras.osmFootprintReference,'w1457692472')
+assert.equal(u.images.length,3)
+await assert.rejects(()=>exportLandmarkGlb(undefined,'nonexistent'),/Choose zamzam or university/)
 console.log('PASS GLB: nine components, 2,820 source triangles and all original texture bytes round-trip.')

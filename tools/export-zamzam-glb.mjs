@@ -1,12 +1,17 @@
 import { mkdir,readFile,writeFile } from 'node:fs/promises'
 import { dirname,resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { makeUniversity,sourceId } from '../site/uu-study/model.js'
 import { makeTower,storeys } from '../site/landmark-study/model.js'
 
 const textureKeys=['base','emission','attributes']
 const four=x=>(x+3)&~3
-export async function exportLandmarkGlb(textureUrl=new URL('../site/textures/',import.meta.url)){
-  const parts=makeTower(), images=await Promise.all(textureKeys.map(k=>readFile(new URL(k+'.png',textureUrl))))
+export async function exportLandmarkGlb(textureUrl=new URL('../site/textures/',import.meta.url),kind='zamzam'){
+  const models={zamzam:()=>[makeTower(),{storeys,noParcelPlacement:true}],
+    university:()=>[makeUniversity(),{osmFootprintReference:sourceId,noAutomaticMapPlacement:true}]}
+  if(!Object.hasOwn(models,kind))throw Error('Choose zamzam or university.')
+  const [parts,modelExtras]=models[kind]()
+  const images=await Promise.all(textureKeys.map(k=>readFile(new URL(k+'.png',textureUrl))))
   const b=[], views=[], accessors=[], nodes=[], meshes=[]
   let offset=0
   function view(buf,target){
@@ -44,7 +49,7 @@ export async function exportLandmarkGlb(textureUrl=new URL('../site/textures/',i
     nodes.push({name:part.id,mesh})
   }
   const describedImages=images.map((buf,i)=>({name:'PixPal '+textureKeys[i],mimeType:'image/png',bufferView:view(buf)}))
-  const j={asset:{version:'2.0',generator:'Uttara landmark exporter',extras:{unit:'nominal metre; not surveyed',storeys,approximate:true,noParcelPlacement:true}},
+  const j={asset:{version:'2.0',generator:'Uttara landmark exporter',extras:{unit:'nominal metre; not surveyed',approximate:true,...modelExtras}},
     scene:0,scenes:[{name:'Detached landmark components',nodes:nodes.map((_,i)=>i)}],nodes,meshes,accessors,bufferViews:views,buffers:[{byteLength:offset}],
     samplers:[{magFilter:9728,minFilter:9728,wrapS:33071,wrapT:33071}],images:describedImages,
     textures:images.map((_,source)=>({sampler:0,source})),
@@ -59,7 +64,7 @@ export async function exportLandmarkGlb(textureUrl=new URL('../site/textures/',i
   return Buffer.concat([header,jh,json,bh,...b])
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  const path=resolve(process.argv[2]??'dist/zam-zam-study.glb'), bytes=await exportLandmarkGlb()
+  const model=process.argv[3]??'zamzam',path=resolve(process.argv[2]??'dist/zam-zam-study.glb'),bytes=await exportLandmarkGlb(undefined,model)
   await mkdir(dirname(path),{recursive:true})
   await writeFile(path,bytes)
   console.log(path,bytes.length+' bytes')

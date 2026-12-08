@@ -14,3 +14,5 @@ python3 tests/uu-native.py /tmp/uu-blind
 ```
 
 The second command compiles the actual study shaders on native EGL/GLES2, loads the three original texture PNGs with nearest sampling, renders the JavaScript mesh and camera at 2×, verifies unclipped nonempty frames and reproducibility, and writes two unlabeled PNGs. Requires Node, Mesa EGL/GLES2, NumPy and Pillow. These are evidence of rendering, not a test of recognition by Dhaka residents.
+
+For engine import, run `node tools/export-zamzam-glb.mjs dist/uttara-university.glb university`. The six modular meshes use nominal dimensions; the footprint ID in metadata is a reference, not an automatic placement.
