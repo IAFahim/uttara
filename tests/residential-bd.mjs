@@ -75,6 +75,9 @@ const check=(s,parts)=>{
   assert.ok(parts.length<=1100)
 }
 check(s,close)
+assert.ok(close.filter(p=>p.solidBottom).length>=15)
+assert.ok(close.filter(p=>p.part.startsWith('concrete-slab-')).every(p=>p.solidBottom))
+assert.ok(!close.find(p=>p.part.startsWith('guard-top-')).solidBottom)
 for(const [i,o] of candidates.entries()){
   const {min,h,levels}=buildingMeasures(o),base={area:o.area,height:h-min,levels,profile:o.art}
   const strict=residentialForm(o.f,base),style=residentialForm(o.f,{...base,context:true})

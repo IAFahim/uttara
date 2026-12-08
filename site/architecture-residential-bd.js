@@ -29,7 +29,7 @@ export function emitResidentialFacade(s,emitBox){
   function piece(part,u,v,w,h,d0,d1,swatch){
     if(w<=0||h<=0||d1-d0<.018||Math.abs(u)+w/2>width/2-.005||v-h/2<-.001||v+h/2>height+.001||d1>reach+.001)return
     const d=(d0+d1)*.5
-    emitBox({part,x:x+u*cs+d*sn,y:y+v,z:z-u*sn+d*cs,w,h,d:d1-d0,yaw,swatch})
+    emitBox({part,x:x+u*cs+d*sn,y:y+v,z:z-u*sn+d*cs,w,h,d:d1-d0,yaw,swatch,solidBottom:v-h*.5>.024&&/^(concrete-slab|rain-shade|raised-sill|window-lintel|beam)/.test(part)})
     count++
   }
   const planeLo=.005,planeHi=.038,screenAt=Math.min(frame+.018,reach-.028)
