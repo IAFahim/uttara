@@ -47,16 +47,20 @@ import {denseBlockLargestSouthOdd,largestSouthOddPin,largestSouthOddFits} from '
 import {denseBlockPriority2M2} from './data/dense-block-priority-2m2.js'
 import {denseBlock17_6} from './data/dense-block-17-6.js'
 import {denseBlockLargestSouthPrecise} from './data/dense-block-largest-south-precise.js'
+import {denseBlock4N1,block4N1OddPin,block4N1OddFits} from './data/dense-block-4-n1.js'
+import {denseBlockPriority4_12Exact} from './data/dense-block-priority-4-12-exact.js'
+import {priority4ExactPin,isPriority4ExactOutline,priority4ExactFits} from './architecture-priority-4-12-exact.js'
+import {denseBlockPriority4_12} from './data/dense-block-priority-4-12.js'
 import {denseBlock3N1} from './data/dense-block-3-n1.js'
 import {denseBlockPriority11_12East} from './data/dense-block-priority-11-12-east.js'
 import {denseBlockM11M13Followup} from './data/dense-block-m11-m13-followup.js'
 import {denseBlockM11M13} from './data/dense-block-m11-m13.js'
 
-const pins=new Map([...denseBlockCentralNotch,...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable,...denseBlockNorthwestClosure,...denseBlockEastExtended,...denseBlockSwCourtyards,...denseBlockCentralStrip,...denseBlockNorthwestKernel,...denseBlockFarEast,...denseBlockSwPair,...denseBlockCentralTwo,...denseBlockSwCorners,...denseBlock17_7,...denseBlockLargestSouth,...denseBlock2N1,...denseBlock18_7,...denseBlockPriority11_12West,...denseBlockM17M7,...denseBlockPriority10_12,...denseBlockLargestSouthRest,...denseBlockLargestSouthTail,...denseBlockLargestSouthOdd,...denseBlockPriority2M2,...denseBlock17_6,...denseBlockLargestSouthPrecise,...denseBlock3N1,...denseBlockPriority11_12East,...denseBlockM11M13,...denseBlockM11M13Followup,...denseBlockPriority11_12Recovery].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const pins=new Map([...denseBlockCentralNotch,...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable,...denseBlockNorthwestClosure,...denseBlockEastExtended,...denseBlockSwCourtyards,...denseBlockCentralStrip,...denseBlockNorthwestKernel,...denseBlockFarEast,...denseBlockSwPair,...denseBlockCentralTwo,...denseBlockSwCorners,...denseBlock17_7,...denseBlockLargestSouth,...denseBlock2N1,...denseBlock18_7,...denseBlockPriority11_12West,...denseBlockM17M7,...denseBlockPriority10_12,...denseBlockLargestSouthRest,...denseBlockLargestSouthTail,...denseBlockLargestSouthOdd,...denseBlockPriority2M2,...denseBlock17_6,...denseBlockLargestSouthPrecise,...denseBlock3N1,...denseBlock4N1,...denseBlockPriority4_12,...denseBlockPriority4_12Exact,...denseBlockPriority11_12East,...denseBlockM11M13,...denseBlockM11M13Followup,...denseBlockPriority11_12Recovery].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
 const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553','w593328375','w593326851','w593327262'])
 function exactConcavePin(o){
  const id=o?.id,r=pins.get(id),count=id===centralNotchId?11:id==='w502043005'?10:concaveIds.has(id)?6:0
- return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:southwestNotchPin(o)||largestSouthOddPin(o)||priorityRecoveryPin(o)
+ return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:southwestNotchPin(o)||largestSouthOddPin(o)||priorityRecoveryPin(o)||block4N1OddPin(o)||priority4ExactPin(o)
 }
 export const hasDenseBlockEstimate=id=>pins.has(id)
 const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
@@ -133,7 +137,9 @@ export function inspectDenseWall(model,o,opt,edge,t,window=null){
  if(o.id===centralNotchId){if(!centralNotchFits(o,edge,t,half,depth))return null}
  else if(southwestNotchPin(o)){if(!southwestNotchFits(o,edge,t,half,depth))return null}
  else if(largestSouthOddPin(o)){if(!largestSouthOddFits(o,edge,t,half,depth))return null}
+ else if(block4N1OddPin(o)){if(!block4N1OddFits(o,edge,t,half,depth))return null}
  else if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%p.length],c)>.018)))return null
+ if(isPriority4ExactOutline(o.id)&&!priority4ExactFits(o,edge,t,half,depth))return null
  if(isPriorityRecoveryOutline(o.id)&&!priorityRecoveryFits(o,edge,t,half,depth))return null
  const rect=[...inner,point(half+.10,2),point(-half-.10,2)]
  if(!clear(model,o,rect,opt.neighborParts))return null
