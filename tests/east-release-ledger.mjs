@@ -24,7 +24,7 @@ for(const [key,[intersects,anchored,examples]] of changes){
  if(examples)expected.examples=examples(expected.examples)
  assert.equal(expected.style,'BLOCKED: modeled facade missing')
  const now=current.cells.find(c=>c.tile.join(',')===key)
- if(!releasePath&&["-4,9"].includes(key)){
+ if(!releasePath){
   assert.equal(now.overlaps,expected.overlaps)
   assert.ok(now.intersects.modeledFacade>=expected.intersects.modeledFacade,key)
   assert.equal(now.individualFidelity,expected.individualFidelity)
