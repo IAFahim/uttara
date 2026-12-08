@@ -398,8 +398,8 @@ BLOCKED [-5,12] | 71/166 modeled; 95 missing
 BLOCKED [-5,13] | 11/77 modeled; 66 missing
 BLOCKED [-4,-14] | 8/15 modeled; 7 missing
 BLOCKED [-4,-13] | 465/573 modeled; 108 missing
-BLOCKED [-4,-12] | 97/231 modeled; 134 missing
-BLOCKED [-4,-11] | 83/107 modeled; 24 missing
+BLOCKED [-4,-12] | 190/231 modeled; 41 missing
+BLOCKED [-4,-11] | 84/107 modeled; 23 missing
 BLOCKED [-4,-10] | 7/12 modeled; 5 missing
 BLOCKED [-4,-9] | 4/7 modeled; 3 missing
 BLOCKED [-4,-8] | 35/44 modeled; 9 missing
@@ -605,7 +605,7 @@ BLOCKED [3,-5] | 42/77 modeled; 35 missing
 BLOCKED [3,-4] | 11/19 modeled; 8 missing
 BLOCKED [3,-3] | 6/9 modeled; 3 missing
 BLOCKED [3,-2] | 100/209 modeled; 109 missing
-BLOCKED [3,-1] | 205/222 modeled; 17 missing
+BLOCKED [3,-1] | 206/222 modeled; 16 missing
 BLOCKED [3,0] | 155/202 modeled; 47 missing
 BLOCKED [3,1] | 157/253 modeled; 96 missing
 BLOCKED [3,2] | 126/188 modeled; 62 missing
@@ -632,9 +632,9 @@ BLOCKED [4,-6] | 21/68 modeled; 47 missing
 BLOCKED [4,-5] | no mapped building footprints
 BLOCKED [4,-4] | no mapped building footprints
 BLOCKED [4,-3] | no mapped building footprints
-BLOCKED [4,-2] | 18/68 modeled; 50 missing
-BLOCKED [4,-1] | 84/202 modeled; 118 missing
-BLOCKED [4,0] | 151/190 modeled; 39 missing
+BLOCKED [4,-2] | 22/68 modeled; 46 missing
+BLOCKED [4,-1] | 170/202 modeled; 32 missing
+BLOCKED [4,0] | 154/190 modeled; 36 missing
 BLOCKED [4,1] | 160/235 modeled; 75 missing
 BLOCKED [4,2] | 128/191 modeled; 63 missing
 BLOCKED [4,3] | 146/190 modeled; 44 missing
@@ -661,7 +661,7 @@ READY [5,-5] | 2/2 modeled
 BLOCKED [5,-4] | no mapped building footprints
 BLOCKED [5,-3] | no mapped building footprints
 BLOCKED [5,-2] | 0/3 modeled; 3 missing
-BLOCKED [5,-1] | 57/97 modeled; 40 missing
+BLOCKED [5,-1] | 62/97 modeled; 35 missing
 BLOCKED [5,0] | 92/115 modeled; 23 missing
 BLOCKED [5,1] | 110/118 modeled; 8 missing
 BLOCKED [5,2] | 76/84 modeled; 8 missing

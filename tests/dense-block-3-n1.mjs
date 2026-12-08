@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
+import {denseBlock4N1} from '../site/data/dense-block-4-n1.js'
 import {denseBlock3N1} from '../site/data/dense-block-3-n1.js'
 import {denseBlockPlan,hasDenseBlockEstimate,inspectDenseWall} from '../site/architecture-dense-block.js'
 import {cityInsetWalls,cityProfile,emitCityFacades} from '../site/city-building.js'
@@ -62,8 +63,9 @@ const tileBuildings=[...all.values()]
 const neighborParts=(n,put,detailed)=>emitCityFacades(m,n,{context:true,detailed,shops:street.byBuilding.get(n.id)},put)
 const opt=o=>({context:true,priorParts:0,shops:street.byBuilding.get(o.id),neighborParts})
 let oldRs=[],newRs=[]
-const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id))
-const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r))
+const later=new Set(denseBlock4N1.map(r=>r[0]))
+const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id)&&!later.has(id))
+const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r),id=>!later.has(id))
 const draw=(g,w)=>geometry(g,null,new Map(),null,null,w)
 const packed=q=>28*q.v.length/11+q.i.length*2
 const str=v=>v.map(p=>Math.round(p*1e6)).join(',')
@@ -145,7 +147,11 @@ for(const o of tileBuildings){
   if(hold){
    if(hold.disposition==='nonstandard-shape'){
     assert.equal(o.rr[0].length,hold.outlinePoints)
-    for(let edge=0;edge<o.rr[0].length;edge++)assert.equal(inspectDenseWall(m,o,opt0,edge,.5),null)
+    if(o.id==='w1082057979'){
+     assert.ok(later.has(o.id))
+     assert.ok(inspectDenseWall(m,o,opt0,0,.5))
+     for(let edge=1;edge<o.rr[0].length;edge++)assert.equal(inspectDenseWall(m,o,opt0,edge,.5),null)
+    }else for(let edge=0;edge<o.rr[0].length;edge++)assert.equal(inspectDenseWall(m,o,opt0,edge,.5),null)
    }else if(hold.disposition==='source-tags'||hold.disposition==='authored-or-named'){
     assert.equal(inspectDenseWall(m,o,opt0,0,.5),null)
    }else if(hold.disposition==='no-padded-admission'){
