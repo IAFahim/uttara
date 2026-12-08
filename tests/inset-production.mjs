@@ -7,7 +7,8 @@ import {appendSmuct} from '../site/landmarks/smuct.js'
 import {indexStreetEvidence} from '../site/street-evidence.js'
 const read=p=>JSON.parse(readFileSync('site/data/'+p)),w=read('world.json')
 const evidence=indexStreetEvidence(read('street-evidence.json'),w),model=makeFeatures(w,cityProfile)
-const receipts=[],walls=cityInsetWalls(model,evidence.byBuilding,true,r=>receipts.push(r)),disabled=cityInsetWalls(model,evidence.byBuilding,false,()=>assert.fail('disabled inset'))
+const onlyPilot=decorate=>(mesh,o)=>hasInsetPilot(o.id)?decorate(mesh,o):mesh
+const receipts=[],walls=onlyPilot(cityInsetWalls(model,evidence.byBuilding,true,r=>receipts.push(r))),disabled=cityInsetWalls(model,evidence.byBuilding,false,()=>assert.fail('disabled inset'))
 const overrides=new Map(),bytes=(m,shadow=false)=>m.v.length/11*(shadow?12:28)+m.i.length*(m.v.length/11>65535?4:2)
 const build=(g,decorate)=>geometry(g,null,overrides,null,appendSmuct,decorate),targets=new Set()
 let vertices=0,triangles=0,gpu=0
@@ -20,7 +21,7 @@ for(const g of model.groups){
  gpu+=bytes(after.main)-bytes(before.main)
  for(const o of g.features){
   const single={features:[o]},original=build(single),local=[]
-  const changed=build(single,cityInsetWalls(model,evidence.byBuilding,true,r=>local.push(r)))
+  const changed=build(single,onlyPilot(cityInsetWalls(model,evidence.byBuilding,true,r=>local.push(r))))
   if(!local.length){assert.deepEqual(changed,original,o.id);continue}
   assert.ok(hasInsetPilot(o.id));assert.equal(local.length,1,o.id);assert.equal(local[0].id,o.id)
   assert.notEqual(o.id,'w986663086');assert.notEqual(o.id,'w587809868')

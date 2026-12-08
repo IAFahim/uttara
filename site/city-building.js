@@ -1,4 +1,4 @@
-import {hasInsetPilot,insetFront,insetMesh} from './architecture-inset-bd.js'
+import {hasInsetBuilding,insetFront,insetMesh} from './architecture-inset-bd.js'
 import {emitSparseCellFrontage} from './architecture-sparse-cells.js'
 import {emitAlternateCityFacade} from './city-facade-alternate.js'
 import {emitInferredShallowFrontage} from './architecture-shallow-bd.js'
@@ -68,7 +68,7 @@ export function emitCityFacades(model,o,opts={},emitBox){
 }
 
 export function prepareCityInset(model,o,{context=true,shops}={}){
-  if(!context||!hasInsetPilot(o.id))return
+  if(!context||!hasInsetBuilding(o.id))return
   const priorParts=emitCityFacades(model,o,{context,shops,detailed:true},()=>{}).parts
   return insetFront(model,o,{context,shops,priorParts})
 }

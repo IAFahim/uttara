@@ -1,6 +1,6 @@
 # Which Uttara blocks have real 3D buildings?
 
-[Download the block ledger](../site/data/city-building-coverage.json). Each row identifies a 256 m map cell by its signed east/north grid coordinates, the same `tile` keys as [the source audit](../site/data/block-audit.json). This is the mapped rectangular study area, including 18 OSM sector centres and neighbouring context, not surveyed parcel coverage or an official administrative boundary.
+[Read the READY/BLOCKED list](../site/data/city-building-status.txt) or [download the detailed block ledger](../site/data/city-building-coverage.json). Each row identifies a 256 m map cell by its signed east/north grid coordinates, the same `tile` keys as [the source audit](../site/data/block-audit.json). This is the mapped rectangular study area, including 18 OSM sector centres and neighbouring context, not surveyed parcel coverage or an official administrative boundary.
 
 **A footprint, a modelled façade and a verified building are different things.** All 67,067 footprint pieces have non-flat 3D geometry with walls and a roof. Not all those buildings have a modelled façade, and no block is a verified replica from every angle. Empty cells stay empty rather than being filled with guessed buildings.
 
@@ -8,7 +8,7 @@
 |---|---:|
 | Cells checked / cells intersecting a mapped building | 1,008 / 801 |
 | Cells with no mapped building / of those, cells with a mapped road | 207 / 83 |
-| Cells with at least one modelled façade or placed photo study | 693 |
+| Cells with at least one modelled façade or placed photo study | 698 |
 | Cells where **every intersecting footprint** has at least one modelled façade component or placed photo study | 39 |
 | Individually verified, all-angle blocks | 0 |
 | Source OSM features / compiled footprint pieces / unnamed pieces | 67,066 / 67,067 / 66,821 |
@@ -18,9 +18,9 @@ Each piece appears **once** in this mutually exclusive breakdown:
 | Best available structure on the real footprint | Pieces |
 |---|---:|
 | Placed photo-led building model | 2 |
-| Other close-detail 3D façade geometry | 31,320 |
-| Modelled parapet but no close-detail façade geometry | 29,932 |
-| Ordinary 3D mass without either of those additions | 5,811 |
+| Other close-detail 3D façade geometry | 31,384 |
+| Modelled parapet but no close-detail façade geometry | 29,873 |
+| Ordinary 3D mass without either of those additions | 5,806 |
 
 The two placed studies are [IUBAT](../site/iubat-study.js) and [Shanto-Mariam](../site/landmarks/smuct.js). They have matching OSM features and architectural references, not surveyed heights or photographs covering every side. Uttara University's footprint links to a separate study; the ledger does **not** count it as an in-map reconstruction. Other detached studies and fact references are also excluded. The residential generator produces regionally informed *estimates*, not the actual named façades of its neighbours. See [the architectural precedents](uttara-residential-bd.md).
 
@@ -41,6 +41,7 @@ node tools/check-city-buildings.mjs --self-test
 node tools/check-city-buildings.mjs --out site/data/city-building-coverage.json
 node tools/check-city-buildings.mjs --verify site/data/city-building-coverage.json
 node tools/check-city-buildings.mjs --lines
+node tools/block-status-text.mjs --verify
 ```
 
 The `--out` command writes every cell along with source, audit, street-evidence and renderer hashes; it does not alter the world. The `--verify` command compares the committed report byte for byte, without writing. The last command prints one READY/BLOCKED style line per cell. For a clean worktree check against another checkout, pass `--repo PATH`; all inspected modules and data come from that tree.
