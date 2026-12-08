@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
+import {denseBlockM11M13Followup} from '../site/data/dense-block-m11-m13-followup.js'
+import {denseBlockPriority11_12Recovery} from '../site/data/dense-block-priority-11-12-recovery.js'
 import {denseBlockM11M13} from '../site/data/dense-block-m11-m13.js'
 import {denseBlockPlan,hasDenseBlockEstimate,inspectDenseWall} from '../site/architecture-dense-block.js'
 import {cityInsetWalls,cityProfile,emitCityFacades} from '../site/city-building.js'
@@ -64,8 +66,9 @@ const tileBuildings=[...all.values()]
 const neighborParts=(n,put,detailed)=>emitCityFacades(m,n,{context:true,detailed,shops:street.byBuilding.get(n.id)},put)
 const opt=o=>({context:true,priorParts:0,shops:street.byBuilding.get(o.id),neighborParts})
 let oldRs=[],newRs=[]
-const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id))
-const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r))
+const later=new Set([...denseBlockM11M13Followup,...denseBlockPriority11_12Recovery].map(r=>r[0]))
+const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id)&&!later.has(id))
+const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r),id=>!later.has(id))
 const draw=(g,w)=>geometry(g,null,new Map(),null,null,w)
 const packed=q=>28*q.v.length/11+q.i.length*2
 const str=v=>v.map(p=>Math.round(p*1e6)).join(',')
