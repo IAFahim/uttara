@@ -74,6 +74,7 @@ jobs:
           node tests/uu-framing.mjs
           node tests/landmark-glb.mjs
           if [ -f tools/check-city-buildings.mjs ]; then node tools/check-city-buildings.mjs --verify site/data/city-building-coverage.json; fi
+          node tools/block-status-text.mjs --verify
           if [ -f tests/roof-massing.mjs ]; then node tests/roof-massing.mjs; fi
           if [ -f tests/city-frontage-union.mjs ]; then
             node tests/alternate-city-facade.mjs
@@ -85,6 +86,7 @@ jobs:
             node tests/inset-production.mjs
             node tests/remaining-sparse-geometry.mjs
             node tests/sector18-v12-inset.mjs
+            node tests/inset-static-64.mjs --verify-ledger
           fi
       - name: Stage the public site and verify project-relative assets
         run: |
