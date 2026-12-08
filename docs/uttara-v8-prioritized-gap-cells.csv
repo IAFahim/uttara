@@ -1,0 +1,144 @@
+group,rank,east,north,footprint_overlaps_missing,footprint_overlaps_total,road_segments,mapped_water_percent,largest_diagnostic_cause,named_road_witness,verdict
+zero,1,-1,-1,44,44,9,20.57,"no-mapped-road-within-36m:32","",BLOCKED: modeled facade missing
+zero,2,1,-7,31,31,9,7.88,"no-mapped-road-within-36m:30","",BLOCKED: modeled facade missing
+zero,3,8,12,19,19,1,0,"area-over-460m2:8","Dhaka-Mymensingh Highway w510724839",BLOCKED: modeled facade missing
+zero,4,-4,-14,15,15,5,0,"area-under-30m2:4","Uttar Kalshi Road w504690917",BLOCKED: modeled facade missing
+zero,5,0,-6,13,13,21,14.11,"no-mapped-road-within-36m:13","",BLOCKED: modeled facade missing
+zero,6,13,-8,12,12,23,0,"no-mapped-road-within-36m:5","New Airport Road w1245270483",BLOCKED: modeled facade missing
+zero,7,-17,-6,12,12,0,0,"no-mapped-road-within-36m:7","",BLOCKED: modeled facade missing
+zero,8,-2,-2,11,11,19,11.04,"no-mapped-road-within-36m:5","",BLOCKED: modeled facade missing
+zero,9,10,-5,11,11,16,0,"area-over-460m2:5","Dhaka Mymensigh Highway w13858621",BLOCKED: modeled facade missing
+zero,10,-13,-5,10,10,7,24.23,"area-over-460m2:10","",BLOCKED: modeled facade missing
+zero,11,-16,4,10,10,2,0,"area-under-30m2:6","",BLOCKED: modeled facade missing
+zero,12,9,-5,9,9,21,0,"area-over-460m2:3","New Airport Road w1427291112",BLOCKED: modeled facade missing
+zero,13,-8,8,9,9,10,0.69,"area-under-30m2:2","",BLOCKED: modeled facade missing
+zero,14,7,-11,9,9,0,0,"no-mapped-road-within-36m:6","",BLOCKED: modeled facade missing
+zero,15,10,-6,8,8,31,0,"area-over-460m2:5","New Airport Road w13640575",BLOCKED: modeled facade missing
+zero,16,-18,5,8,8,0,29.2,"no-mapped-road-within-36m:6","",BLOCKED: modeled facade missing
+zero,17,-8,13,8,8,0,33.48,"no-mapped-road-within-36m:6","",BLOCKED: modeled facade missing
+zero,18,8,-5,7,7,3,0,"area-over-460m2:5","",BLOCKED: modeled facade missing
+zero,19,-10,-9,7,7,5,47.98,"no-mapped-road-within-36m:4","",BLOCKED: modeled facade missing
+zero,20,5,-14,7,7,3,0,"area-over-460m2:3","Kurmitola Road w460111898",BLOCKED: modeled facade missing
+zero,21,-16,3,7,7,0,9.09,"no-mapped-road-within-36m:5","",BLOCKED: modeled facade missing
+zero,22,-14,-2,7,7,0,0,"no-mapped-road-within-36m:6","",BLOCKED: modeled facade missing
+zero,23,-12,-5,6,6,20,33.32,"area-over-460m2:6","",BLOCKED: modeled facade missing
+zero,24,-10,-8,6,6,3,18.74,"area-under-30m2:2","",BLOCKED: modeled facade missing
+zero,25,1,-1,6,6,1,39.78,"no-mapped-road-within-36m:4","",BLOCKED: modeled facade missing
+zero,26,8,-13,6,6,0,0,"no-mapped-road-within-36m:4","",BLOCKED: modeled facade missing
+zero,27,10,-7,5,5,34,0,"protect-mapped-use-or-identity:3","New Airport Road w13640575",BLOCKED: modeled facade missing
+zero,28,-7,-3,5,5,4,7.52,"protect-mapped-use-or-identity:2","",BLOCKED: modeled facade missing
+zero,29,0,-11,5,5,4,18.45,"only-unsupported-road-class:3","",BLOCKED: modeled facade missing
+zero,30,6,-11,5,5,3,0,"area-over-460m2:3","",BLOCKED: modeled facade missing
+zero,31,4,-14,5,5,6,0,"insufficient-outward-clearance:3","",BLOCKED: modeled facade missing
+zero,32,-8,-8,5,5,1,62.19,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,33,-1,-7,5,5,1,0.06,"no-mapped-road-within-36m:4","",BLOCKED: modeled facade missing
+zero,34,6,-14,5,5,0,43.22,"no-mapped-road-within-36m:3","",BLOCKED: modeled facade missing
+zero,35,-16,-13,4,4,6,6.52,"mapped-street-beyond-24m:3","",BLOCKED: modeled facade missing
+zero,36,7,-5,4,4,4,0,"area-over-460m2:3","",BLOCKED: modeled facade missing
+zero,37,-15,-9,4,4,1,0.95,"area-over-460m2:3","",BLOCKED: modeled facade missing
+zero,38,-8,-14,4,4,1,13.59,"area-over-460m2:3","Begum Rokeya Sharani w223107022",BLOCKED: modeled facade missing
+zero,39,7,-14,4,4,1,42.83,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,40,6,-2,4,4,1,0,"protect-mapped-use-or-identity:3","New Airport Road w341471459",BLOCKED: modeled facade missing
+zero,41,-15,-8,4,4,1,25.24,"no-mapped-road-within-36m:4","",BLOCKED: modeled facade missing
+zero,42,-15,-12,4,4,1,80.81,"mapped-street-beyond-24m:2","",BLOCKED: modeled facade missing
+zero,43,-14,-5,4,4,1,66.44,"no-mapped-road-within-36m:3","",BLOCKED: modeled facade missing
+zero,44,-18,-2,4,4,0,0.09,"area-under-30m2:3","",BLOCKED: modeled facade missing
+zero,45,9,-13,4,4,0,0,"area-over-460m2:2","",BLOCKED: modeled facade missing
+zero,46,15,-11,3,3,20,4.67,"area-over-460m2:2","New Airport Road w396093943",BLOCKED: modeled facade missing
+zero,47,11,-7,3,3,17,0,"area-over-460m2:1","New Airport Road w13640575",BLOCKED: modeled facade missing
+zero,48,-11,5,3,3,16,2.87,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,49,-7,-6,3,3,2,55.51,"no-mapped-road-within-36m:2","Avenue 2 w1388159051",BLOCKED: modeled facade missing
+zero,50,-14,-3,3,3,7,1.34,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,51,-16,-11,3,3,1,0,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,52,-15,-7,3,3,1,69.44,"no-mapped-road-within-36m:3","",BLOCKED: modeled facade missing
+zero,53,-9,-7,3,3,1,56.69,"no-mapped-road-within-36m:3","Begum Rokeya Sharani w223107022",BLOCKED: modeled facade missing
+zero,54,-7,7,3,3,1,2.93,"area-over-460m2:3","",BLOCKED: modeled facade missing
+zero,55,-18,-8,3,3,0,0,"area-under-30m2:2","",BLOCKED: modeled facade missing
+zero,56,-18,-6,3,3,0,0.98,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,57,-10,7,3,3,0,42.35,"area-over-460m2:2","",BLOCKED: modeled facade missing
+zero,58,5,-2,3,3,0,0,"protect-mapped-use-or-identity:3","",BLOCKED: modeled facade missing
+zero,59,7,-10,3,3,0,0,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,60,8,-11,3,3,0,0,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,61,-6,-4,2,2,25,7.04,"area-over-460m2:2","Avenue 2 w1388159051",BLOCKED: modeled facade missing
+zero,62,11,-6,2,2,26,0,"area-over-460m2:1","New Airport Road w1304443176",BLOCKED: modeled facade missing
+zero,63,-4,-6,2,2,14,27.57,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,64,-17,11,2,2,4,11.58,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,65,-1,-8,2,2,2,7.98,"only-unsupported-road-class:2","",BLOCKED: modeled facade missing
+zero,66,11,-8,2,2,7,0,"area-over-460m2:1","jet bridge w1457056358",BLOCKED: modeled facade missing
+zero,67,13,-11,2,2,5,0,"area-over-460m2:1","jet bridge w1457056374",BLOCKED: modeled facade missing
+zero,68,-15,-13,2,2,3,55.57,"insufficient-outward-clearance:1","",BLOCKED: modeled facade missing
+zero,69,-8,7,2,2,2,0,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,70,-14,12,2,2,3,0,"mapped-street-beyond-24m:2","",BLOCKED: modeled facade missing
+zero,71,-15,-11,2,2,1,45.41,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,72,10,-8,2,2,2,0,"protect-mapped-use-or-identity:2","",BLOCKED: modeled facade missing
+zero,73,-17,-8,2,2,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,74,-14,-10,2,2,0,97.28,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,75,-14,-9,2,2,0,92.03,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,76,-12,3,2,2,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,77,-9,10,2,2,0,31.66,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,78,6,-8,2,2,0,0,"no-mapped-road-within-36m:2","",BLOCKED: modeled facade missing
+zero,79,7,-4,2,2,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,80,8,-14,2,2,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,81,-4,-5,1,1,16,25.63,"insufficient-outward-clearance:1","",BLOCKED: modeled facade missing
+zero,82,0,-8,1,1,6,0,"only-unsupported-road-class:1","",BLOCKED: modeled facade missing
+zero,83,-17,10,1,1,3,1.22,"insufficient-outward-clearance:1","",BLOCKED: modeled facade missing
+zero,84,-13,3,1,1,3,0,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,85,-13,6,1,1,1,0,"mapped-street-beyond-24m:1","",BLOCKED: modeled facade missing
+zero,86,-6,10,1,1,3,31.09,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,87,-16,-8,1,1,3,1.88,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,88,-7,-10,1,1,2,74.6,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,89,-18,3,1,1,2,25.01,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,90,-18,2,1,1,2,0,"area-under-30m2:1","",BLOCKED: modeled facade missing
+zero,91,-7,-2,1,1,1,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,92,-9,12,1,1,1,2.82,"insufficient-outward-clearance:1","Ashulia Highway w340140992",BLOCKED: modeled facade missing
+zero,93,-16,-5,1,1,2,0,"protect-mapped-use-or-identity:1","Birulia Bridge w592299340",BLOCKED: modeled facade missing
+zero,94,-18,1,1,1,1,0,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,95,-16,-14,1,1,1,5.06,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,96,9,-7,1,1,3,0,"protect-mapped-use-or-identity:1","",BLOCKED: modeled facade missing
+zero,97,-9,13,1,1,1,11.78,"insufficient-outward-clearance:1","Ashulia Highway w340140992",BLOCKED: modeled facade missing
+zero,98,11,-9,1,1,1,0,"area-under-30m2:1","jet bridge w1457056361",BLOCKED: modeled facade missing
+zero,99,-9,8,1,1,1,36.96,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,100,-8,-4,1,1,1,31.5,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,101,-7,13,1,1,1,43.52,"no-mapped-road-within-36m:1","Dhaka-Ashulia Highway w24565623",BLOCKED: modeled facade missing
+zero,102,-17,-14,1,1,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,103,-17,-12,1,1,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,104,-17,0,1,1,0,3.6,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,105,-17,3,1,1,0,25.68,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,106,-16,-9,1,1,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,107,-14,-13,1,1,0,100,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,108,-13,-8,1,1,0,100,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,109,-13,1,1,1,0,0,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,110,-9,11,1,1,0,33.97,"no-mapped-road-within-36m:1","",BLOCKED: modeled facade missing
+zero,111,-7,-4,1,1,0,57.12,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,112,6,-10,1,1,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+zero,113,6,-3,1,1,0,0,"area-over-460m2:1","",BLOCKED: modeled facade missing
+partial,1,-4,-13,519,573,17,0,"area-under-30m2:455","Avenue 4 w359176500",BLOCKED: modeled facade missing
+partial,2,10,10,368,390,19,0,"no-ground-grade-road:143","Sher E Bangla Road w297059370",BLOCKED: modeled facade missing
+partial,3,12,11,346,455,28,0,"area-under-30m2:123","Hazi Bari Road w305527238",BLOCKED: modeled facade missing
+partial,4,12,10,345,501,42,0,"area-under-30m2:104","Kazi Nazrul Islam Road w297182113",BLOCKED: modeled facade missing
+partial,5,-11,-12,321,388,4,0,"no-mapped-road-within-36m:182","",BLOCKED: modeled facade missing
+partial,6,11,10,311,383,37,0,"only-unsupported-road-class:107","Kazi Nazrul Islam Road w297182113",BLOCKED: modeled facade missing
+partial,7,9,10,294,358,11,0,"no-ground-grade-road:106","Girls School Road w297059379",BLOCKED: modeled facade missing
+partial,8,10,11,292,376,20,0,"no-mapped-road-within-36m:134","Modhumita Road w151184968",BLOCKED: modeled facade missing
+partial,9,10,9,274,309,16,0,"no-ground-grade-road:103","Arichpur Masjid Road w297059369",BLOCKED: modeled facade missing
+partial,10,9,9,261,305,20,0,"no-ground-grade-road:113","Girls School Road w297059379",BLOCKED: modeled facade missing
+partial,11,-11,-13,257,387,5,0,"no-mapped-road-within-36m:75","",BLOCKED: modeled facade missing
+partial,12,11,11,246,345,15,0,"no-mapped-road-within-36m:77","Shahid Smrity School Road w297182125",BLOCKED: modeled facade missing
+partial,13,11,0,241,397,12,0,"no-mapped-road-within-36m:61","",BLOCKED: modeled facade missing
+partial,14,12,9,236,372,35,0,"area-under-30m2:102","Sarkar Bari Road w297182116",BLOCKED: modeled facade missing
+partial,15,3,-7,227,296,11,0.09,"no-mapped-road-within-36m:89","Baunia To Jashimuddin Road w440946813",BLOCKED: modeled facade missing
+partial,16,7,8,225,263,3,6.13,"area-under-30m2:134","",BLOCKED: modeled facade missing
+partial,17,0,12,223,287,13,0,"area-under-30m2:58","",BLOCKED: modeled facade missing
+partial,18,10,12,223,319,22,0.18,"no-mapped-road-within-36m:67","Titash Road w297063585",BLOCKED: modeled facade missing
+partial,19,13,-4,221,346,16,0,"area-under-30m2:68","Prembagan Road w505524205",BLOCKED: modeled facade missing
+partial,20,15,-5,215,324,25,0,"no-mapped-road-within-36m:80","Ashkona City Complex Road w157876916",BLOCKED: modeled facade missing
+partial,21,12,7,214,323,18,1.36,"area-under-30m2:82","Atipara Termukh Road w367608775",BLOCKED: modeled facade missing
+partial,22,4,-7,212,227,2,0,"no-mapped-road-within-36m:137","",BLOCKED: modeled facade missing
+partial,23,2,11,208,355,30,0,"insufficient-outward-clearance:78","Kamarpara Road w1061576988",BLOCKED: modeled facade missing
+partial,24,9,11,207,283,14,0.64,"area-under-30m2:47","Modhumita Road w151184968",BLOCKED: modeled facade missing
+partial,25,14,-3,207,312,12,0,"no-mapped-road-within-36m:82","",BLOCKED: modeled facade missing
+partial,26,11,7,207,343,33,2.32,"insufficient-outward-clearance:65","Atipara Termukh Road w367608775",BLOCKED: modeled facade missing
+partial,27,15,12,206,287,7,3.58,"area-under-30m2:54","Dhaka Dyeing Road w297182132",BLOCKED: modeled facade missing
+partial,28,11,9,203,329,39,0.34,"area-under-30m2:66","Sarkar Bari Road w297182116",BLOCKED: modeled facade missing
+partial,29,1,12,195,269,21,0,"only-unsupported-road-class:50","",BLOCKED: modeled facade missing
+partial,30,0,11,193,320,23,0,"insufficient-outward-clearance:66","",BLOCKED: modeled facade missing
