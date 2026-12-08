@@ -1,0 +1,15 @@
+import json
+from pathlib import Path
+import tempfile
+import subprocess
+import sys
+root=Path(__file__).resolve().parents[2]
+out=Path(sys.argv[1]).resolve()
+with tempfile.TemporaryDirectory(prefix='uttara-landmark-') as temp:
+    tmp=Path(temp)
+    (tmp/'package.json').write_text('{"type":"module"}')
+    for d in ['data','textures']:
+        (tmp/d).symlink_to(root/'site'/d,target_is_directory=True)
+    (tmp/'renderer.js').write_text('export {createUttaraRenderer} from '+json.dumps((root/'tests/landmarks/smuct-render.mjs').as_uri())+';')
+    (tmp/'scenes.json').write_text(json.dumps({'frame':[[-802,-1569],[-846,-1568],'reference-facing study']}))
+    subprocess.run([sys.executable,root/'tests/renderer-capture.py',out,'--site',tmp,'--scenes-json',tmp/'scenes.json','--width','900','--height','560'],check=True)
