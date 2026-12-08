@@ -25,6 +25,7 @@ export function getAuditBlocks(data){
 }
 export function makeAudit(data, el, options){
   const {size,blocks,byTile}=getAuditBlocks(data)
+  const city=options.cityCoverage?.schema==='uttara-city-building-coverage-v1'&&options.cityCoverage.cellSizeM===size?new Map(options.cityCoverage.cells.map(b=>[key(b.tile),b])):null
   let index=0
   let reviewed
   try{reviewed=new Set(JSON.parse(options.storage?.getItem('uttara:audit-reviewed:v2')||'[]').filter(s=>typeof s==='string'))}catch{reviewed=new Set()}
@@ -41,6 +42,10 @@ export function makeAudit(data, el, options){
       ...(m.conflictingBuildingHeightTags>0?[count(m.conflictingBuildingHeightTags)+(m.conflictingBuildingHeightTags===1?' conflicting height tag':' conflicting height tags')]:[])
     ].join(' · ')
     el.status.textContent=(index+1)+' of '+fmt.format(blocks.length)+' · '+reviewed.size+' reviewed by you'+(b.hints.length?' · '+b.hints.join(', ').replaceAll('_',' '):'')
+    if(el.styleStatus){
+      const c=city?.get(key(b.tile))
+      el.styleStatus.textContent=c?'City-style model: '+c.style+' · '+c.individualFidelity:''
+    }
     el.checked.checked=reviewed.has(key(b.tile))
     el.prev.disabled=index===0;el.next.disabled=index===blocks.length-1
     options.onFocus?.(b,size)

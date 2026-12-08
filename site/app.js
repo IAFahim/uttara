@@ -419,11 +419,12 @@ try{
   }
   $('exportEdits').disabled=Object.keys(state.edits).length===0
   show($('startup'),false)
-  fetch('./data/block-audit.json').then(r=>r.ok?r.json():null).then(d=>{
+  const auditRead=path=>fetch(path).then(r=>r.ok?r.json():null).catch(()=>null)
+  Promise.all([auditRead('./data/block-audit.json'),auditRead('./data/city-building-coverage.json')]).then(([d,cityCoverage])=>{
     if(!d)return
-    audit=makeAudit(d,{title:$('auditBlock'),facts:$('auditFacts'),status:$('auditStatus'),checked:$('auditReviewed'),
+    audit=makeAudit(d,{title:$('auditBlock'),facts:$('auditFacts'),status:$('auditStatus'),styleStatus:$('auditStyle'),checked:$('auditReviewed'),
       prev:$('auditPrev'),next:$('auditNext'),current:$('auditCurrent'),panel:$('blockAudit')},
-      {storage,jump,sectorNear:([x,z])=>{let best=null,d=Infinity;for(const s of world.sectors){const p=coordinate(s);if(!valid(p)||!named(s))continue;const k=(p[0]-x)**2+(p[1]-z)**2;if(k<d){d=k;best=s.name}}return best},current:()=>{const p=state.ctl?.getPose?.()??state.pose;return p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?[p.x,p.z]:[state.map.x,state.map.z]},
+      {storage,jump,cityCoverage,sectorNear:([x,z])=>{let best=null,d=Infinity;for(const s of world.sectors){const p=coordinate(s);if(!valid(p)||!named(s))continue;const k=(p[0]-x)**2+(p[1]-z)**2;if(k<d){d=k;best=s.name}}return best},current:()=>{const p=state.ctl?.getPose?.()??state.pose;return p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?[p.x,p.z]:[state.map.x,state.map.z]},
        onFocus:(b,size)=>{auditFocus={tile:b.tile,size};drawMain();drawMini()}})
   }).catch(()=>{})
   setInterval(drawMini,300)
