@@ -15,7 +15,7 @@ export function indexStreetEvidence(data,world){
     if(!s||typeof s.id!=='string'||!idPattern.test(s.id)||ids.has(s.id)||!kindOk(s.kind)||!pointOk(s.center,b)||
       (s.name!=null&&(typeof s.name!=='string'||s.name.length>180)))return null
     const mapsToBuilding=attached.has(s.attachment)
-    if(mapsToBuilding?typeof s.buildingId!=='string'||!buildings.has(s.buildingId):!['ambiguous-cover','no-cover'].includes(s.attachment)||s.buildingId!=null)return null
+    if(mapsToBuilding?typeof s.buildingId!=='string'||!buildings.has(s.buildingId):!['ambiguous-cover','no-cover','non-ground-or-unknown-level'].includes(s.attachment)||s.buildingId!=null)return null
     if(mapsToBuilding){
       if(!byBuilding.has(s.buildingId))byBuilding.set(s.buildingId,[])
       byBuilding.get(s.buildingId).push(s)

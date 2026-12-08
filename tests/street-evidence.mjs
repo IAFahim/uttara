@@ -9,6 +9,7 @@ const ready=indexStreetEvidence(data,world)
 assert.deepEqual(ready.byBuilding.get('w6'),[one])
 assert.equal(ready.shops.length,2)
 assert.equal(ready.lines.length,1)
+assert.equal(indexStreetEvidence({...data,shops:[{...two,attachment:'non-ground-or-unknown-level'}]},world).byBuilding.size,0)
 for(const bad of [null,{...data,schema:'other'},{...data,regionalInputSha256:'b'.repeat(64)},
   {...data,shops:[{...one,buildingId:'w999'}]},{...data,shops:[one,one]},
   {...data,shops:[{...two,buildingId:'w6'}]},
