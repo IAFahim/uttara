@@ -14,7 +14,9 @@ const w=JSON.parse(raw),m=makeFeatures(w,cityProfile),ev=indexStreetEvidence(JSO
 const receipt=[],legacy=[],ids=new Set(denseBlock15_6.map(r=>r[0]))
 assert.equal(ids.size,142);assert.equal(denseBlock15_6.length,142)
 import {denseBlock15_5} from '../site/data/dense-block-15-5.js'
-const later=new Set(denseBlock15_5.map(r=>r[0]))
+import {denseBlock15_4} from '../site/data/dense-block-15-4.js'
+import {denseBlock5_9} from '../site/data/dense-block-5-9.js'
+const later=new Set([...denseBlock15_5,...denseBlock15_4,...denseBlock5_9].map(r=>r[0]))
 const walls=cityInsetWalls(m,ev.byBuilding,true,r=>receipt.push(r),id=>!later.has(id))
 const old=cityInsetWalls(m,ev.byBuilding,true,r=>legacy.push(r),id=>!hasDenseBlockEstimate(id))
 const inactive=cityInsetWalls(m,ev.byBuilding,false,()=>assert.fail('estimate emitted in evidence-only mode'))
