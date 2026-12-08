@@ -49,6 +49,10 @@ details summary{cursor:pointer;font-weight:700;font-size:.85rem}
 .layers label{white-space:nowrap}
 .layers input{accent-color:var(--accent);vertical-align:-.1em}
 .info a{font-size:.8rem}
+.transfer{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.transfer label{cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:.45rem .6rem}
+.transfer label:hover{background:#30423b}
+#editStatus{color:var(--muted);font-size:.77rem}
 .selection{position:absolute;z-index:4;right:1.65rem;top:5.2rem;width:min(16rem,34vw)}
 .selection h2{padding-right:1rem}
 .icon{position:absolute;right:.42rem;top:.37rem;padding:.15rem .5rem;font-size:1.22rem}

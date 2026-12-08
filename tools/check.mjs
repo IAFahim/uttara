@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { exportTiles } from './export-tiles.mjs'
-const trial={roads:[{id:'w1',pts:[[-26,-26],[26,26]],bridge:true,layer:1}]}
+const origin={lat:23.863,lon:90.379};const trial={origin,roads:[{id:'w1',pts:[[-26,-26],[26,26]],bridge:true,layer:1,surface:'asphalt',lanes:'2',startNode:41,endNode:42}],sectors:[{id:'sector-1',center:[3,4]}],waterways:[{id:'w2',pts:[[1,0],[2,3]]}]}
 const split=exportTiles(trial,16)
 assert.deepEqual(split.tiles.map(x=>x.tile),[[-2,-2],[-1,-1],[0,0],[1,1]])
 const pieces=split.tiles.flatMap(t=>t.roads)
@@ -11,6 +11,14 @@ assert.deepEqual(pieces.at(-1).pts,[[16,16],[26,26]])
 assert.equal(new Set(pieces.map(p=>p.id)).size,4)
 assert.ok(pieces.every(p=>p.sourceId==='w1'&&p.bridge&&p.layer===1))
 assert.deepEqual(exportTiles(trial,16),split)
+assert.equal(pieces[0].startNode,41);assert.equal(pieces.at(-1).endNode,42)
+assert.ok(pieces.every(p=>p.surface==='asphalt'&&p.lanes==='2'))
+assert.equal(split.tiles.flatMap(t=>t.sectors).length,1)
+assert.equal(split.tiles.flatMap(t=>t.waterways).length,1)
+const changed=exportTiles(trial,16,{version:1,origin,surfaces:{w1:'mud',unknown:'concrete'}})
+assert.ok(changed.tiles.flatMap(t=>t.roads).every(r=>r.surface==='mud'))
+assert.equal(changed.ignoredSurfaceOverrides,1)
+assert.throws(()=>exportTiles(trial,16,{version:1,origin:{lat:24,lon:90.379},surfaces:{w1:'mud'}}))
 assert.throws(()=>exportTiles(trial,0))
 if(!process.argv.includes('--source-only')){
   const w=JSON.parse(await readFile('site/data/world.json','utf8'))

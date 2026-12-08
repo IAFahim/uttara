@@ -65,7 +65,12 @@
           <p class="muted">Road paths and mapped footprints follow the source. Widths and heights without source tags are estimates. Sector labels do not imply official boundaries. No satellite imagery is used.</p>
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>
           <a href="./data/world.json" download="uttara-world.json">Download world data</a>
-          <button id="exportEdits" class="quiet" type="button" disabled>Export my edits</button>
+          <div class="transfer">
+            <button id="exportEdits" class="quiet" type="button" disabled>Export my edits</button>
+            <label for="importEdits" tabindex="0">Import edits</label>
+            <input id="importEdits" type="file" accept=".json,application/json" hidden>
+          </div>
+          <span id="editStatus" role="status"></span>
         </div>
       </details>
     </aside>

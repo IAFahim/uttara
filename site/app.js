@@ -1,3 +1,4 @@
+import { readOverrides } from './world-contract.js'
 const $ = (id) => document.getElementById(id)
 const text = (id, value) => { $(id).textContent = value }
 const show = (node, yes) => { node.hidden = !yes }
@@ -276,6 +277,22 @@ $('surface').addEventListener('change',e=>{
   try { storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits)) } catch {}
   $('exportEdits').disabled=Object.keys(state.edits).length===0
 })
+$('importEdits').addEventListener('change',async(e)=>{
+  const file=e.target.files?.[0];e.target.value=''
+  if(!file||!state.world)return
+  try{
+    if(file.size>1024*1024)throw new Error('This edit file is too large.')
+    const {surfaces,ignored}=readOverrides(JSON.parse(await file.text()),state.world)
+    for(const [id,value] of Object.entries(surfaces)){
+      state.edits[id]=value;state.ctl?.setSurface?.(id,value)
+    }
+    try { storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits)) } catch {}
+    $('exportEdits').disabled=Object.keys(state.edits).length===0
+    if(state.focus)$('surface').value=state.edits[keyOf(state.focus)]??''
+    text('editStatus','Imported '+Object.keys(surfaces).length+' edits'+(ignored?' · ignored '+ignored:'')+'.')
+  }catch(err){text('editStatus',err?.message??'Could not load these edits.')}
+})
+document.querySelector('label[for="importEdits"]').addEventListener('keydown',(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('importEdits').click()}})
 $('exportEdits').addEventListener('click',()=>{
   const uri=URL.createObjectURL(new Blob([JSON.stringify({version:1,origin:state.world?.origin,surfaces:state.edits},null,2)],{type:'application/json'}))
   const a=document.createElement('a');a.href=uri;a.download='uttara-surface-overrides.json';a.click();setTimeout(()=>URL.revokeObjectURL(uri),600)

@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { resolve, dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { readOverrides } from '../site/world-contract.js'
 
 const key = (x,z) => x+','+z
 const local = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])
@@ -26,35 +27,43 @@ function partition(a,b,d){
   }
   return out
 }
-export function exportTiles(world,size=256){
+export function exportTiles(world,size=256,edits=null){
   if(!Number.isFinite(size)||size<16||size>4096)throw new Error('Tile size must be 16–4096 metres.')
+  const overrides=edits?readOverrides(edits,world):{surfaces:Object.create(null),ignored:0}
   const tiles=new Map()
-  const bucket=(x,z)=>{const k=key(x,z);if(!tiles.has(k))tiles.set(k,{tile:[x,z],roads:[],buildings:[],water:[]});return tiles.get(k)}
-  const roads=world.roads??[],buildings=world.buildings??[],water=world.water??[]
+  const bucket=(x,z)=>{const k=key(x,z);if(!tiles.has(k))tiles.set(k,{tile:[x,z],roads:[],buildings:[],water:[],green:[],waterways:[],sectors:[],landmarks:[]});return tiles.get(k)}
+  const roads=world.roads??[]
   roads.forEach((r,i)=>{
     const line=geom(r);const id=source(r,i,'road')
     for(let j=1;j<line.length;j++){
       const a=line[j-1], b=line[j]
       if(!local(a)||!local(b)||a[0]===b[0]&&a[1]===b[1])continue
       partition(a,b,size).forEach((p,k)=>{
-        bucket(...p.tile).roads.push({id:id+':'+(j-1)+':'+k,sourceId:id,pts:p.pts,
-          highway:r.highway??r.kind??r.class??'road',width:r.width??null,layer:r.layer??0,bridge:!!r.bridge})
+        bucket(...p.tile).roads.push({id:id+':'+(j-1)+':'+k,sourceId:id,osmId:r.osmId??null,pts:p.pts,
+          name:r.name??null,highway:r.highway??r.kind??r.class??'road',width:r.width??null,widthSource:r.widthSource??null,
+          layer:r.layer??0,bridge:!!r.bridge,tunnel:r.tunnel??null,surface:overrides.surfaces[id]??r.surface??null,
+          access:r.access??null,oneway:r.oneway??null,lanes:r.lanes??null,
+          startNode:j===1&&k===0?r.startNode??null:null,
+          endNode:j===line.length-1&&p.pts[1][0]===quant(b[0])&&p.pts[1][1]===quant(b[1])?r.endNode??null:null})
       })
     }
   })
-  for(const [type,list] of [['buildings',buildings],['water',water]]) list.forEach((f,i)=>{
+  for(const type of ['buildings','water','green','waterways','sectors','landmarks']) (world[type]??[]).forEach((f,i)=>{
     const p=coord(f)
-    if(!local(p)||geom(f).length<2)return
+    if(!local(p))return
     const id=source(f,i,type)
-    bucket(Math.floor(p[0]/size),Math.floor(p[1]/size))[type].push({id,pts:geom(f),holes:f.holes??[],height:f.height??null,kind:f.kind??null})
+    const shape=geom(f), item={...f,id}
+    if(shape.length)item.pts=shape
+    bucket(Math.floor(p[0]/size),Math.floor(p[1]/size))[type].push(item)
   })
-  return { format:'uttara-grid-v1', tileSizeMeters:size, axes:'x east, z north; local metres', origin:world.origin??null,
+  return { format:'uttara-grid-v1', tileSizeMeters:size, axes:'x east, z north; local metres', origin:world.origin??null, metersPerDegree:world.metersPerDegree??null, bounds:world.bounds??null, ignoredSurfaceOverrides:overrides.ignored,
     attribution:'© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright',
     tiles:[...tiles.values()].sort((a,b)=>a.tile[0]-b.tile[0]||a.tile[1]-b.tile[1]) }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  const [, ,input='site/data/world.json',out='dist/uttara-tiles.json',size='256']=process.argv
-  const result=exportTiles(JSON.parse(await readFile(resolve(input),'utf8')),Number(size))
+  const [, ,input='site/data/world.json',out='dist/uttara-tiles.json',size='256',editsFile]=process.argv
+  const edits=editsFile?JSON.parse(await readFile(resolve(editsFile),'utf8')):null
+  const result=exportTiles(JSON.parse(await readFile(resolve(input),'utf8')),Number(size),edits)
   await mkdir(dirname(resolve(out)),{recursive:true})
   await writeFile(resolve(out),JSON.stringify(result))
   const pieces=result.tiles.reduce((n,t)=>n+t.roads.length,0)
