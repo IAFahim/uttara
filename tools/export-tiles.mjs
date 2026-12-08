@@ -31,7 +31,7 @@ export function exportTiles(world,size=256,edits=null){
   if(!Number.isFinite(size)||size<16||size>4096)throw new Error('Tile size must be 16–4096 metres.')
   const overrides=edits?readOverrides(edits,world):{surfaces:Object.create(null),ignored:0}
   const tiles=new Map()
-  const bucket=(x,z)=>{const k=key(x,z);if(!tiles.has(k))tiles.set(k,{tile:[x,z],roads:[],buildings:[],water:[],green:[],waterways:[],sectors:[],landmarks:[]});return tiles.get(k)}
+  const bucket=(x,z)=>{const k=key(x,z);if(!tiles.has(k))tiles.set(k,{tile:[x,z],roads:[],buildings:[],water:[],green:[],waterways:[],sectors:[],landmarks:[],refs:[]});return tiles.get(k)}
   const roads=world.roads??[]
   roads.forEach((r,i)=>{
     const line=geom(r);const id=source(r,i,'road')
@@ -54,7 +54,18 @@ export function exportTiles(world,size=256,edits=null){
     const id=source(f,i,type)
     const shape=geom(f), item={...f,id}
     if(shape.length)item.pts=shape
-    bucket(Math.floor(p[0]/size),Math.floor(p[1]/size))[type].push(item)
+    const ownX=Math.floor(p[0]/size),ownZ=Math.floor(p[1]/size)
+    bucket(ownX,ownZ)[type].push(item)
+    if(shape.length){
+      let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity
+      for(const q of shape)if(local(q)){x=Math.min(x,q[0]);z=Math.min(z,q[1]);X=Math.max(X,q[0]);Z=Math.max(Z,q[1])}
+      if(Number.isFinite(x)){
+        item.bounds=[x,z,X,Z]
+        for(let i=Math.floor(x/size);i<=Math.floor(X/size);i++)for(let j=Math.floor(z/size);j<=Math.floor(Z/size);j++){
+          if(i!==ownX||j!==ownZ)bucket(i,j).refs.push({type,id,owner:[ownX,ownZ]})
+        }
+      }
+    }
   })
   return { format:'uttara-grid-v1', tileSizeMeters:size, axes:'x east, z north; local metres', origin:world.origin??null, metersPerDegree:world.metersPerDegree??null, bounds:world.bounds??null, ignoredSurfaceOverrides:overrides.ignored,
     attribution:'© OpenStreetMap contributors · ODbL 1.0 · https://www.openstreetmap.org/copyright',
