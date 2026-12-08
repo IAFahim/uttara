@@ -129,15 +129,15 @@ export function makeUniversity(){
    const a=edge0+(edge1-edge0)*i/7+.025,b=edge0+(edge1-edge0)*(i+1)/7-.025
    panel(f,a,b,y0+.08,y1-.08,1.72,'sky',1,(i%3)/3)
   }
-  for(const s of [edge0,edge1-.19])for(const d of [backD,1.54])block(f,s,s+.19,d,d+.36,y0,y1,'ivory')
-  for(const [a,b] of [[edge0,edge0+.10],[edge1-.10,edge1]])for(let j=0;j<3;j++){
-    const q=backD+j*(1.63-backD)/3
-    block(f,a,b,q+.045,q+(1.63-backD)/3-.04,y0+.15,y1-.15,'deep')
+  for(const s of [edge0,edge1-.19])for(const d of [backD])block(f,s,s+.19,d,d+.36,y0,y1,'ivory')
+  for(const [a,b] of [[edge0+.12,edge0+.19],[edge1-.19,edge1-.12]])for(let j=0;j<3;j++){
+    const q=backD+.40+j*(1.32-backD-.40)/3
+    block(f,a,b,q+.045,q+(1.32-backD-.40)/3-.04,y0+.15,y1-.15,'deep')
   }
  }
  block(f,edge0,edge1,backD-.14,1.83,25.25,26.05,'ivory')
  panel(f,.27,w-.27,25.29,25.94,1.86,'ink')
- for(const s of [edge0,edge1-.25])block(f,s,s+.25,1.42,1.96,3.9,25.29,'ivory')
+ for(const s of [edge0-.045,edge1-.205])block(f,s,s+.25,1.42,1.96,3.9,25.29,'ivory')
  part('open-coffered-portico-and-slender-piers')
  const deck=13.72,s0=-1.75,s1=w+1.75,d0=-2.9,d1=9.25
  cofferDeck(f,s0,s1,d0,d1,deck,.88,9,9)
