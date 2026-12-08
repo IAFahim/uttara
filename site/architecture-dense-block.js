@@ -10,8 +10,12 @@ import {denseBlock16_5} from './data/dense-block-16-5.js'
 import {denseBlock5_9} from './data/dense-block-5-9.js'
 import {denseBlock6_9} from './data/dense-block-6-9.js'
 import {denseBlock4_9} from './data/dense-block-4-9.js'
+import {denseBlock17_5} from './data/dense-block-17-5.js'
+import {denseBlock5_8} from './data/dense-block-5-8.js'
+import {denseBlock16_6} from './data/dense-block-16-6.js'
+import {denseBlock18_5} from './data/dense-block-18-5.js'
 
-const pins=new Map([...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const pins=new Map([...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
 const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354'])
 function exactConcavePin(o){
  const r=pins.get(o?.id),p=o?.rr?.[0]

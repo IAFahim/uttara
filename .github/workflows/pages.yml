@@ -109,6 +109,11 @@ jobs:
             node tests/dense-block-16-5.mjs
             node tests/east-notches.mjs --installed
             node tests/north-close-release-ledger.mjs
+            node tests/dense-block-17-5.mjs --installed
+            node tests/dense-block-5-8.mjs --installed
+            node tests/dense-block-16-6.mjs
+            node tests/dense-block-18-5.mjs --installed
+            node tests/neighbor-release-ledger.mjs
             node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed

@@ -1,0 +1,10 @@
+# Block [-17,5]: independent opaque façade pass
+
+**BLOCKED: 37/39 intersecting outlines have modeled facades.** Initial #22 coverage was 11/39. The adjacent `[-16,5]` bridge accounts for eight to reach 19/39; this batch adds exactly 18 different pins. All 31 building anchors inside the target now have modeled facades. It uses the existing opaque concrete/brick palette treatment, no inferred use, glazing, doors, names, signage, exact-photo claim or modified source textures or source height tags. All 34 filled relief panels and their backing lie strictly inside the requested tile and set back into original walls.
+
+The one shared outline `w593327916` improves the distinct intersecting count in `[-18,5]` from 0/8 to 1/8; its actual relief remains in `[-17,5]`. No other coverage row changes. Mapped roads, water, footprints, utilities/POIs and all three palette images are untouched. Native camera checks verify visible modeled work from diagnostic close-ups in the unchanged 2 m local guard, not legal public access or roadside visibility. Exact backdrop geometry and opening counts remain unchanged.
+
+- **BLOCKED `w593327716`:** the 499.965 m², ten-point concave outline crosses into `[-17,6]`; only about 141.827 m² lies in the target. The current opaque four-point guard cannot validate it. Keep the stock mass until an isolated exact ring, topology and safe contained frontage proof is available.
+- **BLOCKED `w593327923`:** 6.175 m² of the 37.375 m² outline intersects the target. Of 324 regular edge/offset probes, 178 pass the unchanged clearance guard but none place the whole relief and backing inside `[-17,5]`. No off-block estimate was added. If worked later, attribute any safe outward neighboring-cell patch to its actual location rather than counting it as in-tile relief.
+
+The independent baseline is #22 tree `9993ade444620a70a9fdf95a610fb3955e22b245` plus the exact verified `[-16,5]` bridge manifest. Run `node tests/dense-block-17-5.mjs`, the full city ledger plus `node tests/dense-block-17-5-ledger.mjs`, and `python tests/dense-block-17-5-native.py /tmp/dense-17-5-native --all` for all 18 modeled wall witnesses.
