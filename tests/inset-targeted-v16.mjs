@@ -22,7 +22,7 @@ let net=0,openings=0,panels=0
 for(const g of model.groups){
  if(g.layer!=='buildings'||!g.features.some(o=>targets.has(o.id)))continue
  for(const o of g.features){
-  const rs=[],production=cityInsetWalls(model,evidence.byBuilding,true,r=>rs.push(r))
+  const rs=[],production=cityInsetWalls(model,evidence.byBuilding,true,r=>rs.push(r),id=>targets.has(id))
   const args=[{features:[o]},null,new Map(),null,appendSmuct],before=geometry(...args,prior),after=geometry(...args,production)
   if(!targets.has(o.id)){assert.deepEqual(after,before,o.id);continue}
   assert.equal(rs.length,1,o.id);seen.add(o.id)
