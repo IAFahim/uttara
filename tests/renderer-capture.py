@@ -9,6 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SITE=ROOT/'site'
 SCENES={
  'zam-zam-sonargaon':([1200,1251],[1174.7,1224.6],'Sonargaon Janapath, Zam Zam vicinity'),
+ 'zam-zam-shop-block':([1217,1260],[1224.6,1281.0],'Sonargaon Janapath, north shop block'),
  'lake-drive':([1510,551],[1477,661],'Lake Drive Road'),
  'rabindra-sarani':([2135,520],[2180,541],'Rabindra Sarani'),
  'sector-17-bgmea':([-944,-1660],[-886.75,-1656.8],'Sector 17, mapped BGMEA Complex'),
@@ -20,6 +21,7 @@ ap.add_argument('--site',type=Path,default=SITE)
 ap.add_argument('--width',type=int,default=640)
 ap.add_argument('--height',type=int,default=380)
 ap.add_argument('--scene',choices=list(SCENES))
+ap.add_argument('--street-evidence',type=Path)
 a=ap.parse_args()
 a.out.mkdir(parents=True,exist_ok=True)
 W,H=a.width,a.height
@@ -49,6 +51,7 @@ for n in names:
     image=Image.open(a.site/'textures'/n).convert('RGBA')
     pixels[n]={'w':image.width,'h':image.height,'raw':base64.b64encode(image.tobytes()).decode()}
 world=json.loads((a.site/'data/world.json').read_text())
+evidence=json.loads(a.street_evidence.read_text()) if a.street_evidence else None
 def scene_subset(cx,cz,r):
     filtered={**world,'bounds':[cx-r,cz-r,cx+r,cz+r]}
     def relevant(f):
@@ -110,6 +113,15 @@ for name,(focus,aim,label) in SCENES.items():
     if a.scene and a.scene!=name:continue
     data=scene_subset(*focus,240)
     env={'world':data,'focus':focus,'aim':aim,'pixels':pixels,'size':[W,H]}
+    if evidence:
+        present={f['id'] for f in data['buildings']}
+        lo_x,lo_z,hi_x,hi_z=data['bounds']
+        interior=lambda p:lo_x<=p[0]<=hi_x and lo_z<=p[1]<=hi_z
+        env['evidence']={**evidence,
+            'shops':[s for s in evidence['shops'] if interior(s['center']) and (s['buildingId'] is None or s['buildingId'] in present)],
+            'poles':[s for s in evidence['poles'] if interior(s['pt'])],
+            'lines':[s for s in evidence['lines'] if all(interior(p) for p in s['pts'])],
+            'junctions':[s for s in evidence['junctions'] if all(interior(p) for p in s.get('pts',[s.get('center')]))]}
     module=ROOT/'tests/renderer-capture.mjs'
     if a.site.resolve()!=SITE.resolve():
         env['renderer']=(a.site/'renderer.js').resolve().as_uri()
