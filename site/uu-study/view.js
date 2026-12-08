@@ -21,7 +21,7 @@ async function start(){
  gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0)
  const draw=()=>{const s=Math.min(2,devicePixelRatio||1),w=Math.max(1,Math.round(canvas.clientWidth*s)),h=Math.max(1,Math.round(canvas.clientHeight*s))
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
- const c=camera(view,w,h);for(const k of ['eye','front','side','up'])gl.uniform3fv(u(k[0].toUpperCase()+k.slice(1)),c[k]);gl.uniform2fv(u('Scale'),c.scale)
+ const c=camera(view,w,h);for(const k of ['eye','front','side','up'])gl.uniform3fv(u(k[0].toUpperCase()+k.slice(1)),c[k]);gl.uniform2fv(u('Scale'),c.scale);gl.uniform2fv(u('Clip'),c.clip)
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,vertices.length/10)}
  const limit=(x,min,max)=>Math.max(min,Math.min(max,x))
  let drag=null

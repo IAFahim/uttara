@@ -54,6 +54,7 @@ frames=[]
 for i,cam in enumerate(data['views'].values()):
     for k in ['eye','front','side','up']:g('Uniform3f',None,I,F,F,F)(loc(k.title()),*cam[k])
     g('Uniform2f',None,I,F,F)(loc('Scale'),*cam['scale'])
+    g('Uniform2f',None,I,F,F)(loc('Clip'),*cam['clip'])
     g('Clear',None,U)(0x4100);g('DrawArrays',None,U,I,I)(4,0,len(verts)//10)
     rgba=(C.c_ubyte*(W*H*4))();g('ReadPixels',None,I,I,I,I,U,U,P)(0,0,W,H,0x1908,0x1401,rgba)
     assert g('GetError',U)()==0

@@ -2,10 +2,10 @@ export const vertex=`
 attribute vec3 aPosition,aNormal;
 attribute vec2 aUV,aSurface;
 uniform vec3 uEye,uFront,uSide,uUp;
-uniform vec2 uScale;
+uniform vec2 uScale,uClip;
 varying vec3 p,n;
 varying vec2 uv,surface;
-void main(){p=aPosition;n=aNormal;uv=aUV;surface=aSurface;vec3 d=p-uEye;float depth=dot(d,uFront);gl_Position=vec4(dot(d,uSide)*uScale.x,dot(d,uUp)*uScale.y,depth*1.0015-.32,depth);}
+void main(){p=aPosition;n=aNormal;uv=aUV;surface=aSurface;vec3 d=p-uEye;float depth=dot(d,uFront);gl_Position=vec4(dot(d,uSide)*uScale.x,dot(d,uUp)*uScale.y,depth*uClip.x+uClip.y,depth);}
 `
 export const fragment=`
 precision highp float;
@@ -24,6 +24,6 @@ gl_FragColor=vec4(clamp(color+emit*.2,0.,1.),1.);}
 `
 export function camera(view,w,h){
  const cp=Math.cos(view.pitch),sp=Math.sin(view.pitch),sy=Math.sin(view.yaw),cy=Math.cos(view.yaw),d=view.dist*Math.max(1,1.25*h/w)
- const target=[-3,12,-8]
- return {eye:[target[0]+sy*cp*d,target[1]+sp*d,target[2]+cy*cp*d],front:[-sy*cp,-sp,-cy*cp],side:[cy,0,-sy],up:[-sy*sp,cp,-cy*sp],scale:[h/w*2.44,2.44]}
+ const target=[-3,12,-8],near=Math.max(1,d-55),far=d+55
+ return {near,far,clip:[(far+near)/(far-near),-2*far*near/(far-near)],eye:[target[0]+sy*cp*d,target[1]+sp*d,target[2]+cy*cp*d],front:[-sy*cp,-sp,-cy*cp],side:[cy,0,-sy],up:[-sy*sp,cp,-cy*sp],scale:[h/w*2.44,2.44]}
 }
