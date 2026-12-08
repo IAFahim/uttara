@@ -92,12 +92,12 @@ export function appendSmuct(m,f){
     layer(edge(x),y,y+.22,'white')
     layer(edge(x,.26),y+.22,y+.88,'cream')
     layer(edge(x,.04),y+.88,y+1.08,'white')
-    layer(p,y+1.08,top-.53,'glass')
+    layer(p,y+1.08,top-.53,'bluegray')
     layer(edge(x,.14),top-.53,top-.17,'cream')
     layer(edge(x),top-.17,top,'white')
     for(let u=.82;u<x-1.82;u+=1.92)for(const side of [-1,1]){
       const t=side*7.59
-      rect(u,u+.10,t-.055,t+.055,y+1.08,top-.53-y-1.08,'bluegray')
+      rect(u,u+.24,t-.09,t+.09,y+1.08,top-.53-y-1.08,'cream')
     }
     for(let i=1;i<7;i++){
       const a=p[i],b=p[i+1],dx=b[0]-a[0],dt=b[1]-a[1],d=Math.hypot(dx,dt),count=Math.ceil(d/1.84)
@@ -116,7 +116,7 @@ export function appendSmuct(m,f){
   const plants=(x,top,start,end)=>{
     let prev
     for(let j=0;j<=29;j++){
-      const t=start+j*(end-start)/29,wiggle=Math.sin(j*1.71)*.062,drop=.36+.23*Math.cos(j*.94)+.23*Math.sin(j*.52)
+      const t=start+j*(end-start)/29,wiggle=Math.sin(j*1.71)*.062,drop=.56+.37*Math.cos(j*.94)+.27*Math.sin(j*.52)
       const row=[[x-1.15,t,.55],[x-.66+wiggle,t,1.01+.16*Math.sin(j*.71)],[x-.18+wiggle,t,1.09+.16*Math.sin(j*.93)],[x+.04+wiggle,t,.82+.06*Math.cos(j*2)],[x+wiggle,t,.34-drop]]
       const ids=row.map(([s,v,y],k)=>{const [e,n]=smuctPoint(s,v);return m.vert(e,top+y,n,ux*(k-1)*.34,1-k*.21,un*(k-1)*.34,swatch('leaf'),0,0,0,0)})
       if(prev)for(let k=1;k<5;k++)m.quad(prev[k-1],prev[k],ids[k],ids[k-1])
