@@ -1,3 +1,4 @@
+import {stableFacadeEdges} from './facade-placement.js'
 import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad,buildingMeasures,polygonArea,facadeClearance} from './render-geometry.js';
 import {program,loadPalette} from './render-program.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
@@ -33,26 +34,25 @@ export async function createUttaraRenderer(canvas,options){
   for(const a of list){const k=allowed[a.kind||a.highway||a.natural||a.type];if(!k)continue;const px=Number(a.x??a.pt?.[0]),pz=Number(a.z??a.pt?.[1]);if(!Number.isFinite(px+pz))continue;const key=Math.floor(px/512)+','+Math.floor(pz/512),v=clusters.get(key)||{m:new Mesh(),b:[px,pz,px,pz]};mod.emitDetail(k,{...a,x:px,y:+a.y||0,z:pz,lod:1},box=>v.m.box(box));v.b=[Math.min(v.b[0],px),Math.min(v.b[1],pz),Math.max(v.b[2],px),Math.max(v.b[3],pz)];clusters.set(key,v)}
   for(const j of clusters.values())stage(j.m,'props',j.b)
  }
- let facadeMesh=null,facadeCell='';
+ let facadeMesh=null,facadeCell='',detailAnchor=null;
  function updateCloseDetail(){const enabled=layers.props&&layers.buildings&&(mode==='street'||distance<420);
-  const key=enabled?mode+','+Math.floor(x/35)+','+Math.floor(n/35):'-';if(key===facadeCell)return;facadeCell=key;retire(facadeMesh);facadeMesh=null;if(!enabled||!mod?.emitDetail)return;
+  if(enabled&&detailAnchor?.mode===mode&&Math.hypot(x-detailAnchor.x,n-detailAnchor.n)<44)return;
+  const key=enabled?mode+','+Math.floor(x/35)+','+Math.floor(n/35):'-';if(key===facadeCell)return;facadeCell=key;retire(facadeMesh);facadeMesh=null;if(!enabled||!mod?.emitDetail){detailAnchor=null;return}
   const candidates=new Set(),inStreet=mode==='street',radius=inStreet?118:145,px0=(Math.floor(x/35)+.5)*35,pz0=(Math.floor(n/35)+.5)*35,canProfile=!!mod.architectureProfile;
+  detailAnchor={x:px0,n:pz0,mode};
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
   for(const o of sorted.filter(o=>o.art?.kind!=='mapped-shell'||realShops.has(o.id)).slice(0,inStreet?45:37)){
    const p=o.rr[0],out=polygonArea(p)>0?1:-1,{min,h,levels}=buildingMeasures(o),edges=[];
    for(let j=0;j<p.length;j++){
-    const a=p[j],b=p[(j+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<3.6||len>140)continue;const px=(a[0]+b[0])/2,pz=(a[1]+b[1])/2,nx=dz/len*out,nn=-dx/len*out,eyeside=(px0-px)*nx+(pz0-pz)*nn;
-    if(inStreet&&eyeside<-12&&len<36)continue;const road=findRoad(model,px,pz,{radius:36,paved:true}),faceDistance=road?Math.hypot(road.x-px,road.z-pz):Infinity,facesRoad=road&&((road.x-px)*nx+(road.z-pz)*nn)>Math.max(1,faceDistance*.35);
-    const wanted=facesRoad?clamp(faceDistance-road.width*.5-.85,0,1.6):.22, clearance=facadeClearance(model,o,px,pz,nx,nn,len,wanted);if(clearance===0&&wanted>0)continue;const clear=facesRoad?clearance:0;edges.push({x:px,z:pz,len,yaw:Math.atan2(nx,nn),j,clear,faceDistance,roadClass:facesRoad?road.road.f.highway:null,rank:len+(facesRoad?25:0)+(eyeside>0?10:0)});
+    const a=p[j],b=p[(j+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<3.6||len>140)continue;const px=(a[0]+b[0])/2,pz=(a[1]+b[1])/2,nx=dz/len*out,nn=-dx/len*out;
+    const road=findRoad(model,px,pz,{radius:36,paved:true}),faceDistance=road?Math.hypot(road.x-px,road.z-pz):Infinity,facesRoad=road&&((road.x-px)*nx+(road.z-pz)*nn)>Math.max(1,faceDistance*.35);
+    const wanted=facesRoad?clamp(faceDistance-road.width*.5-.85,0,1.6):.22, clearance=facadeClearance(model,o,px,pz,nx,nn,len,wanted);if(clearance===0&&wanted>0)continue;const clear=facesRoad?clearance:0;edges.push({x:px,z:pz,len,yaw:Math.atan2(nx,nn),j,clear,faceDistance,roadClass:facesRoad?road.road.f.highway:null,rank:len+(facesRoad?25:0)});
    }
-   edges.sort((a,b)=>b.rank-a.rank||a.j-b.j);
-   const shops=realShops.get(o.id);
-   const first=shops?edges.find(e=>e.roadClass&&e.faceDistance<=30&&e.clear>=.18)??edges[0]:edges[0];
+   const shops=realShops.get(o.id),chosen=stableFacadeEdges(edges,!!shops,inStreet?2:1),first=chosen[0];
    if(!first)continue;
    const profile=mod.architectureProfile?.(o.f,{area:o.area,roadClass:first.roadClass,roadDistance:first.faceDistance,shops});
-   const lod=Math.hypot(o.cx-px0,o.cn-pz0)<67&&inStreet?2:1;
-   const chosen=shops?[first,...edges.filter(e=>e!==first)].slice(0,inStreet?2:1):edges.slice(0,inStreet?2:1);
+   const lod=inStreet?2:1;
    for(const e of chosen){
     const sideProfile=e===first?profile:mod.architectureProfile?.(o.f,{area:o.area,roadClass:e.roadClass,roadDistance:e.faceDistance});
     mod.emitDetail(canProfile?'uttara-facade':'facade',{x:e.x,z:e.z,y:min,id:o.id+'-'+e.j,yaw:e.yaw,width:e.len,height:h-min,levels,lod,profile:sideProfile,clearance:e.clear,windows:false,variant:['retail','commercial'].includes(o.f.type)?'retail':null},q=>{if(!canProfile&&q.part.startsWith('window-'))return;m.box(q)})
