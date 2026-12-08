@@ -24,7 +24,7 @@ for(const [key,[intersects,anchored,ready,examples]] of edits){
  if(examples)expected.examples=key==='-16,4'?{...expected.examples,...examples}:examples
  if(ready)expected.style='READY'
  const now=current.cells.find(c=>c.tile.join(',')===key)
- if(!releasePath&&['-16,4','-5,9'].includes(key)){
+ if(!releasePath&&!ready){
   assert.equal(now.overlaps,expected.overlaps)
   assert.ok(now.intersects.modeledFacade>=expected.intersects.modeledFacade,key)
   assert.equal(now.individualFidelity,expected.individualFidelity)
