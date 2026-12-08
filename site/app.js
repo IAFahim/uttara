@@ -1,4 +1,5 @@
 import { readOverrides } from './world-contract.js'
+import { makeAudit } from './audit.js'
 const $ = (id) => document.getElementById(id)
 const text = (id, value) => { $(id).textContent = value }
 const show = (node, yes) => { node.hidden = !yes }
@@ -17,7 +18,7 @@ const modeTips = {orbit:'Drag to orbit Â· scroll to zoom',street:'Drag to look Â
 const textureUrls = { base:'./textures/base.png', emission:'./textures/emission.png', attributes:'./textures/attributes.png' }
 const mainCanvas = $('map'), miniCanvas = $('mini')
 const upper = new Set(['motorway','trunk','primary','secondary','primary_link','trunk_link','motorway_link','secondary_link'])
-let miniTransform, mapTransform, miniLayer
+let miniTransform, mapTransform, miniLayer, audit, auditFocus
 
 function boundsFrom(world) {
   const b=world.bounds
@@ -72,6 +73,7 @@ function jump(p) {
     drawMain()
   } else state.ctl?.focus?.(p[0],p[1],{street:state.mode==='street'})
   state.pose={x:p[0],z:p[1]}
+  if($('blockAudit')?.open)audit?.focusAt(p)
   drawMini()
 }
 function featureFrom(value) {
@@ -90,6 +92,12 @@ function select(f,type=null) {
   const isRoad=state.roadKeys?.has(id) || Boolean(f.highway) || type==='Road'
   text('selType',type || (isRoad ? 'MAPPED ROAD' : 'MAPPED FEATURE'))
   text('selName',named(f)?f.name:(isRoad?'Unnamed '+classify(f).replaceAll('_',' '):'Mapped feature'))
+  const osm=$('osmFeature')
+  if(osm){
+    const part=String(f.osmId??keyOf(f)).match(/^([wnr])(\d+)(?::|$)/)
+    if(part)osm.href='https://www.openstreetmap.org/'+({w:'way',n:'node',r:'relation'}[part[1]])+'/'+part[2]
+    show(osm,Boolean(part))
+  }
   const facts=[]
   if (isRoad) {
     facts.push(classify(f).replaceAll('_',' '))
@@ -203,6 +211,13 @@ function marker(ctx,tr,pt,color,radius) {
   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()
   ctx.lineWidth=2;ctx.strokeStyle='#132421';ctx.stroke()
 }
+function paintAudit(ctx,tr){
+  if(!auditFocus||!$('blockAudit')?.open)return
+  const [x,z]=auditFocus.tile.map(n=>n*auditFocus.size)
+  const a=tr.to([x,z+auditFocus.size]),b=tr.to([x+auditFocus.size,z])
+  ctx.fillStyle='#bdf4af2c';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1])
+  ctx.strokeStyle='#bdf4afe0';ctx.lineWidth=1.6;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])
+}
 let pendingMap=false
 function drawMain() {
   if(!state.world||state.mode!=='map'||pendingMap)return
@@ -212,7 +227,7 @@ function drawMain() {
     if(state.mode!=='map')return
     const dim=rectCanvas(mainCanvas);if(!dim)return
     mapTransform=getTransform(...dim,false)
-    const c=mainCanvas.getContext('2d');painter(c,mapTransform,false)
+    const c=mainCanvas.getContext('2d');painter(c,mapTransform,false);paintAudit(c,mapTransform)
     marker(c,mapTransform,coordinate(state.focus??{}),'#ffd099',6)
   })
 }
@@ -223,7 +238,7 @@ function drawMini() {
     miniLayer=document.createElement('canvas');[miniLayer.width,miniLayer.height]=dim;
     miniTransform=getTransform(...dim,true);painter(miniLayer.getContext('2d'),miniTransform,true)
   }
-  const ctx=miniCanvas.getContext('2d');ctx.drawImage(miniLayer,0,0)
+  const ctx=miniCanvas.getContext('2d');ctx.drawImage(miniLayer,0,0);paintAudit(ctx,miniTransform)
   const p=state.ctl?.getPose?.()||state.pose
   if(p) marker(ctx,miniTransform,[p.x,p.z??p.north],'#bdf4af',4)
   marker(ctx,miniTransform,coordinate(state.focus??{}),'#ffd099',3)
@@ -369,6 +384,13 @@ try{
   }
   $('exportEdits').disabled=Object.keys(state.edits).length===0
   show($('startup'),false)
+  fetch('./data/block-audit.json').then(r=>r.ok?r.json():null).then(d=>{
+    if(!d)return
+    audit=makeAudit(d,{title:$('auditBlock'),facts:$('auditFacts'),status:$('auditStatus'),checked:$('auditReviewed'),
+      prev:$('auditPrev'),next:$('auditNext'),current:$('auditCurrent'),panel:$('blockAudit')},
+      {storage,jump,current:()=>{const p=state.ctl?.getPose?.()??state.pose;return p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?[p.x,p.z]:[state.map.x,state.map.z]},
+       onFocus:(b,size)=>{auditFocus={tile:b.tile,size};drawMain();drawMini()}})
+  }).catch(()=>{})
   setInterval(drawMini,300)
 }catch(err){
   text('startupText',err?.message||'The map could not be loaded.')
