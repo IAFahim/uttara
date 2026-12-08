@@ -1,4 +1,5 @@
 import {stableFacadeEdges} from './facade-placement.js'
+import {createUtilityLayer,emitUtilityDetail} from './utility-streets.js'
 import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad,buildingMeasures,polygonArea,facadeClearance} from './render-geometry.js';
 import {program,loadPalette} from './render-program.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
@@ -18,7 +19,7 @@ export async function createUttaraRenderer(canvas,options){
  const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
  const mod=await import('./modules.js').catch(()=>null),model=makeFeatures(world,mod?.architectureProfile),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
- const realShops=options.streetEvidence?.byBuilding??new Map();
+ const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;
  let eye=[0,0,0],fwd=[0,0,-1],right=[1,0,0],up=[0,1,0],aspect=1;
@@ -59,6 +60,7 @@ export async function createUttaraRenderer(canvas,options){
    }
    if(canProfile)mod.emitDetail('uttara-roof',{id:o.id,x:o.cx,z:o.cn,y:0,yaw:first.yaw,height:h,profile,footprint:p,holes:o.rr.slice(1),lod:inStreet?lod-1:lod},q=>m.box(q))
   }
+  emitUtilityDetail(utilities,{x:px0,z:pz0,radius,lod:inStreet?2:1},m);
   facadeMesh=stage(m,'props',[px0-radius-70,pz0-radius-70,px0+radius+70,pz0+radius+70])
  }
  let t=performance.now();for(const g of model.groups){build(g);if(performance.now()-t>18){await pause();t=performance.now()}}makeProps();
