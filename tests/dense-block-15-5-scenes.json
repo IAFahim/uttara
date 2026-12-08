@@ -1,0 +1,5 @@
+{
+  "w850-south": [[-3688.94,1488],[-3688.94,1519.48],"[-15,5] southern comparison"],
+  "w850-southwest": [[-3734.2,1498.5],[-3688.94,1519.48],"w593266850 southwest orbit"],
+  "w850-far-southwest": [[-3709.2,1477.5],[-3688.94,1519.48],"w593266850 unobstructed southwest orbit"]
+}

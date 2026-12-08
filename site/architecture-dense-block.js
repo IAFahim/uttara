@@ -3,7 +3,10 @@ import {insetFront,writeInsetWall} from './architecture-inset-bd.js'
 import {walkRoadSections} from './road-junctions.js'
 import {denseBlock15_6} from './data/dense-block-15-6.js'
 
-const pins=new Map(denseBlock15_6.map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+import {denseBlock15_5} from './data/dense-block-15-5.js'
+
+const pins=new Map([...denseBlock15_6,...denseBlock15_5].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const concave850=o=>o?.id==='w593266850'&&o.rr[0].length===6&&o.rr[0].flat().join(',')===pins.get(o.id)?.[4]
 export const hasDenseBlockEstimate=id=>pins.has(id)
 const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
 function overlap(r,rect){
@@ -61,19 +64,19 @@ function clear(model,o,rect,neighborParts){
 }
 function eligible(o,opt){
  const f=o?.f,p=o?.rr?.[0]
- if(!opt||!opt.context||opt.priorParts!==0||typeof opt.neighborParts!=='function'||!f||f.id!==o.id||f.osmId!==o.id||f.type!=='yes'||f.height!==9.3||f.levels!=null||f.heightSource!=='type-estimate'||!Array.isArray(o.rr)||o.rr.length!==1||!Array.isArray(p)||p.length!==4||!p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||!Object.keys(f).every(k=>['id','osmId','type','height','heightSource','levels','pts'].includes(k))||opt.shops?.length||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding)return false
+ if(!opt||!opt.context||opt.priorParts!==0||typeof opt.neighborParts!=='function'||!f||f.id!==o.id||f.osmId!==o.id||f.type!=='yes'||f.height!==9.3||f.levels!=null||f.heightSource!=='type-estimate'||!Array.isArray(o.rr)||o.rr.length!==1||!Array.isArray(p)||(p.length!==4&&!concave850(o))||!p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||!Object.keys(f).every(k=>['id','osmId','type','height','heightSource','levels','pts'].includes(k))||opt.shops?.length||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding)return false
  const s=Math.sign(polygonArea(p))
- return !!s&&p.every((v,i)=>s*cross(v,p[(i+1)%4],p[(i+2)%4])>.03)
+ return !!s&&(concave850(o)||p.every((v,i)=>s*cross(v,p[(i+1)%4],p[(i+2)%4])>.03))
 }
 export function inspectDenseWall(model,o,opt,edge,t,window=null){
- if(!model?.grid||!Array.isArray(model.groups)||!eligible(o,opt)||!Number.isInteger(edge)||edge<0||edge>3||!Number.isFinite(t)||t<.1||t>.9)return null
- const p=o.rr[0],a=p[edge],b=p[(edge+1)%4],width=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/width,uz=(b[1]-a[1])/width,sign=Math.sign(polygonArea(p)),nx=uz*sign,nz=-ux*sign
+ if(!model?.grid||!Array.isArray(model.groups)||!eligible(o,opt)||!Number.isInteger(edge)||edge<0||edge>=o.rr[0].length||(concave850(o)&&(edge!==4||t!==.8||window!==null))||!Number.isFinite(t)||t<.1||t>.9)return null
+ const p=o.rr[0],a=p[edge],b=p[(edge+1)%p.length],width=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/width,uz=(b[1]-a[1])/width,sign=Math.sign(polygonArea(p)),nx=uz*sign,nz=-ux*sign
  const u=width*t,x=a[0]+u*ux,z=a[1]+u*uz
  const half=window?.half??Math.min(1.48,width*.24,u-.38,width-u-.38),depth=window?.depth??.16
  if(!Number.isFinite(half+u+width)||half<.58||window&&(window.a!==a||window.b!==b||t!==.5))return null
  const point=(i,d)=>[x+i*ux+d*nx,z+i*uz+d*nz]
  const inner=[point(-half-.10,-depth-.045),point(half+.10,-depth-.045)]
- if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%4],c)>.018)))return null
+ if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%p.length],c)>.018)))return null
  const rect=[...inner,point(half+.10,2),point(-half-.10,2)]
  if(!clear(model,o,rect,opt.neighborParts))return null
  if(window){
