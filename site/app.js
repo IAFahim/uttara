@@ -1,3 +1,4 @@
+import { readOverrides } from './world-contract.js'
 const $ = (id) => document.getElementById(id)
 const text = (id, value) => { $(id).textContent = value }
 const show = (node, yes) => { node.hidden = !yes }
@@ -107,6 +108,7 @@ function setMode(mode) {
   state.mode=mode
   for (const b of allModes()) b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
   show(mainCanvas,mode==='map')
+  show($('mapZoom'),mode==='map')
   show($('world'),mode!=='map')
   text('tip',modeTips[mode])
   if (mode==='map') drawMain()
@@ -148,22 +150,23 @@ function painter(ctx, tr, simple) {
   ctx.fillRect(0,0,tr.w,tr.h)
   const p=tr.to, range=tr.from(0,0), end=tr.from(tr.w,tr.h)
   const paint=(features, {width=1, stroke='#91a19a',fill=null,minPixels=0}={})=>{
-    ctx.beginPath()
+    if(fill)ctx.fillStyle=fill;else ctx.beginPath()
     for (const f of features){
       const pp=pts(f)
       if(pp.length<2||!valid(pp[0])) continue
       const b=f.bbox
       if(Array.isArray(b)&&b.length===4&&(b[2]<range[0]||b[0]>end[0]||b[3]<end[1]||b[1]>range[1]||Math.max(b[2]-b[0],b[3]-b[1])*tr.scale<minPixels))continue
       const rings=fill?[pp,...(f.holes??[])]:[pp]
+      if(fill)ctx.beginPath()
       for(const ring of rings){
         if(!ring.length||!valid(ring[0]))continue
         let a=p(ring[0]);ctx.moveTo(a[0],a[1])
         for (let i=1;i<ring.length;i++)if(valid(ring[i])){a=p(ring[i]);ctx.lineTo(a[0],a[1])}
         if (fill) ctx.closePath()
       }
+      if(fill)ctx.fill('evenodd')
     }
-    if(fill){ctx.fillStyle=fill;ctx.fill('evenodd')}
-    if(width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
+    if(!fill&&width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.stroke()}
   }
   paint(w.green,{fill:'#1b372c',width:0})
   if(layers.water) {
@@ -174,6 +177,11 @@ function painter(ctx, tr, simple) {
   if(layers.roads) {
     paint(w._minor,{width:simple?.65:Math.max(.6,Math.min(2.4,tr.scale*4)),stroke:simple?'#5c7166':'#667b6c'})
     paint(w._major,{width:simple?1.8:Math.max(1.75,Math.min(9,tr.scale*11)),stroke:simple?'#c3ad78':'#cab382'})
+    const colors={mud:'#b47b52',concrete:'#e1dfd2',asphalt:'#e5c185'}
+    for(const [id,v] of Object.entries(state.edits)){
+      const f=state.featureKeys?.get(id)
+      if(f&&colors[v])paint([f],{width:simple?1.7:Math.max(1.9,Math.min(7,tr.scale*8)),stroke:colors[v]})
+    }
   }
   const marks=w.sectors.map(f=>({f,p:coordinate(f)})).filter(o=>valid(o.p))
   ctx.font=simple?'600 9px system-ui':'700 13px system-ui'
@@ -194,13 +202,18 @@ function marker(ctx,tr,pt,color,radius) {
   ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()
   ctx.lineWidth=2;ctx.strokeStyle='#132421';ctx.stroke()
 }
+let pendingMap=false
 function drawMain() {
-  if(!state.world||state.mode!=='map')return
-  const dim=rectCanvas(mainCanvas);if(!dim)return
-  mapTransform=getTransform(...dim,false)
-  const c=mainCanvas.getContext('2d');painter(c,mapTransform,false)
-  const pt=coordinate(state.focus??{})
-  marker(c,mapTransform,pt,'#ffd099',6)
+  if(!state.world||state.mode!=='map'||pendingMap)return
+  pendingMap=true
+  requestAnimationFrame(()=>{
+    pendingMap=false
+    if(state.mode!=='map')return
+    const dim=rectCanvas(mainCanvas);if(!dim)return
+    mapTransform=getTransform(...dim,false)
+    const c=mainCanvas.getContext('2d');painter(c,mapTransform,false)
+    marker(c,mapTransform,coordinate(state.focus??{}),'#ffd099',6)
+  })
 }
 function drawMini() {
   if(!state.world)return
@@ -218,18 +231,35 @@ function fromEvent(canvas,e,t) {
   const r=canvas.getBoundingClientRect()
   return t.from((e.clientX-r.left)*t.w/r.width,(e.clientY-r.top)*t.h/r.height)
 }
-let start
+let start, pinch
+const touches=new Map()
+const zoomBy=(factor)=>{if(state.mode!=='map')return;state.map.zoom=Math.min(35,Math.max(.6,state.map.zoom*factor));drawMain()}
+$('zoomIn').addEventListener('click',()=>zoomBy(1.4))
+$('zoomOut').addEventListener('click',()=>zoomBy(1/1.4))
 mainCanvas.addEventListener('pointerdown',e=>{
   if(!mapTransform)return
   mainCanvas.setPointerCapture(e.pointerId)
+  touches.set(e.pointerId,[e.clientX,e.clientY])
+  if(touches.size===2){
+    const [a,b]=touches.values();pinch={gap:Math.hypot(a[0]-b[0],a[1]-b[1]),zoom:state.map.zoom}
+    start=null;return
+  }
+  if(touches.size>1)return
   start={x:e.clientX,y:e.clientY,cx:state.map.x,cz:state.map.z,scale:mapTransform.scale*mainCanvas.getBoundingClientRect().width/mapTransform.w}
 })
 mainCanvas.addEventListener('pointermove',e=>{
+  if(!touches.has(e.pointerId))return
+  touches.set(e.pointerId,[e.clientX,e.clientY])
+  if(touches.size===2&&pinch?.gap>6){
+    const [a,b]=touches.values(),gap=Math.hypot(a[0]-b[0],a[1]-b[1])
+    state.map.zoom=Math.min(35,Math.max(.6,pinch.zoom*gap/pinch.gap));drawMain();return
+  }
   if(!start)return
   state.map.x=start.cx-(e.clientX-start.x)/start.scale;state.map.z=start.cz+(e.clientY-start.y)/start.scale;drawMain()
 })
 mainCanvas.addEventListener('pointerup',e=>{
-  if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5&&mapTransform) {
+  touches.delete(e.pointerId);if(touches.size<2)pinch=null
+  if(state.layers.roads&&start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5&&mapTransform) {
     const p=fromEvent(mainCanvas,e,mapTransform)
     let best, dist=25/mapTransform.scale
     for (const f of state.world?.roads??[]) {
@@ -245,12 +275,11 @@ mainCanvas.addEventListener('pointerup',e=>{
   }
   start=null
 })
-mainCanvas.addEventListener('pointercancel',()=>{start=null})
+mainCanvas.addEventListener('pointercancel',e=>{touches.delete(e.pointerId);start=null;pinch=null})
 mainCanvas.addEventListener('wheel',e=>{
   if(state.mode!=='map')return
   e.preventDefault()
-  state.map.zoom=Math.min(35,Math.max(.6,state.map.zoom*Math.exp(-e.deltaY*.0015)))
-  drawMain()
+  zoomBy(Math.exp(-e.deltaY*.0015))
 },{passive:false})
 miniCanvas.addEventListener('click',e=>{if(miniTransform)jump(fromEvent(miniCanvas,e,miniTransform))})
 $('search').addEventListener('input',drawResults)
@@ -265,7 +294,7 @@ for(const b of document.querySelectorAll('[data-light]')) b.addEventListener('cl
 })
 for (const node of document.querySelectorAll('[data-layer]')) node.addEventListener('change',()=>{
   const k=node.dataset.layer
-  state.layers[k]=node.checked;state.ctl?.setLayer?.(k,node.checked);miniLayer=null;drawMini();drawMain()
+  state.layers[k]=node.checked;state.ctl?.setLayer?.(k,node.checked);if(!node.checked&&k==='roads'&&state.roadKeys?.has(keyOf(state.focus)))select(null);miniLayer=null;drawMini();drawMain()
 })
 $('surface').addEventListener('change',e=>{
   const id=keyOf(state.focus)
@@ -275,7 +304,25 @@ $('surface').addEventListener('change',e=>{
   state.ctl?.setSurface?.(id,value||null)
   try { storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits)) } catch {}
   $('exportEdits').disabled=Object.keys(state.edits).length===0
+  miniLayer=null;drawMini();drawMain()
 })
+$('importEdits').addEventListener('change',async(e)=>{
+  const file=e.target.files?.[0];e.target.value=''
+  if(!file||!state.world)return
+  try{
+    if(file.size>1024*1024)throw new Error('This edit file is too large.')
+    const {surfaces,ignored}=readOverrides(JSON.parse(await file.text()),state.world)
+    for(const [id,value] of Object.entries(surfaces)){
+      state.edits[id]=value;state.ctl?.setSurface?.(id,value)
+    }
+    try { storage?.setItem?.('uttara:block-edits:v1',JSON.stringify(state.edits)) } catch {}
+    $('exportEdits').disabled=Object.keys(state.edits).length===0
+    if(state.focus)$('surface').value=state.edits[keyOf(state.focus)]??''
+    miniLayer=null;drawMini();drawMain()
+    text('editStatus','Imported '+Object.keys(surfaces).length+' edits'+(ignored?' · ignored '+ignored:'')+'.')
+  }catch(err){text('editStatus',err?.message??'Could not load these edits.')}
+})
+document.querySelector('label[for="importEdits"]').addEventListener('keydown',(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('importEdits').click()}})
 $('exportEdits').addEventListener('click',()=>{
   const uri=URL.createObjectURL(new Blob([JSON.stringify({version:1,origin:state.world?.origin,surfaces:state.edits},null,2)],{type:'application/json'}))
   const a=document.createElement('a');a.href=uri;a.download='uttara-surface-overrides.json';a.click();setTimeout(()=>URL.revokeObjectURL(uri),600)
@@ -306,7 +353,7 @@ try{
   text('startupText','Building the 3D world…')
   try {
     const r=await import('./renderer.js')
-    const options={textures:textureUrls,onSelect:(f)=>select(featureFrom(f)),onView:(v)=>{state.pose=v}}
+    const options={textures:textureUrls,onSelect:(f)=>select(featureFrom(f)),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
     state.ctl=await r.mount($('world'),world,options)
     if(!state.ctl)throw new Error('Renderer is unavailable')
     state.ctl.setLighting?.(state.light)

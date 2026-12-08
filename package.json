@@ -1,0 +1,10 @@
+{
+  "name": "uttara-open-world",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tools/check.mjs",
+    "test:source": "node tools/check.mjs --source-only",
+    "export:tiles": "node tools/export-tiles.mjs"
+  }
+}
