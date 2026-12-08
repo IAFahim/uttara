@@ -9,7 +9,7 @@ import {findRoad,geometry,makeFeatures,polygonArea} from '../site/render-geometr
 import {indexStreetEvidence} from '../site/street-evidence.js'
 import earcut from '../site/vendor/earcut.js'
 
-const estimated=new Set(["1,-3","-5,-12","-16,1","-14,6","-14,7"])
+const estimated=new Set(["1,-3","-5,-3","-5,1","-16,12","-5,-12","-16,1","-14,6","-14,7"])
 const targets={
  '-16,1':['w587809874','no-public-ground-road',0],
  '-16,12':['w593240034','blocked-corridor',2,'w593240036',.163],

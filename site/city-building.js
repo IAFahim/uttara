@@ -1,3 +1,5 @@
+import {sector18EastPlan,sector18EastWalls} from './architecture-sector18-east.js'
+import {ashuliaSubsectionId,ashuliaSubsectionPlan,ashuliaSubsectionWall} from './architecture-ashulia-subsection.js'
 import {sector18FlatPlan,sector18FlatWall} from './architecture-sector18-flat.js'
 import {hasSmallWallEstimate,smallWallEstimate,smallWallMesh} from './architecture-small-wall-bd.js'
 import {planBauniaLongFacade,bauniaLongWalls} from './architecture-baunia-long.js'
@@ -81,11 +83,17 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true)
     const evidence=shops.get(o.id)
     const generic=prepareCityInset(model,o,{context,shops:evidence})
     if(generic)return insetMesh(mesh,generic,onApplied)
-    if(context&&targeted&&(o.id==='w1127330897'||o.id==='w988076683'||hasSmallWallEstimate(o.id))&&(typeof targeted!=='function'||targeted(o.id))){
+    if(context&&targeted&&o.id===ashuliaSubsectionId&&(typeof targeted!=='function'||targeted(o.id))){
+      const projected=(n,put)=>emitCityFacades(model,n,{context,shops:shops.get(n.id),detailed:true},put)
+      const priorParts=projected(o,()=>{}).parts
+      return ashuliaSubsectionWall(mesh,ashuliaSubsectionPlan(model,o,{context,shops:evidence,priorParts,projected}),onApplied)
+    }
+    if(context&&targeted&&(o.id==='w1127330897'||o.id==='w988076683'||o.id==='w988076682'||hasSmallWallEstimate(o.id))&&(typeof targeted!=='function'||targeted(o.id))){
       const priorParts=emitCityFacades(model,o,{context,shops:evidence,detailed:true},()=>{}).parts
       const options={context,shops:evidence,priorParts}
       if(o.id==='w1127330897')return bauniaLongWalls(mesh,planBauniaLongFacade(model,o,options),onApplied)
       if(o.id==='w988076683')return sector18FlatWall(mesh,sector18FlatPlan(model,o,options),onApplied)
+      if(o.id==='w988076682')return sector18EastWalls(mesh,sector18EastPlan(model,o,options),onApplied)
       return smallWallMesh(mesh,smallWallEstimate(model,o,options),onApplied)
     }
     return mesh
