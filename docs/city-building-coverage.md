@@ -18,9 +18,9 @@ Each piece appears **once** in this mutually exclusive breakdown:
 | Best available structure on the real footprint | Pieces |
 |---|---:|
 | Placed photo-led building model | 2 |
-| Other close-detail 3D façade geometry | 31,834 |
-| Modelled parapet but no close-detail façade geometry | 29,498 |
-| Ordinary 3D mass without either of those additions | 5,733 |
+| Other close-detail 3D façade geometry | 31,902 |
+| Modelled parapet but no close-detail façade geometry | 29,432 |
+| Ordinary 3D mass without either of those additions | 5,731 |
 
 The two placed studies are [IUBAT](../site/iubat-study.js) and [Shanto-Mariam](../site/landmarks/smuct.js). They have matching OSM features and architectural references, not surveyed heights or photographs covering every side. Uttara University's footprint links to a separate study; the ledger does **not** count it as an in-map reconstruction. Other detached studies and fact references are also excluded. The residential generator produces regionally informed *estimates*, not the actual named façades of its neighbours. See [the architectural precedents](uttara-residential-bd.md).
 
