@@ -1,3 +1,5 @@
+import { matchesSmuct } from './landmarks/smuct.js'
+import { matchesUniversity } from './uu-study/model.js'
 import { isIubatStudy, iubatStudy } from './iubat-study.js'
 import { readOverrides } from './world-contract.js'
 import { makeAudit } from './audit.js'
@@ -91,6 +93,7 @@ function select(f,type=null) {
   state.focus=f??null
   if (!f) { drawMini();return }
   const id=keyOf(f)
+  show($('selectedStudy'),matchesUniversity(f))
   const isRoad=state.roadKeys?.has(id) || Boolean(f.highway) || type==='Road'
   const isBuilding=!isRoad&&Array.isArray(pts(f))&&pts(f).length>=3&&typeof f.heightSource==='string'
   text('selType',type || (isRoad ? 'MAPPED ROAD' : isBuilding ? 'MAPPED BUILDING OUTLINE' : 'MAPPED FEATURE'))
@@ -110,7 +113,7 @@ function select(f,type=null) {
     facts.push(f.kind.replaceAll('_',' '))
     facts.push(f.buildingId?'Mapped location inside a footprint; entrance unverified':'Mapped location; building not verified')
   } else if(isBuilding){
-    const height=isIubatStudy(f)?'Photo-based model: about 40 m · historic OSM tag 6 storeys · not surveyed':describeMappedHeight(f)
+    const height=isIubatStudy(f)?'Photo-based model: about 40 m · historic OSM tag 6 storeys · not surveyed':matchesSmuct(f)?'Photo-based model · campus reports 10 storeys · not surveyed':describeMappedHeight(f)
     if(height)facts.push(height)
     const shops=state.streetEvidence?.byBuilding.get(id)?.length??0
     if(shops)facts.push(shops===1?'1 mapped shop':shops+' mapped shops')

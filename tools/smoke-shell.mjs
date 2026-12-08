@@ -70,6 +70,11 @@ const study=get('results').children.find(b=>b.children?.[1]?.textContent==='Buil
 assert.ok(study)
 await study.fire('click')
 assert.match(get('selSummary').textContent,/Photo-based model: about 40 m.*not surveyed/)
+assert.equal(get('selectedStudy').hidden,true)
+get('search').value='Uttara University'
+await get('search').fire('input')
+for(const x of get('results').children.filter(b=>b.children?.[1]?.textContent==='Building')){await x.fire('click');if(get('selectedStudy').hidden===false)break}
+assert.equal(get('selectedStudy').hidden,false)
 await get('zoomIn').fire('click')
 await get('zoomOut').fire('click')
 await get('clearSelection').fire('click')

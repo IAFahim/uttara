@@ -16,3 +16,9 @@ The native check needs Mesa EGL/GLES2, Python, NumPy, Pillow, and Node. It reads
 ## Independent identity review
 
 Two reviewers received the unlabeled first-pass PNGs without the source file or building name. Neither named the tower unaided. After independent public photo comparison, both identified Grand Zam Zam Tower and rejected plausible alternatives using the bowed glazing, recessed striped wing, checkered podium terrace and red arch. Both independently found the arch was drawn too thin and too flat: the revised version makes its upper sweep thicker and higher, with visible depth. The revised geometry was rendered again; the identification test is evidence for a photo-assisted match of the first pass, not assurance of unaided recognition or a survey of all elevations.
+
+## Engine export
+
+Run `node tools/export-zamzam-glb.mjs dist/zam-zam-study.glb`. The GLB contains all nine detachable nodes, nominal metres, and the original texture bytes. It uses the original color and emissive textures as standard glTF materials. The original packed attributes map is embedded and linked by material extras (red metallic, green smoothness); a custom shader must interpret it because the green and blue channel semantics of the standard glTF material differ. No Blender, photo textures, surveyed dimensions, or automatic map placement are required.
+
+The generated file passed the [Khronos glTF Validator](https://github.com/KhronosGroup/glTF-Validator) 2.0.0-dev.3.10 with zero errors and zero warnings. Its one informational notice about the attributes texture is expected because the default glTF material does not use that custom map.

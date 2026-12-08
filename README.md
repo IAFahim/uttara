@@ -30,3 +30,5 @@ The source data cover a roughly 9 × 7 km Uttara study area with all 18 mapped s
 Export modular tiles with `node tools/export-tiles.mjs site/data/world.json uttara-tiles.json 256`. You can append an exported surface-overrides file to apply authored mud, asphalt or concrete by source segment. See [production structure](docs/production-map.md), the [art kit](docs/modular-assets.md) and [data provenance](data/README.md).
 
 Clone with `git clone https://github.com/IAFahim/uttara.git`; see the preserved feature histories with `git branch -a`.
+
+Export the first detached landmark as nine reusable GLB nodes with `node tools/export-zamzam-glb.mjs`. The [study notes](docs/zamzam-landmark-study.md) describe texture channels and which geometry is not surveyed.

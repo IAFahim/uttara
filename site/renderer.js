@@ -1,3 +1,4 @@
+import { appendSmuct, matchesSmuct, smuctEvidence } from './landmarks/smuct.js';
 import { iubatStudy, isIubatStudy, emitIubatStudy } from './iubat-study.js';
 import {stableFacadeEdges} from './facade-placement.js'
 import {createUtilityLayer,emitUtilityDetail} from './utility-streets.js'
@@ -21,6 +22,7 @@ export async function createUttaraRenderer(canvas,options){
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
  const mod=await import('./modules.js').catch(()=>null), profile=(f,c)=>{
   const art=mod?.architectureProfile?.(f,c);
+  if(matchesSmuct(f))return {...art,preferredHeight:smuctEvidence.nominalMaximumHeightMetres,wall:'white'};
   return isIubatStudy(f)?{...art,wall:iubatStudy.baseWall,roof:iubatStudy.baseRoof,preferredHeight:iubatStudy.illustrativeHeightMetres}:art;
  };
  const model=makeFeatures(world,profile),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
@@ -33,7 +35,7 @@ export async function createUttaraRenderer(canvas,options){
  function stage(mesh,layer,b,kind='main',key=''){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind,key};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
  function retire(s){if(!s)return;const i=surfaces.indexOf(s);if(i>=0)surfaces.splice(i,1);for(const q of s.gpu){stats.triangles-=q.count/3;stats.gpuBytes-=q.bytes}clearSurface(gl,s.gpu)}
  const ground=new Mesh(),pad=Math.max(650,span*.1);ground.face([[[x0-pad,n0-pad],[x1+pad,n0-pad],[x1+pad,n1+pad],[x0-pad,n1+pad]]],-.42,swatch('ground'));stage(ground,'ground',[x0-pad,n0-pad,x1+pad,n1+pad]);
- function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
+ function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null,appendSmuct),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
  function makeProps(){if(!mod?.emitDetail)return;let clusters=new Map();
   const list=[...(world.props||[]),...(world.landmarks||[]),...(world.trees||[])];
   const allowed={street_lamp:'lamp',lamp:'lamp',tree:'tree',bus_stop:'bus-stop','bus-stop':'bus-stop',bench:'bench',railing:'railing',kerb:'curb',curb:'curb',median:'median'};
@@ -54,7 +56,7 @@ export async function createUttaraRenderer(canvas,options){
   detailAnchor={x:px0,n:pz0,mode};
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
-  for(const o of sorted.filter(o=>o.art?.kind!=='mapped-shell'||realShops.has(o.id)).slice(0,inStreet?45:37)){
+  for(const o of sorted.filter(o=>!matchesSmuct(o.f)&&(o.art?.kind!=='mapped-shell'||realShops.has(o.id))).slice(0,inStreet?45:37)){
    const p=o.rr[0],out=polygonArea(p)>0?1:-1,{min,h,levels}=buildingMeasures(o),edges=[];
    for(let j=0;j<p.length;j++){
     const a=p[j],b=p[(j+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<3.6||len>140)continue;const px=(a[0]+b[0])/2,pz=(a[1]+b[1])/2,nx=dz/len*out,nn=-dx/len*out;
