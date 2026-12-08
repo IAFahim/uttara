@@ -51,7 +51,7 @@ for(const box of p){
     for(const q of corners(box))assert.ok(inside(...q,f.pts),box.id+' lost roof support')
   }
 }
-assert.deepEqual([...new Set(p.filter(o=>o.surface==='documented-roof-zone').map(o=>o.part.split(':')[1]))].sort(),['east','west'])
+assert.deepEqual([...new Set(p.filter(o=>o.surface==='documented-roof-zone').map(o=>o.part.split(':')[1]))].sort(),['east-a','east-b','west-a','west-b'])
 for(const k of ['west','east','glazed-approach','rust-cheek']){
   assert.equal(p.filter(o=>o.part.startsWith(k+':ivory-slab-')).length,13)
 }
@@ -65,4 +65,4 @@ for(const box of p.filter(o=>o.surface==='documented-front')){
 }
 assert.ok(p.some(o=>o.part.includes('entrance-portico-roof')))
 assert.equal(iubatStudy.availableViews.length,2)
-console.log(JSON.stringify({matches:matches.length,geometryParts:p.length,frontageEdges:receipt.modeledEdges,roofZones:2,daylightRhythmRows:receipt.visibleFacadeBands,sourceHeightUnchanged:f.height,illustrativeHeight:receipt.illustrativeHeightMetres}))
+console.log(JSON.stringify({matches:matches.length,geometryParts:p.length,frontageEdges:receipt.modeledEdges,roofZones:4,daylightRhythmRows:receipt.visibleFacadeBands,sourceHeightUnchanged:f.height,illustrativeHeight:receipt.illustrativeHeightMetres}))

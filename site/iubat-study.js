@@ -8,7 +8,7 @@ const footprintsEqual=(ring)=>Array.isArray(ring)&&ring.length===outline.length&
   })))
 export const iubatStudy=Object.freeze({
   id:'w490287434', title:'IUBAT academic building', exactMappedFootprint:true,
-  observedArchitecture2022:'frontal red-orange and pale façade, recessed entrance, two roof solar banks',
+  observedArchitecture2022:'frontal red-orange and pale façade, recessed entrance, four visible solar fields in two wings',
   historicalSourceLevels:6, visibleFacadeBands:headingRows, illustrativeHeightMetres:height,
   heightStatus:'modeled from visible bands, not surveyed',
   frontBearingDegrees:161.4, baseWall:'white',baseRoof:'roof',
@@ -76,18 +76,18 @@ export function emitIubatStudy(f,emitBox){
     const part=(slot,x,y,o,w,h,d,color)=>emit(style+':'+slot,c[0]+x*u+o*face[0],y,c[1]+x*v+o*face[1],w,h,d,yaw,color,'documented-front')
     const span=len-.17,cheek=style==='rust-cheek',recess=style==='glazed-approach'
     part('foot-coat',0,.32,.05,span,.58,.113,'stone')
-    part('roof-fascia-orange',0,height-.66,.068,span,.31,.14,'terracotta')
-    part('roof-edge-ivory',0,height-.265,.086,span,.47,.177,'white')
+    part('roof-fascia-orange',0,height-.66,.068,span,.31,.14,'oxide')
+    part('roof-edge-ivory',0,height-.265,.086,span,.47,.177,'oxide')
     const bay=(span-.40)/Math.max(1,bays)
     for(let row=0;row<headingRows;row++){
       const y=1.0+row*floor
       part('ivory-slab-'+row,0,y+.16,.074,span,.20,.15,'white')
-      if(cheek){part('solid-terracotta-'+row,0,y+(.285+floor-.017)*.5,.082,span,floor-.302,.16,'terracotta');continue}
+      if(cheek){part('solid-terracotta-'+row,0,y+(.285+floor-.017)*.5,.082,span,floor-.302,.16,'oxide');continue}
       for(let col=0;col<bays;col++){
         const x=(col+.5-bays/2)*bay,w=Math.max(.35,bay-(recess?.36:style==='east'?1.06:.82))
         if(!(recess&&row===0)){
           part('window-opening-'+row+'-'+col,x,y+1.79,.086,w,1.25,.128,'glass')
-          part('orange-spandrel-'+row+'-'+col,x,y+.67,.099,w,.67,.149,'terracotta')
+          part('orange-spandrel-'+row+'-'+col,x,y+.67,.099,w,.67,.149,'oxide')
           const ribs=style==='east'?3:2
           for(let k=1;k<ribs;k++)part('mullion-'+row+'-'+col+'-'+k,x+(k/ribs-.5)*w,y+1.79,.176,.073,1.25,.065,'metal')
         }
@@ -107,20 +107,22 @@ export function emitIubatStudy(f,emitBox){
       for(const u of [-.39,-.13,.13,.39])part('entrance-column-'+u,u*cover,1.81,depth*.82,.46,3.12,.49,'white')
       for(let i=0;i<3;i++){
         const level=.172*(i+1)
-        part('approach-step-'+i,0,level*.5,depth*.65+(.82-i*.40),cover+.11,level,.80,'terracotta')
+        part('approach-step-'+i,0,level*.5,depth*.65+(.82-i*.40),cover+.11,level,.80,'oxide')
       }
     }
   }
   for(const r of roofs){
     if(!rackFits(r))continue
-    const h=height,step=r.d/r.rows
+    const h=height,step=r.d/r.rows,divide=Math.floor(r.rows/2)
     for(let i=0;i<r.rows;i++){
-      const u=r.u,v=r.v+(i+.5-r.rows/2)*step,[x,z]=world(u,v)
-      emit('solar:'+r.name+':rack-'+i,x,h+.29,z,r.w,.14,step-.27,geoYaw(...axis),'dark','documented-roof-zone')
-      emit('solar:'+r.name+':glass-'+i,x,h+.38,z,r.w-.11,.048,step-.39,geoYaw(...axis),'glass','documented-roof-zone')
+      const gap=(i===divide-1||i===divide) ? .70 : 0
+      const u=r.u,v=r.v+(i+.5-r.rows/2)*step+(i<divide?-gap:gap)*.5,[x,z]=world(u,v)
+      const field=r.name+'-'+(i<divide?'a':'b')
+      emit('solar:'+field+':rack-'+i,x,h+.29,z,r.w,.14,step-.27-gap,geoYaw(...axis),'dark','documented-roof-zone')
+      emit('solar:'+field+':glass-'+i,x,h+.38,z,r.w-.11,.048,step-.39-gap,geoYaw(...axis),'glass','documented-roof-zone')
       for(const j of [-.35,-.18,0,.18,.35]){
         const q=world(u+j*r.w,v)
-        emit('solar:'+r.name+':joint-'+i+':'+j,...[q[0],h+.417,q[1],.026,.023,step-.42,geoYaw(...axis),'metal','documented-roof-zone'])
+        emit('solar:'+field+':joint-'+i+':'+j,...[q[0],h+.417,q[1],.026,.023,step-.42-gap,geoYaw(...axis),'metal','documented-roof-zone'])
       }
     }
   }
