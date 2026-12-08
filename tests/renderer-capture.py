@@ -23,9 +23,19 @@ ap.add_argument('--height',type=int,default=380)
 ap.add_argument('--scene')
 ap.add_argument('--scenes-json',type=Path)
 ap.add_argument('--street-evidence',type=Path)
+ap.add_argument('--pose-probe',action='store_true')
 a=ap.parse_args()
+if a.pose_probe:
+    SCENES={
+      'zam-zam-sonargaon':([1190,1224.82],[1190,1224.82],'Zam Zam neighbourhood, east-west detail cell'),
+      'lake-drive':([1505,662],[1505,662],'Lake Drive Road, east-west detail cell'),
+      'rabindra-sarani':([2170,540],[2170,540],'Rabindra Sarani, east-west detail cell'),
+      'sector-17-bgmea':([-910,-1656],[-910,-1656],'BGMEA complex, east-west detail cell'),
+      'sector-4-rosaleen':([2450,-477],[2450,-477],'Rosaleen, east-west detail cell')
+    }
 if a.scenes_json:SCENES=json.loads(a.scenes_json.read_text())
 if a.scene not in (*SCENES,None):ap.error('unknown scene '+a.scene)
+
 a.out.mkdir(parents=True,exist_ok=True)
 W,H=a.width,a.height
 egl,gl=CDLL('libEGL.so.1'),CDLL('libGLESv2.so.2')
@@ -125,6 +135,7 @@ for name,(focus,aim,label) in SCENES.items():
             'poles':[s for s in evidence['poles'] if interior(s['pt'])],
             'lines':[s for s in evidence['lines'] if all(interior(p) for p in s['pts'])],
             'junctions':[s for s in evidence['junctions'] if all(interior(p) for p in s.get('pts',[s.get('center')]))]}
+    if a.pose_probe:env['poseProbe']={'distance':168}
     module=ROOT/'tests/renderer-capture.mjs'
     if a.site.resolve()!=SITE.resolve():
         env['renderer']=(a.site/'renderer.js').resolve().as_uri()
