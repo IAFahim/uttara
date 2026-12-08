@@ -5,9 +5,9 @@ const pin=[[-883.7,-1554.9],[-830.6,-1561.4],[-825.7,-1564.4],[-824.2,-1569.3],[
 const origin=[-884.75,-1563.65],ux=.9925909902478242,un=-.12150360520924397
 export const smuctPoint=(s,t)=>[origin[0]+ux*s-un*t,origin[1]+un*s+ux*t]
 const local=([x,n])=>[(x-origin[0])*ux+(n-origin[1])*un,-(x-origin[0])*un+(n-origin[1])*ux]
-export const smuctEvidence=Object.freeze({mappedId:smuctId,campusReportedStoreys:10,measuredHeight:null,facadeStatus:'front and two sides reference-led; rear unverified',year:2025})
+export const smuctEvidence=Object.freeze({mappedId:smuctId,campusReportedStoreys:10,measuredHeight:null,nominalMaximumHeightMetres:33.283,facadeStatus:'front and two sides reference-led; rear unverified',year:2025})
 export function matchesSmuct(f){
-  if(f?.id!==smuctId||!Array.isArray(f.pts))return false
+  if(f?.id!==smuctId||f.osmId!==smuctId||f.name!=='Shanto-Mariam University of Creative Technology'||!Array.isArray(f.pts))return false
   const near=(a,b)=>Array.isArray(a)&&Math.hypot(a[0]-b[0],a[1]-b[1])<=.32
   const p=f.pts.length===8&&near(f.pts[0],f.pts[7])?f.pts.slice(0,-1):f.pts
   return p.length===7&&[1,-1].some(d=>p.some((_,j)=>pin.every((v,i)=>near(v,p[(j+7+d*i)%7]))))
