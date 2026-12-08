@@ -20,7 +20,7 @@ for(const [id,[intersects,anchored,examples]] of new Map([
  old.examples=examples
  if(id==='-15,6')old.style='READY'
  const now=actual.cells.find(c=>c.tile.join(',')===id)
- if(!releasePath&&id==='-15,5'){
+ if(!releasePath&&old.style!=='READY'){
   assert.equal(now.overlaps,old.overlaps)
   assert.ok(now.intersects.modeledFacade>=old.intersects.modeledFacade,id)
   assert.equal(now.individualFidelity,old.individualFidelity)
