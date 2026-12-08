@@ -19,10 +19,16 @@ export async function createUttaraRenderer(canvas,{data}){
   const draw=(eye,target,focal)=>{
     eye=point(eye);target=point(target);const f=unit(target.map((y,i)=>y-eye[i])),r=unit(cross(f,[0,1,0])),up=cross(r,f),w=canvas.width,h=canvas.height
     gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-    for(const [k,v] of Object.entries({Eye:eye,Forward:f,Right:r,Up:up,Fog:[.78,.83,.85],Sun:[.68,.69,.25],SunColor:[1,.99,.93]}))gl.uniform3fv(un[k],v)
+    for(const [k,v] of Object.entries({Eye:eye,Forward:f,Right:r,Up:up,Fog:[.78,.83,.85],Sun:[.76,.64,.05],SunColor:[1,.99,.93]}))gl.uniform3fv(un[k],v)
     gl.uniform4fv(un.Frustum,[focal*h/w,focal,1.0017,-.2402]);gl.uniform1f(un.Night,0);gl.uniform1f(un.Haze,.0005);gl.uniform1f(un.Shade,0);gl.uniform1f(un.DepthPass,0)
     gl.drawElements(gl.TRIANGLES,m.i.length,gl.UNSIGNED_SHORT,0)
     pose={x:eye[0],y:eye[1],z:-eye[2],heading:Math.atan2(f[0],-f[2])*180/Math.PI}
   }
-  return {focus(x,y,opt){if(opt.street)draw([83.3,-8.1,2.1],[47.3,-2.8,8.2],2.12);else draw([75.0,-25.0,2.3],[45.8,-.45,8.25],2.12)},getPose:()=>pose,setMode(){},stats:{triangles:m.i.length/3,drawCalls:1}}
+  return {focus(x,y,opt){
+    if(process.env.SMUCT_CAPTURE==='close'){
+      if(opt.street)draw([83.3,-8.1,2.1],[47.3,-2.8,8.2],2.12)
+      else draw([75,-25,2.3],[45.8,-.45,8.25],2.12)
+    }else if(opt.street)draw([75.5,-36.8,2.1],[29.5,-.4,15.5],1.92)
+    else draw([76.8,34.5,2.3],[29.5,.4,15.5],1.92)
+  },getPose:()=>pose,setMode(){},stats:{triangles:m.i.length/3,drawCalls:1}}
 }

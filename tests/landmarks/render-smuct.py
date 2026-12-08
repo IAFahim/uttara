@@ -1,3 +1,4 @@
+from PIL import Image
 import json
 from pathlib import Path
 import tempfile
@@ -12,4 +13,8 @@ with tempfile.TemporaryDirectory(prefix='uttara-landmark-') as temp:
         (tmp/d).symlink_to(root/'site'/d,target_is_directory=True)
     (tmp/'renderer.js').write_text('export {createUttaraRenderer} from '+json.dumps((root/'tests/landmarks/smuct-render.mjs').as_uri())+';')
     (tmp/'scenes.json').write_text(json.dumps({'frame':[[-802,-1569],[-846,-1568],'reference-facing study']}))
-    subprocess.run([sys.executable,root/'tests/renderer-capture.py',out,'--site',tmp,'--scenes-json',tmp/'scenes.json','--width','900','--height','560'],check=True)
+    subprocess.run([sys.executable,root/'tests/renderer-capture.py',out,'--site',tmp,'--scenes-json',tmp/'scenes.json','--width','1800','--height','1120'],check=True)
+for name in ['frame-street.png','frame-roof.png']:
+    with Image.open(out/name) as im:
+        frame=im.resize((900,560),Image.Resampling.LANCZOS)
+    frame.save(out/name)
