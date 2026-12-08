@@ -1,13 +1,13 @@
 import earcut from './vendor/earcut.js';
-export const palette={ground:[175,159,125],asphalt:[52,59,62],concrete:[184,178,161],stone:[170,157,132],brick:[174,112,84],glass:[62,99,108],metal:[115,132,135],green:[120,146,96],leaf:[78,117,82],trunk:[100,83,64],paint:[224,218,189],light:[248,216,149],water:[60,128,138],dark:[76,75,70],gold:[192,155,98],roof:[141,147,136],mud:[127,98,68],cream:[209,193,164],aqua:[152,177,164],rose:[190,158,140],white:[223,217,200],sand:[195,172,126]};
+export const palette={ground:[175,159,125],asphalt:[52,59,62],concrete:[184,178,161],stone:[170,157,132],brick:[174,112,84],glass:[62,99,108],metal:[115,132,135],green:[120,146,96],leaf:[78,117,82],trunk:[100,83,64],paint:[224,218,189],light:[248,216,149],water:[60,128,138],dark:[76,75,70],gold:[192,155,98],roof:[137,141,131],mud:[133,102,72],cream:[210,198,170],aqua:[153,181,168],rose:[190,152,128],white:[224,222,200],sand:[196,169,119],moss:[91,111,72],shutter:[115,136,113],grille:[94,109,101],terracotta:[160,100,77],bluegray:[125,146,143],plaster:[195,182,154]};
 const keys=Object.keys(palette);
 export const swatch=k=>Math.max(0,keys.indexOf(k));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),mod=(v,n)=>(v%n+n)%n;
 export const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 function points(p){if(!Array.isArray(p))return [];let out=[];for(const q of p){if(!Array.isArray(q)||!Number.isFinite(q[0])||!Number.isFinite(q[1]))continue;if(!out.length||Math.hypot(q[0]-out.at(-1)[0],q[1]-out.at(-1)[1])>.025)out.push(q)}return out}
 function ring(p){let a=points(p);if(a.length>1&&Math.hypot(a[0][0]-a.at(-1)[0],a[0][1]-a.at(-1)[1])<.025)a.pop();return a}
-function area(p){let s=0;for(let i=0,j=p.length-1;i<p.length;j=i++)s+=p[j][0]*p[i][1]-p[j][1]*p[i][0];return s*.5}
-function poly(f){const raw=f.pts||f.outer||[];const many=Array.isArray(raw[0]?.[0]);const outer=ring(many?raw[0]:raw);let holes=(many?raw.slice(1):(f.holes||[])).map(ring).filter(r=>r.length>2);if(outer.length<3||Math.abs(area(outer))<1e-7)return null;return [outer,...holes]}
+export function polygonArea(p){let s=0;for(let i=0,j=p.length-1;i<p.length;j=i++)s+=p[j][0]*p[i][1]-p[j][1]*p[i][0];return s*.5}
+function poly(f){const raw=f.pts||f.outer||[];const many=Array.isArray(raw[0]?.[0]);const outer=ring(many?raw[0]:raw);let holes=(many?raw.slice(1):(f.holes||[])).map(ring).filter(r=>r.length>2);if(outer.length<3||Math.abs(polygonArea(outer))<1e-7)return null;return [outer,...holes]}
 function range(rings){let b=[Infinity,Infinity,-Infinity,-Infinity];for(const p of rings)for(const [x,n] of p){b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],n);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],n)}return b}
 function guessWidth(f){return f.width>0?clamp(f.width,1,60):({motorway:15,trunk:13,primary:11,secondary:9,tertiary:7,residential:5.4,service:3.8,footway:1.6,path:1.6,living_street:4,steps:1.5}[f.highway]||4.8)}
 export class Mesh {
@@ -18,9 +18,9 @@ export class Mesh {
  wall(a,b,lo,hi,mat,kind=0,misc=0,out=1){const dx=b[0]-a[0],dn=b[1]-a[1],len=Math.hypot(dx,dn);if(len<.03)return;const nx=out*dn/len,nn=-out*dx/len;this.quad(this.vert(a[0],lo,a[1],nx,0,nn,mat,0,lo,kind,misc),this.vert(b[0],lo,b[1],nx,0,nn,mat,len,lo,kind,misc),this.vert(b[0],hi,b[1],nx,0,nn,mat,len,hi,kind,misc),this.vert(a[0],hi,a[1],nx,0,nn,mat,0,hi,kind,misc))}
  box(q){if(!(q.w>0&&q.d>0&&q.h>0)||!Number.isFinite(q.x+q.y+q.z))return;const {x,z,w,d,h}=q,y=q.y;if(q.shape==='shaft'||q.shape==='crown'){const seg=8,rings=q.shape==='shaft'?[[-.5,1],[.5,1]]:[[-.5,.12],[-.28,.83],[.08,1],[.35,.69],[.5,.10]],mat=swatch(q.swatch||'leaf');let prev=null;for(const [f,r] of rings){const cur=[];for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg+(q.yaw||0),nx=Math.cos(a),nn=Math.sin(a);cur.push(this.vert(x+nx*w*r*.5,y+h*f,z+nn*d*r*.5,nx*.8,f,nn*.8,mat,0,0,0,0))}if(prev)for(let i=0;i<seg;i++)this.quad(prev[i],prev[(i+1)%seg],cur[(i+1)%seg],cur[i]);prev=cur}return}const cs=Math.cos(q.yaw||0),sn=Math.sin(q.yaw||0),p=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([a,b])=>[x+a*cs+b*sn,z-a*sn+b*cs]);const mat=swatch(q.swatch||'concrete');for(let i=0;i<4;i++)this.wall(p[i],p[(i+1)%4],y-h/2,y+h/2,mat);this.face([p],y+h/2,mat)}
 }
-export function makeFeatures(world){
+export function makeFeatures(world,architectureProfile){
  const groups=new Map(),registry=new Map(),grid=new Map();const step=512;let serial=0;
- function add(layer,f,rr){if(!rr?.length)return;const b=range(rr),cx=(b[0]+b[2])/2,cn=(b[1]+b[3])/2,tx=Math.floor(cx/step),tz=Math.floor(cn/step),id=String(f.id??(layer+':'+serial++)),obj={layer,f,rr,b,cx,cn,id};if(layer==='roads')obj.width=guessWidth(f);const key=tx+','+tz+','+layer;const group=groups.get(key)||{layer,features:[],b:b.slice(),tx,tz};for(let i=0;i<4;i++)group.b[i]=(i<2?Math.min:Math.max)(b[i],group.b[i]);group.features.push(obj);groups.set(key,group);registry.set(layer+':'+id,obj);if(!registry.has(id))registry.set(id,obj);if(layer==='roads'||layer==='buildings'){for(let i=Math.floor(b[0]/step);i<=Math.floor(b[2]/step);i++)for(let j=Math.floor(b[1]/step);j<=Math.floor(b[3]/step);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(obj)}}}
+ function add(layer,f,rr){if(!rr?.length)return;const b=range(rr),cx=(b[0]+b[2])/2,cn=(b[1]+b[3])/2,tx=Math.floor(cx/step),tz=Math.floor(cn/step),id=String(f.id??(layer+':'+serial++)),obj={layer,f,rr,b,cx,cn,id};if(layer==='roads')obj.width=guessWidth(f);else if(layer==='buildings'){obj.area=Math.abs(polygonArea(rr[0]));obj.art=architectureProfile?.(f,{area:obj.area})}const key=tx+','+tz+','+layer;const group=groups.get(key)||{layer,features:[],b:b.slice(),tx,tz};for(let i=0;i<4;i++)group.b[i]=(i<2?Math.min:Math.max)(b[i],group.b[i]);group.features.push(obj);groups.set(key,group);registry.set(layer+':'+id,obj);if(!registry.has(id))registry.set(id,obj);if(layer==='roads'||layer==='buildings'){for(let i=Math.floor(b[0]/step);i<=Math.floor(b[2]/step);i++)for(let j=Math.floor(b[1]/step);j<=Math.floor(b[3]/step);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(obj)}}}
  for(const [name,layer] of [['water','water'],['waterways','channels'],['green','land'],['land','land'],['landuse','land'],['parks','land'],['roads','roads'],['buildings','buildings']])for(const f of world[name]||[]){if(name==='roads'||name==='waterways'){let p=points(f.pts);if(p.length>=2)add(layer,f,[p])}else {const r=poly(f);if(r)add(layer,f,r)}}
  for(const g of groups.values())g.features.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
  const junctions=new Map();for(const g of groups.values())if(g.layer==='roads')for(const o of g.features){const f=o.f;if(f.tunnel||+f.layer<0)continue;const nominal=roadY(f);for(const node of [f.startNode,f.endNode])if(node!=null)junctions.set(String(node),Math.min(nominal,junctions.get(String(node))??Infinity))}
@@ -33,7 +33,8 @@ export function roadLevelAt(o,x,n){if(!o?.profile)return o?roadY(o.f):0;let near
 function ribbon(m,p,width,y,mat,kind,misc){const s=[],length=[0];let count=p.length;if(count<2)return;for(let i=1;i<count;i++){const dx=p[i][0]-p[i-1][0],dn=p[i][1]-p[i-1][1],d=Math.hypot(dx,dn);s.push([-dn/d,dx/d]);length.push(length.at(-1)+d)}
  let prev=null;for(let i=0;i<count;i++){const p0=s[Math.max(0,i-1)],p1=s[Math.min(i,count-2)],a=p0[0]+p1[0],b=p0[1]+p1[1],len=Math.hypot(a,b),nx=len>.04?a/len:p1[0],nn=len>.04?b/len:p1[1],factor=width*.5/Math.max(.52,nx*p1[0]+nn*p1[1]),x=p[i][0],n=p[i][1],v=length[i],lev=Array.isArray(y)?y[i]:y,newV=[m.vert(x-nx*factor,lev,n-nn*factor,0,1,0,mat,0,v,kind,misc),m.vert(x+nx*factor,lev,n+nn*factor,0,1,0,mat,1,v,kind,misc)];if(prev)m.quad(prev[0],prev[1],newV[1],newV[0]);prev=newV}
 }
-const wallKeys=['concrete','stone','cream','white','rose','aqua','cream','concrete','brick','sand'];
+const wallKeys=['plaster','stone','cream','white','rose','aqua','plaster','concrete','brick','cream','bluegray','terracotta'];
+export function buildingMeasures(o){const {f}=o,min=clamp(+f.minHeight||0,0,240),tagged=+f.height,lev=+f.levels,ar=o.area,h=clamp(tagged>0?tagged:lev>0?lev*3.1:3.4*(ar<36?1:ar<85?2:ar<160?3:4),min+.3,430),levels=clamp(lev||Math.round(h/3.25),1,150);return {min,h,levels,floor:(h-min)/levels}}
 export function geometry(group,mods,overrides,emitDetail){const meshes={main:new Mesh(),shadows:new Mesh(),props:new Mesh()};const m=meshes.main;
  for(const o of group.features){const {rr,f,id}=o,r=rr[0],hsh=hash(id);
   if(o.layer==='channels'){ribbon(m,r,({river:11,canal:4,stream:2.2,drain:1,ditch:1}[f.kind]||2),-.14,swatch('water'),5,1)}else if(o.layer==='roads'){
@@ -43,8 +44,8 @@ export function geometry(group,mods,overrides,emitDetail){const meshes={main:new
    const path=o.profile?.points||r,ys=o.profile?.y||null;ribbon(m,path,w,ys||y,mat,major?2:foot?0:3,Math.min(45,w));
    if(y>2){const shade=swatch('concrete');for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],dx=b[0]-a[0],dn=b[1]-a[1],d=Math.hypot(dx,dn),ya=ys?.[i]??y,yb=ys?.[i+1]??y;for(const s of [-1,1]){let nx=dn/d*s,nn=-dx/d*s,ex=nx*w*.5,en=nn*w*.5;m.quad(m.vert(a[0]+ex,ya-.65,a[1]+en,nx,0,nn,shade,0,0,0,0),m.vert(b[0]+ex,yb-.65,b[1]+en,nx,0,nn,shade,0,0,0,0),m.vert(b[0]+ex,yb,b[1]+en,nx,0,nn,shade,0,0,0,0),m.vert(a[0]+ex,ya,a[1]+en,nx,0,nn,shade,0,0,0,0))}}}
   }else if(o.layer==='buildings'){
-   const tagged=Number(f.height),lev=Number(f.levels),min=clamp(+f.minHeight||0,0,240),ar=Math.abs(area(r)),h=clamp(tagged>0?tagged:lev>0?lev*3.1:3.4*(ar<36?1:ar<85?2:ar<160?3:4),min+.3,430),mat=swatch(wallKeys[hsh%wallKeys.length]),roof=swatch(['roof','stone','concrete','cream','dark'][hsh%5]),levels=clamp(lev||Math.round(h/3.25),1,150),floor=h/levels;
-   for(let j=0;j<rr.length;j++){const p=rr[j],out=(area(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)m.wall(p[k],p[(k+1)%p.length],min,h,mat,1,floor,out)}
+   const {min,h,floor}=buildingMeasures(o),mat=swatch(o.art?(hsh%5<3?o.art.wall:wallKeys[hsh%wallKeys.length]):wallKeys[hsh%wallKeys.length]),roof=swatch(o.art?.roof||['roof','stone','concrete','cream','dark'][hsh%5]),style=o.art?.kind==='veranda'?9:o.art?.kind==='terrace'?10:o.art?.kind==='utility'?11:o.art?.kind==='low-masonry'?12:1;
+   for(let j=0;j<rr.length;j++){const p=rr[j],out=(polygonArea(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)m.wall(p[k],p[(k+1)%p.length],min,h,mat,style,floor,out)}
    m.face(rr,h,roof,6);const sm=meshes.shadows;const shadowMat=swatch('dark');const off=[h*.56,-h*.35];sm.face(rr.map(p=>p.map(([x,n])=>[x+off[0],n+off[1]])),.17,shadowMat,8);for(let k=0;k<r.length;k++){const a=r[k],b=r[(k+1)%r.length];const i=sm.v.length/11;for(const q of [a,b,[b[0]+off[0],b[1]+off[1]],[a[0]+off[0],a[1]+off[1]]])sm.vert(q[0],.17,q[1],0,1,0,shadowMat,0,0,8,0);sm.quad(i,i+1,i+2,i+3)}
   }else if(o.layer==='water')m.face(rr,-.12,swatch('water'),5);
   else m.face(rr,-.23,swatch(/sand|construction|brownfield|industrial/.test(f.kind||f.landuse)?'sand':'green'));
@@ -54,3 +55,18 @@ export function geometry(group,mods,overrides,emitDetail){const meshes={main:new
 }
 export function nearestFeature(model,x,n,radius=50){const candidates=new Set();for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((n-radius)/512);j<=Math.floor((n+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])candidates.add(o);
  let best=null,d=radius*radius;for(const o of candidates){if(x<o.b[0]-radius||n<o.b[1]-radius||x>o.b[2]+radius||n>o.b[3]+radius)continue;const p=o.rr[0];if(o.layer==='buildings'){const inside=q=>{let hit=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>n)!==(b[1]>n)&&x<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};if(inside(p)&&!o.rr.slice(1).some(inside))return o;continue}for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(x-a[0]-t*u)**2+(n-a[1]-t*v)**2;if(ds<d){d=ds;best=o}}}return best}
+
+export function findRoad(model,x,z,{radius=120,elevation=null,paved=false}={}){
+ const roads=new Set;for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((z-radius)/512);j<=Math.floor((z+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='roads')roads.add(o);
+ let best=null,score=Infinity;for(const o of roads){const f=o.f;if(f.tunnel&&f.tunnel!=='no'||+f.layer<0)continue;const foot=/^(footway|steps|track|path|cycleway|bridleway)$/.test(f.highway);const p=o.profile?.points||o.rr[0],ys=o.profile?.y;
+  for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],len2=dx*dx+dz*dz,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/len2,0,1),px=a[0]+t*dx,pz=a[1]+t*dz,dist=Math.hypot(px-x,pz-z);
+   if(dist>radius)continue;const y=ys?ys[i-1]+t*(ys[i]-ys[i-1]):roadY(f),weighted=dist+(elevation==null?Math.max(y,0)*1.65:Math.abs(y-elevation)*2.5)+(paved&&foot?13:0);if(weighted<score||weighted===score&&o.id<best.road.id){score=weighted;best={road:o,x:px,z:pz,y,dx,dz,dist,width:o.width,heading:Math.atan2(dx,dz)}}}
+ }return best
+}
+
+export function facadeClearance(model,owner,x,z,nx,nz,length,requested){
+ const r=length*.5+2;let clear=requested;const nearby=new Set;
+ for(let i=Math.floor((x-r)/512);i<=Math.floor((x+r)/512);i++)for(let j=Math.floor((z-r)/512);j<=Math.floor((z+r)/512);j++)for(const f of model.grid.get(i+','+j)||[])if(f!==owner&&f.layer==='buildings'&&f.b[0]<x+r&&f.b[2]>x-r&&f.b[1]<z+r&&f.b[3]>z-r)nearby.add(f);
+ for(const f of nearby){let l=Infinity,h=-Infinity,near=Infinity,far=-Infinity;for(const [px,pz] of f.rr[0]){const dx=px-x,dz=pz-z,s=dx*nz-dz*nx,t=dx*nx+dz*nz;l=Math.min(l,s);h=Math.max(h,s);near=Math.min(near,t);far=Math.max(far,t)}if(l<length*.48&&h>-length*.48&&far>.04&&near<clear+.24){clear=Math.max(0,near-.24);if(clear<.065)return 0}}
+ return clear
+}
