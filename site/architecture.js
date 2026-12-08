@@ -14,7 +14,7 @@ const kinds=Object.freeze({
 })
 const matched=Object.freeze({
   w1040430990:Object.freeze({name:'sheltech rosaleen',title:'Sheltech Rosaleen',sector:4,levels:14,kind:'terrace',use:'residential',source:'https://www.sheltech-bd.com/project/sheltech-rosaleen'}),
-  w875683199:Object.freeze({name:'bangladesh garment manufacturers and exporters association (bgmea)',title:'BGMEA Complex',sector:17,levels:13,kind:'reference-office',use:'office',source:'https://download.bgmea.com.bd/BGMEA%20Sustainability%20Report%202020.pdf#page=25'})
+  w875683199:Object.freeze({name:'bangladesh garment manufacturers and exporters association (bgmea)',title:'BGMEA Complex',sector:17,levels:13,unresolvedMass:true,kind:'reference-office',use:'office',source:'https://download.bgmea.com.bd/BGMEA%20Sustainability%20Report%202020.pdf#page=25'})
 })
 const retail=t=>/^(retail|supermarket|kiosk)$/.test(t)
 const home=t=>/^(house|apartments|residential|detached|semidetached_house|terrace|bungalow)$/.test(t)
@@ -29,8 +29,11 @@ function referenceFor(f){
 }
 function heightOf(f,ref){
   const raw=sane(f.height),levels=sane(f.levels),tagged=f.heightSource==='height'
+  if(ref?.unresolvedMass)return [raw||null,'complex-levels-no-tower-split']
+  if(f.heightReview?.reason==='height-level-ratio-outside-1.8-to-8m'&&levels>=2&&raw>0)
+    return [raw,'conflicting-height-use-osm-levels']
   const count=ref?.levels||levels
-  const discrepant=tagged&&count>0&&(raw/count<1.85||raw/count>8.2)
+  const discrepant=tagged&&count>=2&&(raw/count<1.8||raw/count>8)
   if(tagged&&raw>1&&!discrepant)return [raw,'osm-height']
   if(count)return [count*3.1,ref?'owner-levels-inferred-metres':discrepant?'conflicting-height-use-osm-levels':'osm-levels-inferred-metres']
   return [raw||null,'inferred-height']

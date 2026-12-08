@@ -41,7 +41,8 @@ assert.equal(architectureProfile(ros).confidence,'owner-reference')
 assert.equal(architectureProfile(ros).referenceLevels,14)
 assert.equal(architectureProfile(bg).kind,'reference-office')
 assert.equal(architectureProfile(bg).referenceLevels,13)
-assert.equal(architectureProfile(bg).heightConfidence,'owner-levels-inferred-metres')
+assert.equal(architectureProfile(bg).preferredHeight,9.3)
+assert.equal(architectureProfile(bg).heightConfidence,'complex-levels-no-tower-split')
 assert.equal(architectureProfile({...ros,id:'w99999'}).reference,null)
 assert.equal(architectureProfile({...ros,name:'Different Building'}).reference,null)
 assert.equal(architectureProfile({...ros,pts:[]}).reference,null)
@@ -93,7 +94,7 @@ if(!process.argv.includes('--source-only')){
  }
  assert.ok(cells.size>730)
  assert.deepEqual(refs.sort(),['w1040430990','w875683199'])
- assert.ok(corrections.includes('w444145118'))
+ assert.deepEqual(corrections.sort(),['w350986462','w444145118','w499025854'])
  assert.equal(Object.values(counts).reduce((s,x)=>s+x,0),w.buildings.length)
  console.log(JSON.stringify({mappedFootprints:w.buildings.length,occupied256mCells:cells.size,confidence:counts,referencedFootprints:refs,conflictingHeightTags:corrections,eligibleFacadeMocks:silhouettes,facadePartsChecked:facadePieces,maxPieces,roofAttachments:0}))
 }
