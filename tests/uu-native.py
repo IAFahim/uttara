@@ -6,13 +6,13 @@ import numpy as np
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('output',type=Path)
-parser.add_argument('--study', choices=['uu-study','tropical-study'], default='uu-study')
+parser.add_argument('--study', choices=['uu-study','tropical-study','bait-study'], default='uu-study')
 args=parser.parse_args()
 args.output.mkdir(parents=True,exist_ok=True)
 os.environ.setdefault('EGL_PLATFORM','surfaceless')
 os.environ.setdefault('LIBGL_ALWAYS_SOFTWARE','true')
 W,H=1728,1248
-factory={'uu-study':'makeUniversity','tropical-study':'makeTropical'}[args.study]
+factory={'uu-study':'makeUniversity','tropical-study':'makeTropical','bait-study':'makeBait'}[args.study]
 src=f"""import {{{factory} as makeStudy,featuredViews}} from './site/{args.study}/model.js';
 import {{vertex,fragment,camera}} from './site/{args.study}/scene.js';
 console.log(JSON.stringify({{vertex,fragment,vertices:makeStudy().flatMap(p=>p.vertices),views:Object.fromEntries(Object.entries(featuredViews).map(([k,v])=>[k,camera(v,{W},{H})]))}}))"""
@@ -78,5 +78,5 @@ for i,cam in enumerate(data['views'].values()):
     im=im.resize((W//2,H//2),Image.Resampling.LANCZOS)
     assert len(im.getcolors(W*H))>180
     name=f'view-{i+1:02}.png';im.save(args.output/name);frames.append(im);print(name,box,len(im.getcolors(W*H)))
-assert all(ImageChops.difference(frames[i],frames[j]).getbbox() for i in range(2) for j in range(i))
-print('PASS: two distinct no-label native GLES2 captures, no GL errors, uncropped geometry, exact JS mesh/shaders and source PNGs.')
+assert all(ImageChops.difference(frames[i],frames[j]).getbbox() for i in range(len(frames)) for j in range(i))
+print('PASS: distinct no-label native GLES2 captures, no GL errors, uncropped geometry, exact JS mesh/shaders and source PNGs.')

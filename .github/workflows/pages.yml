@@ -79,6 +79,8 @@ jobs:
             node tests/alternate-city-facade.mjs
             node tests/shallow-bd-clearance.mjs
             node tests/city-frontage-union.mjs
+            node tests/sparse-cell-frontages.mjs
+            node tests/landmarks/bait-rouf.mjs
           fi
       - name: Stage the public site and verify project-relative assets
         run: |

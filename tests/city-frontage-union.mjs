@@ -9,7 +9,7 @@ const map=makeFeatures(w,cityProfile)
 assert.ok(evidence)
 const counts={original:0,added:0,alternate:0,shallow:0,photo:0}
 for(const g of map.groups)if(g.layer==='buildings')for(const f of g.features){
-  const opts={context:true,shops:evidence.byBuilding.get(f.id),detailed:true}
+  const opts={context:true,shops:evidence.byBuilding.get(f.id),detailed:true,sparse:false}
   const old=[],now=[]
   const base=emitCityFacades(map,f,{...opts,alternate:false,shallow:false},x=>old.push(x))
   const merged=emitCityFacades(map,f,opts,x=>now.push(x))
