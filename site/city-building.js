@@ -1,6 +1,9 @@
+import {residentialForm,emitResidentialFacade} from './architecture-residential-bd.js'
+import {emitDetail} from './modules.js'
+import {stableFacadeEdges} from './facade-placement.js'
 import {architectureProfile} from './architecture.js'
 import {civicMassing} from './roof-massing.js'
-import {findRoad,facadeClearance,polygonArea} from './render-geometry.js'
+import {findRoad,facadeClearance,polygonArea,buildingMeasures} from './render-geometry.js'
 import {matchesSmuct,smuctEvidence} from './landmarks/smuct.js'
 import {iubatStudy,isIubatStudy} from './iubat-study.js'
 
@@ -22,7 +25,28 @@ export function cityFacadeEdges(model,o){
     const wanted=facing?clamp(faceDistance-road.width*.5-.85,0,1.6):.22
     const clearance=facadeClearance(model,o,x,z,nx,nn,len,wanted)
     if(clearance===0&&wanted>0)continue
-    edges.push({x,z,len,yaw:Math.atan2(nx,nn),j,clear:facing?clearance:0,faceDistance,roadClass:facing?road.road.f.highway:null,rank:len+(facing?25:0)})
+    edges.push({x,z,len,yaw:Math.atan2(nx,nn),j,clear:facing?clearance:0,faceDistance,roadClass:facing?road.road.f.highway:null,roadGrade:road?.y??null,rank:len+(facing?25:0)})
   }
   return edges
+}
+
+export function emitCityFacades(model,o,{context=true,shops,detailed=true}={},emitBox){
+  if(o.art?.photoPlaced)return {parts:0,estimateParts:0}
+  const {min,h,levels}=buildingMeasures(o),height=h-min,edges=cityFacadeEdges(model,o)
+  const base=o.art??architectureProfile(o.f),form=residentialForm(o.f,{context,area:o.area,height,levels,profile:base})
+  if(!edges.length||(!form&&!shops?.length&&base.kind==='mapped-shell'))return {parts:0,estimateParts:0}
+  const best=stableFacadeEdges(edges,!!shops?.length||!!form,detailed?2:1)
+  let parts=0,estimateParts=0
+  for(let j=0;j<best.length;j++){
+    const e=best[j],profile=architectureProfile(o.f,{area:o.area,roadClass:e.roadClass,roadDistance:e.faceDistance,shops:j===0?shops:undefined})
+    const s={...e,id:o.id+'-'+e.j,width:e.len,height,y:min,levels,lod:detailed?2:1,clearance:e.clear,windows:false,profile,form,primary:j===0,entry:profile.ground==='entry'}
+    const n=profile.ground==='shop'?0:emitResidentialFacade(s,emitBox)
+    if(n){
+      parts+=n
+      if(form.mode==='style-estimate')estimateParts+=n
+    }else if(!form||form.mode==='mapped-residential'||profile.ground==='shop'){
+      parts+=emitDetail('uttara-facade',s,emitBox)
+    }
+  }
+  return {parts,estimateParts}
 }

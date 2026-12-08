@@ -1,9 +1,8 @@
 import { appendSmuct, matchesSmuct } from './landmarks/smuct.js';
 import { iubatStudy, isIubatStudy, emitIubatStudy } from './iubat-study.js';
-import {cityProfile,cityFacadeEdges} from './city-building.js'
-import {stableFacadeEdges} from './facade-placement.js'
+import {cityProfile,emitCityFacades} from './city-building.js'
 import {createUtilityLayer,emitUtilityDetail} from './utility-streets.js'
-import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad,buildingMeasures} from './render-geometry.js';
+import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad} from './render-geometry.js';
 import {program,loadPalette} from './render-program.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
 const LIGHTS={
@@ -49,21 +48,16 @@ export async function createUttaraRenderer(canvas,options){
  function updateCloseDetail(){const enabled=layers.props&&layers.buildings&&(mode==='street'||distance<420);
   if(enabled&&detailAnchor?.mode===mode&&Math.hypot(x-detailAnchor.x,n-detailAnchor.n)<44)return;
   const key=enabled?mode+','+Math.floor(x/35)+','+Math.floor(n/35):'-';if(key===facadeCell)return;facadeCell=key;retire(facadeMesh);facadeMesh=null;if(!enabled||!mod?.emitDetail){detailAnchor=null;return}
-  const candidates=new Set(),inStreet=mode==='street',radius=inStreet?118:145,px0=(Math.floor(x/35)+.5)*35,pz0=(Math.floor(n/35)+.5)*35,canProfile=!!mod.architectureProfile;
+  const candidates=new Set(),inStreet=mode==='street',radius=inStreet?118:145,px0=(Math.floor(x/35)+.5)*35,pz0=(Math.floor(n/35)+.5)*35;
   detailAnchor={x:px0,n:pz0,mode};
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
-  for(const o of sorted.filter(o=>!matchesSmuct(o.f)&&(o.art?.kind!=='mapped-shell'||realShops.has(o.id))).slice(0,inStreet?45:37)){
-   const p=o.rr[0],{min,h,levels}=buildingMeasures(o),edges=cityFacadeEdges(model,o);
-   const shops=realShops.get(o.id),chosen=stableFacadeEdges(edges,!!shops,inStreet?2:1),first=chosen[0];
-   if(!first)continue;
-   const profile=mod.architectureProfile?.(o.f,{area:o.area,roadClass:first.roadClass,roadDistance:first.faceDistance,shops});
-   const lod=inStreet?2:1;
-   for(const e of chosen){
-    const sideProfile=e===first?profile:mod.architectureProfile?.(o.f,{area:o.area,roadClass:e.roadClass,roadDistance:e.faceDistance});
-    mod.emitDetail(canProfile?'uttara-facade':'facade',{x:e.x,z:e.z,y:min,id:o.id+'-'+e.j,yaw:e.yaw,width:e.len,height:h-min,levels,lod,profile:sideProfile,clearance:e.clear,windows:false,variant:['retail','commercial'].includes(o.f.type)?'retail':null},q=>{if(!canProfile&&q.part.startsWith('window-'))return;m.box(q)})
-   }
-   if(canProfile)mod.emitDetail('uttara-roof',{id:o.id,x:o.cx,z:o.cn,y:0,yaw:first.yaw,height:h,profile,footprint:p,holes:o.rr.slice(1),lod:inStreet?lod-1:lod},q=>m.box(q))
+  let placed=0,attempts=0
+  for(const o of sorted){
+   if(o.art?.photoPlaced||(!cityStyle&&o.art?.kind==='mapped-shell'&&!realShops.has(o.id)))continue
+   if(++attempts>128||placed>=(inStreet?45:37))break
+   const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
+   if(r.parts>0)placed++
   }
   emitUtilityDetail(utilities,{x:px0,z:pz0,radius,lod:inStreet?2:1},m);
   facadeMesh=stage(m,'props',[px0-radius-70,pz0-radius-70,px0+radius+70,pz0+radius+70])
