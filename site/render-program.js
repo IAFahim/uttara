@@ -32,8 +32,8 @@ void main(){
  vec2 uv=vUV;vec3 N=normalize(vNormal);
  float eyeD=max(0.,vDepth),seam=1.,windows=0.,screen=0.,baseTrim=0.,light=0.,stripe=0.;
  vec2 lw=${ext?'min(fwidth(vLocal)*.7,vec2(3.))':'vec2(clamp(vDepth*.00042,.019,3.))'};
- bool facade=(vKind>.5&&vKind<1.5)||vKind>8.5;
- bool brick=vKind>11.5, terrace=vKind>9.5&&vKind<10.5, utility=vKind>10.5&&vKind<11.5;
+ bool facade=(vKind>.5&&vKind<1.5)||(vKind>8.5&&vKind<12.5);
+ bool brick=vKind>11.5&&vKind<12.5, terrace=vKind>9.5&&vKind<10.5, utility=vKind>10.5&&vKind<11.5;
  float nearD=1.-smoothstep(70.,380.,eyeD);
  float baseWear=0.,roofWear=0.;
  if(facade){
@@ -63,6 +63,7 @@ void main(){
      windows*=1.-nearD*step(.55,windowRandom)*.68;
    }
  }
+ if(vKind>12.5){baseWear=nearD*.14*(1.-smoothstep(.08,1.18,vLocal.y));seam*=.93+.07*smoothstep(.16,1.68,vLocal.y);}
  if(vKind>1.5&&vKind<3.5){
    float minEdge=min(vLocal.x,1.-vLocal.x)*vMisc;float aa=clamp(lw.x*vMisc,.013,1.7);
    float edge=band(.22,.32,minEdge,aa);
@@ -72,7 +73,7 @@ void main(){
    seam*=mix(.82,1.,smoothstep(.01,.60,minEdge))*(.91+.09*useMarks);
    baseWear=nearD*(.035+.032*sin(vLocal.y*.29+.7*sin(vLocal.x*12.)));
  }
- if(abs(vKind-6.)<.45)roofWear=nearD*(.07+.037*sin(vWorld.x*.72)+.048*cos(vWorld.z*.61));
+ if(abs(vKind-6.)<.45)roofWear=nearD*(.038+.021*sin(vWorld.x*.22+vWorld.z*.14)+.015*cos(vWorld.z*.31));
  if(vKind<.5&&vNormal.y>.8){float f=.5+.25*sin(vWorld.x*.19+vWorld.z*.17)+.25*sin(vWorld.z*.47);baseWear=nearD*.10*f;}
  vec3 base=texture2D(uBase,uv).rgb;
  base=mix(base,texture2D(uBase,uGlass).rgb,windows*.82);
