@@ -1,6 +1,8 @@
+import {emitArchitecture} from './architecture.js'
+export {architectureProfile} from './architecture.js'
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const finite=Number.isFinite
-const kinds=Object.freeze(['facade','lamp','curb','median','railing','tree','bus-stop'])
+const kinds=Object.freeze(['facade','lamp','curb','median','railing','tree','bus-stop','uttara-facade','uttara-roof'])
 export const detailKinds=kinds
 export function detailSeed(id){
   let n=2166136261
@@ -16,6 +18,11 @@ export function emitDetail(kind,s,emitBox){
   const box=(part,u,v,f,w,h,d,swatch,turn=0,shape='box')=>{
     if(!(w>.001&&h>.001&&d>.001)) return
     emitBox({id:id+':'+kind+':'+part,part,x:x+u*cx+f*sz,y:y+v,z:z-u*sz+f*cx,w,h,d,yaw:yaw+turn,swatch,shape});count++
+  }
+  if(kind.startsWith('uttara-')){
+    const local=([a,b])=>[(a-x)*cx-(b-z)*sz,(a-x)*sz+(b-z)*cx]
+    emitArchitecture(kind,s,box,local)
+    return count
   }
   const units=(v,lo,hi)=>finite(v)&&v>=lo&&v<=hi
   if(kind==='facade'){
