@@ -4,7 +4,7 @@ echo "50523d1ee38df9c293c2e5a10a181785e02b115cc443322e47c9586d8521a99a  $bundle"
 git bundle verify "$bundle"
 diff -u migration/refs.txt <(git bundle list-heads "$bundle" | sort -k2)
 git fetch --no-tags "$bundle" '+refs/heads/*:refs/uttara-import/*'
-[[ "$(git rev-parse refs/uttara-import/integration/city-architecture^{tree})" == 40118847666f07aace3bd230dcf68a0b3d35c98b ]]
+[[ "$(git rev-parse refs/uttara-import/integration/city-architecture^{tree})" == 20118847666f07aace3bd230dcf68a0b3d35c98b ]]
 upstream=$(git ls-remote --refs origin)
 spec=()
 while read -r sha ref; do
