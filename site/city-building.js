@@ -1,3 +1,4 @@
+import {emitSparseCellFrontage} from './architecture-sparse-cells.js'
 import {emitAlternateCityFacade} from './city-facade-alternate.js'
 import {emitInferredShallowFrontage} from './architecture-shallow-bd.js'
 import {residentialForm,emitResidentialFacade} from './architecture-residential-bd.js'
@@ -32,7 +33,7 @@ export function cityFacadeEdges(model,o){
   return edges
 }
 
-export function emitCityFacades(model,o,{context=true,shops,detailed=true,shallow=true,alternate=true}={},emitBox){
+function emitBaseCityFacades(model,o,{context=true,shops,detailed=true,shallow=true,alternate=true}={},emitBox){
   if(o.art?.photoPlaced)return {parts:0,estimateParts:0}
   const {min,h,levels}=buildingMeasures(o),height=h-min,edges=cityFacadeEdges(model,o)
   const base=o.art??architectureProfile(o.f),form=residentialForm(o.f,{context,area:o.area,height,levels,profile:base})
@@ -56,4 +57,11 @@ export function emitCityFacades(model,o,{context=true,shops,detailed=true,shallo
     if(n)return {parts:n,estimateParts:n}
   }
   return parts?{parts,estimateParts}:shallowFallback()
+}
+
+export function emitCityFacades(model,o,opts={},emitBox){
+  const base=emitBaseCityFacades(model,o,opts,emitBox)
+  if(base.parts||opts.context===false||opts.sparse===false)return base
+  const parts=emitSparseCellFrontage(model,o,{context:true,shops:opts.shops,detailed:opts.detailed,priorParts:0},emitBox)
+  return parts?{parts,estimateParts:parts}:base
 }

@@ -65,7 +65,7 @@ function record(cls,o,b,q,depth){
 }
 for(const o of all){
  const shops=evidence.byBuilding.get(o.id),opts={context:true,shops,detailed:true}
- if(o.art.photoPlaced||emitCityFacades(model,o,{...opts,alternate:false,shallow:false},()=>{}).parts){stats.baselineExcluded++;continue}
+ if(o.art.photoPlaced||emitCityFacades(model,o,{...opts,alternate:false,shallow:false,sparse:false},()=>{}).parts){stats.baselineExcluded++;continue}
  const payload=[]
  if(!emitInferredShallowFrontage(model,o,opts,q=>payload.push(q)))continue
  stats.buildings++;stats.boxes+=payload.length
