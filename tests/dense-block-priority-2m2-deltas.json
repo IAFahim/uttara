@@ -1,0 +1,39 @@
+[
+  [
+    "2,-2",
+    [
+      50,
+      -48,
+      -2
+    ],
+    [
+      48,
+      -46,
+      -2
+    ],
+    false,
+    {
+      "modeledFacade": "w1082057940",
+      "modeledParapetOnly": "w1082057953",
+      "plainMass": "w502283568"
+    }
+  ],
+  [
+    "3,-2",
+    [
+      7,
+      -6,
+      -1
+    ],
+    [
+      2,
+      -2,
+      0
+    ],
+    false,
+    {
+      "modeledFacade": "w1082057929",
+      "modeledParapetOnly": "w1082057935"
+    }
+  ]
+]

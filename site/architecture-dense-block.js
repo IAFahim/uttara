@@ -39,12 +39,19 @@ import {denseBlock18_7} from './data/dense-block-18-7.js'
 import {denseBlockPriority11_12West} from './data/dense-block-priority-11-12-west.js'
 import {denseBlockM17M7} from './data/dense-block-m17-m7.js'
 import {denseBlockPriority10_12} from './data/dense-block-priority-10-12.js'
+import {denseBlockLargestSouthRest} from './data/dense-block-largest-south-rest.js'
+import {denseBlockLargestSouthTail} from './data/dense-block-largest-south-tail.js'
+import {denseBlockLargestSouthOdd,largestSouthOddPin,largestSouthOddFits} from './data/dense-block-largest-south-odd.js'
+import {denseBlockPriority2M2} from './data/dense-block-priority-2m2.js'
+import {denseBlock17_6} from './data/dense-block-17-6.js'
+import {denseBlockLargestSouthPrecise} from './data/dense-block-largest-south-precise.js'
+import {denseBlock3N1} from './data/dense-block-3-n1.js'
 
-const pins=new Map([...denseBlockCentralNotch,...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable,...denseBlockNorthwestClosure,...denseBlockEastExtended,...denseBlockSwCourtyards,...denseBlockCentralStrip,...denseBlockNorthwestKernel,...denseBlockFarEast,...denseBlockSwPair,...denseBlockCentralTwo,...denseBlockSwCorners,...denseBlock17_7,...denseBlockLargestSouth,...denseBlock2N1,...denseBlock18_7,...denseBlockPriority11_12West,...denseBlockM17M7,...denseBlockPriority10_12].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
-const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553','w593328375','w593326851'])
+const pins=new Map([...denseBlockCentralNotch,...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans,...denseBlockCentralGaps,...denseBlockNorthwestGaps,...denseBlockNorthwestConnect,...denseBlockSwLowgaps,...denseBlockEastAffordable,...denseBlockNorthwestClosure,...denseBlockEastExtended,...denseBlockSwCourtyards,...denseBlockCentralStrip,...denseBlockNorthwestKernel,...denseBlockFarEast,...denseBlockSwPair,...denseBlockCentralTwo,...denseBlockSwCorners,...denseBlock17_7,...denseBlockLargestSouth,...denseBlock2N1,...denseBlock18_7,...denseBlockPriority11_12West,...denseBlockM17M7,...denseBlockPriority10_12,...denseBlockLargestSouthRest,...denseBlockLargestSouthTail,...denseBlockLargestSouthOdd,...denseBlockPriority2M2,...denseBlock17_6,...denseBlockLargestSouthPrecise,...denseBlock3N1].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553','w593328375','w593326851','w593327262'])
 function exactConcavePin(o){
  const id=o?.id,r=pins.get(id),count=id===centralNotchId?11:id==='w502043005'?10:concaveIds.has(id)?6:0
- return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:southwestNotchPin(o)
+ return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:southwestNotchPin(o)||largestSouthOddPin(o)
 }
 export const hasDenseBlockEstimate=id=>pins.has(id)
 const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
@@ -120,6 +127,7 @@ export function inspectDenseWall(model,o,opt,edge,t,window=null){
  const inner=[point(-half-.10,-depth-.045),point(half+.10,-depth-.045)]
  if(o.id===centralNotchId){if(!centralNotchFits(o,edge,t,half,depth))return null}
  else if(southwestNotchPin(o)){if(!southwestNotchFits(o,edge,t,half,depth))return null}
+ else if(largestSouthOddPin(o)){if(!largestSouthOddFits(o,edge,t,half,depth))return null}
  else if(!inner.every(c=>p.every((v,i)=>sign*cross(v,p[(i+1)%p.length],c)>.018)))return null
  const rect=[...inner,point(half+.10,2),point(-half-.10,2)]
  if(!clear(model,o,rect,opt.neighborParts))return null

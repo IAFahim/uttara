@@ -1,0 +1,9 @@
+# Two guarded wall positions on [-4,-13]
+
+Projecting the digitized neighboring footprints and attached parts along each original edge identified two short candidate neighborhoods. Rechecking 503 offsets in each retained 370 positions for w1250656946 and 347 for w962991395. The shipped pins use middle positions; they do not use contact endpoints.
+
+Both pins independently pass a 2 mm enlargement of the existing padded strip at offsets ±0.0001 of an edge and the center, even after rounding the candidate wall coordinates to float32. The actual half-spans are 0.58485 m and 0.58395 m, above the unchanged 0.58 m minimum. The narrow *placement corridor* is not a physical-clearance or survey claim; the wider mandated strip is unchanged. Roofs, shadows, source road/water triangles, wall seams and palette assets are unchanged. At a fixed witness 1.64 m from the wall, the actual EGL renderer changed 35,614 and 35,615 pixels with equal camera and draw calls. Neither camera implies public access.
+
+[-4,-13] remains **BLOCKED** at 465/573 modeled façade estimates, up from 463/573 (+2). All other ledger rows are unchanged. The remaining 108 holds include 57 below the wall span, 38 positive rendered-road overlaps and 13 blocked by neighboring geometry or wall clearance after the finer search. The two panels add 32 net triangles and 1,984 packed bytes. These are opaque style estimates from frozen map geometry, not verified individual elevations or building uses.
+
+Run `node tests/dense-block-largest-south-rest.mjs --installed --precise`, `python tests/dense-block-largest-south-rest-native.py /tmp/uttara-precise --all --precise` and `node tests/dense-block-largest-south-rest-ledger.mjs BEFORE AFTER --precise`. Per-source receipts and the conservative projected interval screen are in `tests/dense-block-largest-south-precise-receipt.json`.
