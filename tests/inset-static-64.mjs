@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {geometry,makeFeatures} from '../site/render-geometry.js'
 import {cityInsetWalls,cityProfile,emitCityFacades,prepareCityInset} from '../site/city-building.js'
-import {hasInsetBuilding,hasInsetPilot} from '../site/architecture-inset-bd.js'
+import {hasInsetV13,hasInsetPilot} from '../site/architecture-inset-bd.js'
 import {insetStatic64} from '../site/data/inset-static-64.js'
 import {appendSmuct} from '../site/landmarks/smuct.js'
 import {indexStreetEvidence} from '../site/street-evidence.js'
@@ -18,8 +18,9 @@ const ids=new Set(insetStatic64),seen=new Set()
 assert.equal(ids.size,64);assert.deepEqual(Array.from(ids).sort(),insetStatic64)
 assert.equal(sha(insetStatic64.join('\n')+'\n'),prior.idSha256)
 assert.ok(hasInsetPilot('w988076685')&&!ids.has('w988076685'))
-assert.ok(!hasInsetBuilding('w988076683'))
-const apply=cityInsetWalls(model,evidence.byBuilding,true),disabled=cityInsetWalls(model,evidence.byBuilding,false,()=>assert.fail('style disabled'))
+assert.ok(!hasInsetV13('w988076683'))
+const priorOnly=decorate=>(m,o)=>hasInsetV13(o.id)?decorate(m,o):m
+const apply=priorOnly(cityInsetWalls(model,evidence.byBuilding,true)),disabled=cityInsetWalls(model,evidence.byBuilding,false,()=>assert.fail('style disabled'))
 const original=(m,o)=>hasInsetPilot(o.id)?apply(m,o):m
 const draw=(g,d)=>geometry(g,null,new Map(),null,appendSmuct,d)
 const materialVertices=(m,kind)=>m.v.filter((_,i,a)=>a[i-i%11+9]===kind)
@@ -57,7 +58,7 @@ const cost={groups:0,maxGroupVertices:0,oldPacked:0,newPacked:0,newTriangles:0,n
 let unchanged=0
 for(const group of model.groups){
  if(group.layer!=='buildings')continue
- for(const o of group.features)assert.equal(hasInsetBuilding(o.id),hasInsetPilot(o.id)||ids.has(o.id))
+ for(const o of group.features)assert.equal(hasInsetV13(o.id),hasInsetPilot(o.id)||ids.has(o.id))
  if(!group.features.some(o=>ids.has(o.id)))continue
  cost.groups++
  const before=draw(group,original),after=draw(group,apply)
@@ -68,7 +69,7 @@ for(const group of model.groups){
  cost.oldPacked+=packed(before.main);cost.newPacked+=packed(after.main)
  cost.newTriangles+=(after.main.i.length-before.main.i.length)/3
  cost.newVertices+=nVerts(after.main)-nVerts(before.main)
- const recording=cityInsetWalls(model,evidence.byBuilding,true,r=>receipts.push(r))
+ const recording=priorOnly(cityInsetWalls(model,evidence.byBuilding,true,r=>receipts.push(r)))
  for(const o of group.features){
   const g={features:[o]}
   const a=draw(g,original),b=draw(g,recording)
