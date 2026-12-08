@@ -19,10 +19,24 @@ for(const bad of [null,{}, {...f,id:'w875683195'},{...f,pts:[...ring].reverse().
 const hash=m=>createHash('sha256').update(Buffer.from(new Float32Array(m.v).buffer)).update(Buffer.from(new Uint16Array(m.i).buffer)).digest('hex')
 const mesh=smuctMesh(f),verts=mesh.v.length/11,tri=mesh.i.length/3
 assert(verts<65536&&tri>1200);assert.equal(hash(mesh),hash(smuctMesh({...f,pts:ring.toReversed()})))
+const originalNose={v:mesh.v.slice(0,78870),i:mesh.i.slice(0,15708)}
+assert.equal(hash(originalNose),'c30d2d385cd32f4e34c063e03928f8385da9b94344ad456e2c9aaf919dba4827')
+const origin=smuctPoint(0,0),ax=smuctPoint(1,0),forward=ax.map((v,i)=>v-origin[i])
+const heightIn=(lo,hi)=>{
+  let top=0
+  for(let i=0;i<mesh.v.length;i+=11){
+    const [x,y,z]=mesh.v.slice(i,i+3),s=forward[0]*(x-origin[0])+forward[1]*(-z-origin[1])
+    if(s>=lo&&s<=hi)top=Math.max(top,y)
+  }
+  return top
+}
+for(const [lo,hi,min,max] of [[55,61,7.8,11.2],[48,53,17.8,18.6],[42,44,20.7,21.6],[36,38,23.7,24.5],[23,32,31.7,33.32]]){
+  const y=heightIn(lo,hi);assert(y>=min&&y<=max,[lo,hi,y])
+}
 assert(mesh.v.every(Number.isFinite));assert(mesh.i.every(i=>Number.isInteger(i)&&i>=0&&i<verts))
 const mats=new Set
 for(let i=0;i<mesh.v.length;i+=11){
-  const [x,y,z]=mesh.v.slice(i,i+3),m=mesh.v[i+6];assert(y>=0&&y<=17)
+  const [x,y,z]=mesh.v.slice(i,i+3),m=mesh.v[i+6];assert(y>=0&&y<=33.32)
   assert(Number.isInteger(m)&&m>=0&&m<Object.keys(palette).length)
   mats.add(m)
   for(let j=0;j<ring.length;j++){const a=ring[j],b=ring[(j+1)%ring.length],dx=b[0]-a[0],dn=b[1]-a[1];assert((dx*(-z-a[1])-dn*(x-a[0]))*Math.sign(polygonArea(ring))>=-.34*Math.hypot(dx,dn))}

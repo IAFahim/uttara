@@ -5,7 +5,7 @@ const pin=[[-883.7,-1554.9],[-830.6,-1561.4],[-825.7,-1564.4],[-824.2,-1569.3],[
 const origin=[-884.75,-1563.65],ux=.9925909902478242,un=-.12150360520924397
 export const smuctPoint=(s,t)=>[origin[0]+ux*s-un*t,origin[1]+un*s+ux*t]
 const local=([x,n])=>[(x-origin[0])*ux+(n-origin[1])*un,-(x-origin[0])*un+(n-origin[1])*ux]
-export const smuctEvidence=Object.freeze({mappedId:smuctId,campusReportedStoreys:10,measuredHeight:null,facadeStatus:'reference-led estimate',year:2025})
+export const smuctEvidence=Object.freeze({mappedId:smuctId,campusReportedStoreys:10,measuredHeight:null,facadeStatus:'front and two sides reference-led; rear unverified',year:2025})
 export function matchesSmuct(f){
   if(f?.id!==smuctId||!Array.isArray(f.pts))return false
   const near=(a,b)=>Array.isArray(a)&&Math.hypot(a[0]-b[0],a[1]-b[1])<=.32
@@ -25,22 +25,25 @@ function roundedNose(start,inset){
   out.push(a.at(-1));return out
 }
 function helpers(m){
-  const shell=(r,lo,hi,finish,caps=true)=>{
-    const p=r.map(([s,t])=>smuctPoint(s,t)),mat=swatch(finish),sign=polygonArea(p)>0?1:-1
-    for(let j=0;j<p.length;j++)m.wall(p[j],p[(j+1)%p.length],lo,hi,mat,0,0,sign)
-    if(!caps)return
-    m.face([p],hi,mat)
-    const v=m.v.length,i=m.i.length;m.face([p],lo,mat)
+  const flat=(r,y,finish,up)=>{
+    const p=r.map(([s,t])=>smuctPoint(s,t)),v=m.v.length,i=m.i.length
+    m.face([p],y,swatch(finish))
+    if(up)return
     for(let j=v+4;j<m.v.length;j+=11)m.v[j]=-1
     for(let j=i;j<m.i.length;j+=3)[m.i[j+1],m.i[j+2]]=[m.i[j+2],m.i[j+1]]
   }
+  const shell=(r,lo,hi,finish,caps=true)=>{
+    const p=r.map(([s,t])=>smuctPoint(s,t)),mat=swatch(finish),sign=polygonArea(p)>0?1:-1
+    for(let j=0;j<p.length;j++)m.wall(p[j],p[(j+1)%p.length],lo,hi,mat,0,0,sign)
+    if(caps){flat(r,hi,finish,true);flat(r,lo,finish,false)}
+  }
   const rect=(a,b,c,d,y,h,mat)=>shell([[a,c],[b,c],[b,d],[a,d]],y,y+h,mat)
   const post=(s,t,r,y,h,mat)=>shell(Array.from({length:12},(_,i)=>[s+r*Math.cos(i*Math.PI/6),t+r*Math.sin(i*Math.PI/6)]),y,y+h,mat)
-  return {shell,rect,post}
+  return {shell,rect,post,flat}
 }
 export function appendSmuct(m,f){
   if(!matchesSmuct(f))return false
-  const {shell,rect,post}=helpers(m)
+  const {shell,rect,post,flat}=helpers(m)
   const p=pin.map(local)
   shell(p,0,.18,'stone')
   rect(.5,47,-7.6,7.6,.18,2.87,'plaster')
@@ -67,30 +70,82 @@ export function appendSmuct(m,f){
   band(6.57,6.74,.09,'white');band(6.74,7.24,.37,'cream')
   band(7.24,7.38,.11,'white');band(7.38,7.68,.44,'plaster')
   band(7.68,7.84,.12,'paint');band(7.84,8.09,.63,'cream')
-  const back=.9,front=54.1,south=-8.1,north=8.1
-  rect(back,front,south,north,8.09,.22,'white')
-  rect(back+.2,front-.6,south+.5,north-.5,8.31,.53,'cream')
-  rect(back,front,south,north,8.84,.18,'white')
-  rect(back+.4,front-.95,south+.8,north-.8,9.02,1.97,'glass')
-  for(let x=back+2;x<front-1;x+=2.68)for(const t of [south+.77,north-.77])rect(x,x+.11,t-.08,t+.08,9.02,1.97,'cream')
-  for(let y=south+.92;y<north-.8;y+=2.08)rect(front-.97,front-.79,y,y+.11,9.02,1.97,'cream')
-  rect(back-.13,front+.16,south-.2,north+.2,10.99,.26,'white')
-  rect(back,front,south,north,11.25,.83,'cream')
-  rect(back-.18,front+.21,south-.21,north+.21,12.08,.19,'white')
-  rect(back+1.2,front-8,south+1.6,north-1.6,12.27,1.67,'plaster')
-  for(const t of [south+.6,north-.6])rect(32.7,front-1.1,t-.19,t+.19,12.27,.62,'cream')
-  rect(front-1.47,front-1.05,south+.62,north-.62,12.27,.62,'cream')
-  const hedges=[]
-  for(let j=0;j<=29;j++){
-    const t=-6.93+j*.48,wiggle=Math.sin(j*1.71)*.062,drop=.43+.25*Math.cos(j*.94)+.25*Math.sin(j*.52)
-    const row=[[front-2.10,t,12.86],[front-1.71+wiggle,t,13.40+.19*Math.sin(j*.71)],[front-1.10+wiggle,t,13.45+.18*Math.sin(j*.93)],[front-.81+wiggle,t,13.12+.06*Math.cos(j*2)],[front-.85+wiggle,t,12.96-drop]]
-    const ids=row.map(([s,t,y],k)=>{const [x,n]=smuctPoint(s,t);return m.vert(x,y,n,ux*(k-1)*.30,1-(k*.21),un*(k-1)*.30,swatch('leaf'),0,0,0,0)})
-    if(hedges.length)for(let k=1;k<5;k++)m.quad(hedges.at(-1)[k-1],hedges.at(-1)[k],ids[k],ids[k-1])
-    hedges.push(ids)
+  const stack=[[8.09,55.15],[11.11,54.05],[14.13,46.42],[17.15,39.55],[20.17,33.35],[23.19,33.35],[26.21,33.35],[29.23,33.35],[32.25,33.35]]
+  const edge=(x,margin=0)=>{
+    const near=.64+margin,n=8.30-margin,front=x-margin,r=Math.max(.26,1.25-margin),tail=.12
+    return [[near,-n],[front-r,-n],[front-r*.34,-n+r*.10],[front-r*.10,-n+r*.34],[front,-n+r],[front,n-tail],[front-tail,n],[near,n]]
   }
-  for(const x of [38.9,45.0,51.15])for(const t of [-6.3,6.3])rect(x-.30,x+.30,t-.30,t+.30,12.27,4.08,'white')
-  for(const t of [-6.3,6.3])rect(37.93,52.18,t-.64,t+.64,16.35,.49,'cream')
-  for(const x of [38.5,45,51.55])rect(x-.6,x+.6,-5.65,5.65,16.35,.49,'white')
+  let previous
+  const layer=(r,lo,hi,mat)=>{
+    if(previous){
+      const [p,finish]=previous,up=Math.abs(polygonArea(p))>Math.abs(polygonArea(r))
+      for(let i=0,j=p.length-1;i<p.length;j=i++){
+        const ramp=[p[j],p[i],r[i],r[j]]
+        if(Math.abs(polygonArea(ramp))>.0001)flat(ramp,lo,up?finish:mat,up)
+      }
+    }
+    shell(r,lo,hi,mat,false)
+    previous=[r,mat]
+  }
+  for(let j=0;j<stack.length-1;j++){
+    const [y,x]=stack[j],top=stack[j+1][0],p=edge(x,.72)
+    layer(edge(x),y,y+.22,'white')
+    layer(edge(x,.26),y+.22,y+.88,'cream')
+    layer(edge(x,.04),y+.88,y+1.08,'white')
+    layer(p,y+1.08,top-.53,'glass')
+    layer(edge(x,.14),top-.53,top-.17,'cream')
+    layer(edge(x),top-.17,top,'white')
+    for(let u=.82;u<x-1.82;u+=1.92)for(const side of [-1,1]){
+      const t=side*7.59
+      rect(u,u+.10,t-.055,t+.055,y+1.08,top-.53-y-1.08,'bluegray')
+    }
+    for(let i=1;i<7;i++){
+      const a=p[i],b=p[i+1],dx=b[0]-a[0],dt=b[1]-a[1],d=Math.hypot(dx,dt),count=Math.ceil(d/1.84)
+      for(let k=1;k<count;k++){
+        const s=a[0]+dx*k/count,t=a[1]+dt*k/count
+        post(s+dt/d*.057,t-dx/d*.057,.06,y+1.08,top-.53-y-1.08,'cream')
+      }
+    }
+  }
+  const rail=(x,top,back)=>{
+    rect(x-.18,x+.08,-7.12,7.12,top,.43,'cream')
+    for(const t of [-7.29,7.12])rect(back,x-.18,t,t+.17,top,.43,'cream')
+    for(let t=-6.98;t<7.03;t+=.84)rect(x-.11,x-.06,t,t+.05,top+.43,.35,'metal')
+    rect(x-.129,x-.038,-7.01,7.07,top+.779,.074,'metal')
+  }
+  const plants=(x,top,start,end)=>{
+    let prev
+    for(let j=0;j<=29;j++){
+      const t=start+j*(end-start)/29,wiggle=Math.sin(j*1.71)*.062,drop=.36+.23*Math.cos(j*.94)+.23*Math.sin(j*.52)
+      const row=[[x-1.15,t,.55],[x-.66+wiggle,t,1.01+.16*Math.sin(j*.71)],[x-.18+wiggle,t,1.09+.16*Math.sin(j*.93)],[x+.04+wiggle,t,.82+.06*Math.cos(j*2)],[x+wiggle,t,.34-drop]]
+      const ids=row.map(([s,v,y],k)=>{const [e,n]=smuctPoint(s,v);return m.vert(e,top+y,n,ux*(k-1)*.34,1-k*.21,un*(k-1)*.34,swatch('leaf'),0,0,0,0)})
+      if(prev)for(let k=1;k<5;k++)m.quad(prev[k-1],prev[k],ids[k],ids[k-1])
+      prev=ids
+    }
+  }
+  const pergola=(start,end,top,rise)=>{
+    const x=[start+.46,(start+end)/2,end-.46],y=top+rise
+    for(const s of [x[0],x[2]])for(const t of [-6.58,6.58])post(s,t,.28,top,rise,'white')
+    for(const t of [-6.58,6.58])rect(start-.42,end+.42,t-.55,t+.55,y,.35,'cream')
+    for(const s of x)rect(s-.48,s+.48,-6.02,6.02,y+.055,.29,'white')
+    for(const t of [-2.5,2.5])rect(start+.17,end-.17,t-.15,t+.15,y+.103,.208,'cream')
+  }
+  for(const [line,start,end,rise] of [[14.13,46.5,53.42,4.08],[17.15,39.81,45.94,3.96],[20.17,33.72,39.10,3.86]]){
+    rail(end-.48,line,start)
+    plants(end-.66,line,-6.9,6.85)
+    pergola(start,end,line,rise)
+  }
+  const roof=edge(33.35,.055)
+  layer(roof,32.25,32.43,'roof');flat(roof,32.43,'roof',true)
+  rail(32.58,32.43,1.06)
+  for(const [a,b] of [[1.32,3.22],[28.08,31.55]])for(const sign of [-1,1]){
+    const span=(p,q)=>[Math.min(p*sign,q*sign),Math.max(p*sign,q*sign)]
+    const cap=a>10?33.11:32.83
+    rect(a-.18,b+.16,...span(8.16,8.38),3.21,cap-3.21,'bluegray')
+    for(let s=a;s<=b;s+=.265)rect(s,s+.126,...span(8.24,8.65),3.17,cap-3.17,'white')
+  }
+  for(const t of [-6.98,6.98])rect(27.94,31.65,t-.32,t+.32,32.43,.71,'white')
+  for(let x=28.02;x<31.53;x+=.37)rect(x,x+.105,-6.64,6.64,32.52,.19,'cream')
   return true
 }
 export function smuctMesh(feature){const mesh=new Mesh();return appendSmuct(mesh,feature)?mesh:null}
