@@ -1,0 +1,9 @@
+# Last mapped envelope in [-5,9]
+
+The original outline `w991188545` is an anonymous OpenStreetMap building with eight ordered vertices and a true notch. The only admitted wall is edge 7, from (-1221.3, 2531.6) to (-1225.1, 2538.1). Its centered 2.96 m wide subsection receives three 0.16 m-deep opaque masonry courses, using the existing PixPal textures. This is a pinned southwest-side style estimate, not a photo match, a mapped window/entrance, a street setback, present building use, or an access claim.
+
+Positive-area triangulated clipping checks that a padded 0.205 m pocket is inside the actual concave ring and that the outboard 2.18 m strip contains none of the owner polygon. The nearest separating-axis margins from that padded strip on the test snapshot were 6.257 m to a neighbor, 48.000 m to padded/rendered roads, and 103.100 m to rendered water. The mesh proof checks all four original unsplit boundary edges, deletes both original wall triangles, samples the complete replacement, and preserves seven other walls, the roof, shadows, and footprint. The ordinary dense admission does not change and never admits this outline.
+
+The native proof compares two local cameras on the same unobstructed side; 26,790 and 21,849 pixels change visibly within the treated lower course and 28 draw calls remain unchanged. No opening is introduced. The batch adds 48 triangles and 3,312 packed bytes, with no index promotion. The full ledger proves exactly this one cell changes, from 109/110 modeled façades to 110/110. It remains blocked for exact individual fidelity.
+
+Validate via `node tests/octagon-545.mjs --installed`, `python tests/octagon-545-native.py /tmp/uttara-octagon-545-native`, and `node tests/octagon-545-ledger.mjs <candidate_coverage.json> [prior_coverage.json]`. The production audit must fingerprint `architecture-octagon-545.js`.

@@ -41,8 +41,8 @@ assert.equal(tileBuildings.length,110)
 const neighborParts=(n,put,detailed)=>emitCityFacades(m,n,{context:true,detailed,shops:street.byBuilding.get(n.id)},put)
 const opt=o=>({context:true,priorParts:0,shops:street.byBuilding.get(o.id),neighborParts})
 let oldRs=[],newRs=[]
-const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id))
-const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r))
+const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id)&&id!==excluded)
+const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r),id=>id!==excluded)
 const draw=(g,w)=>geometry(g,null,new Map(),null,null,w)
 const packed=q=>28*q.v.length/11+q.i.length*2
 const str=v=>v.map(p=>Math.round(p*1e6)).join(',')

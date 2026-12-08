@@ -1,3 +1,4 @@
+import {octagon545Id,octagon545Plan} from './architecture-octagon-545.js'
 import {concaveNorthId,concaveNorthPlan} from './architecture-concave-north.js'
 import {hasInlandEstimate,inlandWallMesh,inlandWallPlan} from './architecture-inland-bd.js'
 import {hasDenseBlockEstimate,denseBlockWalls} from './architecture-dense-block.js'
@@ -87,6 +88,11 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true)
     const evidence=shops.get(o.id)
     const generic=prepareCityInset(model,o,{context,shops:evidence})
     if(generic)return insetMesh(mesh,generic,onApplied)
+    if(context&&targeted&&o.id===octagon545Id&&(typeof targeted!=='function'||targeted(o.id))){
+      const priorParts=neighborParts(o,()=>{},true).parts
+      const projected=(q,put)=>{for(const detailed of [false,true])neighborParts(q,put,detailed)}
+      return inlandWallMesh(mesh,octagon545Plan(model,o,{context,shops:evidence,priorParts,projected}),onApplied)
+    }
     if(context&&targeted&&hasDenseBlockEstimate(o.id)&&(typeof targeted!=='function'||targeted(o.id))){
       const priorParts=neighborParts(o,()=>{},true).parts
       return denseBlockWalls(mesh,model,o,{context,shops:evidence,priorParts,neighborParts},onApplied)
