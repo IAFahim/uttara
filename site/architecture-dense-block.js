@@ -13,9 +13,13 @@ import {denseBlock4_9} from './data/dense-block-4-9.js'
 import {denseBlock17_5} from './data/dense-block-17-5.js'
 import {denseBlock5_8} from './data/dense-block-5-8.js'
 import {denseBlock16_6} from './data/dense-block-16-6.js'
+import {onegapSouth} from './data/onegap-south.js'
+import {denseBlockWestOne} from './data/dense-block-west-one.js'
+import {denseBlock6_8} from './data/dense-block-6-8.js'
+import {denseBlockTwinSpans} from './data/dense-block-twin-spans.js'
 import {denseBlock18_5} from './data/dense-block-18-5.js'
 
-const pins=new Map([...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
+const pins=new Map([...denseBlock15_6,...denseBlock15_5,...denseBlock15_4,...denseBlock16_4,...denseBlock16_5,...denseBlock5_9,...denseBlock6_9,...denseBlock4_9,...denseBlock17_5,...denseBlock5_8,...denseBlock16_6,...denseBlock18_5,...onegapSouth,...denseBlockWestOne,...denseBlock6_8,...denseBlockTwinSpans].map(r=>[r[0],r])),roadCache=new WeakMap(),partCaches=new WeakMap()
 const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354'])
 function exactConcavePin(o){
  const r=pins.get(o?.id),p=o?.rr?.[0]
@@ -148,9 +152,10 @@ export function denseBlockWalls(mesh,model,o,opt,onApplied){
  const proxy=Object.create(mesh);let done=false
  proxy.wall=(a,b,lo,hi,mat,...rest)=>{
   if(done||s.a!==a||s.b!==b||lo!==s.min||hi!==s.h)return mesh.wall(a,b,lo,hi,mat,...rest)
-  const begin=mesh.i.length;done=true
-  if(s.window){
-   const v0=mesh.v.length,openings=writeInsetWall(mesh,s.window,mat)
+  const begin=mesh.i.length,v0=mesh.v.length;done=true
+  const openings=s.window?writeInsetWall(mesh,s.window,mat):0
+  const panels=s.window?0:masonry(mesh,s,mat,rest[0]??0,rest[1]??0)
+  if(s.window||s.uz*s.nx-s.ux*s.nz>0){
    const point=(i,p)=>Math.abs(mesh.v[i*11]-p[0])<1e-8&&Math.abs(mesh.v[i*11+1]-lo)<1e-8&&Math.abs(mesh.v[i*11+2]+p[1])<1e-8
    let direction=0,matches=0
    for(let i=begin;i<mesh.i.length;i+=3)for(let j=0;j<3;j++){
@@ -160,10 +165,8 @@ export function denseBlockWalls(mesh,model,o,opt,onApplied){
    }
    if(matches!==1||Math.abs(direction)!==1){mesh.i.length=begin;mesh.v.length=v0;return mesh.wall(a,b,lo,hi,mat,...rest)}
    if(direction<0)for(let i=begin;i<mesh.i.length;i+=3)[mesh.i[i+1],mesh.i[i+2]]=[mesh.i[i+2],mesh.i[i+1]]
-   onApplied?.({id:o.id,mode:'style-estimate',basis:'mapped-envelope-estimate',openings,triangles:(mesh.i.length-begin)/3});return
   }
-  const panels=masonry(mesh,s,mat,rest[0]??0,rest[1]??0)
-  onApplied?.({id:o.id,mode:'style-estimate',basis:'mapped-envelope-estimate',panels,openings:0,triangles:(mesh.i.length-begin)/3})
+  onApplied?.({id:o.id,mode:'style-estimate',basis:'mapped-envelope-estimate',...(panels?{panels}:{}),openings,triangles:(mesh.i.length-begin)/3})
  }
  return proxy
 }

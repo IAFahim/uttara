@@ -114,6 +114,12 @@ jobs:
             node tests/dense-block-16-6.mjs
             node tests/dense-block-18-5.mjs --installed
             node tests/neighbor-release-ledger.mjs
+            node tests/dense-wall-winding.mjs
+            node tests/onegap-south.mjs
+            node tests/dense-block-west-one.mjs --installed
+            node tests/dense-block-6-8.mjs --installed
+            node tests/dense-block-twin-spans.mjs --installed
+            node tests/onegap-release-ledger.mjs
             node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed
