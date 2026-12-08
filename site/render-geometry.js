@@ -1,4 +1,6 @@
 import earcut from './vendor/earcut.js';
+import {prepareFlyovers,drawFlyover} from './flyover.js';
+import {prepareStreetGeometry,drawStreetCorners,walkRoadSections} from './road-junctions.js';
 export const palette={ground:[175,159,125],asphalt:[52,59,62],concrete:[184,178,161],stone:[170,157,132],brick:[174,112,84],glass:[62,99,108],metal:[115,132,135],green:[120,146,96],leaf:[78,117,82],trunk:[100,83,64],paint:[224,218,189],light:[248,216,149],water:[60,128,138],dark:[76,75,70],gold:[192,155,98],roof:[137,141,131],mud:[133,102,72],cream:[210,198,170],aqua:[153,181,168],rose:[190,152,128],white:[224,222,200],sand:[196,169,119],moss:[91,111,72],shutter:[115,136,113],grille:[94,109,101],terracotta:[160,100,77],bluegray:[125,146,143],plaster:[195,182,154]};
 const keys=Object.keys(palette);
 export const swatch=k=>Math.max(0,keys.indexOf(k));
@@ -23,15 +25,18 @@ export function makeFeatures(world,architectureProfile){
  function add(layer,f,rr){if(!rr?.length)return;const b=range(rr),cx=(b[0]+b[2])/2,cn=(b[1]+b[3])/2,tx=Math.floor(cx/step),tz=Math.floor(cn/step),id=String(f.id??(layer+':'+serial++)),obj={layer,f,rr,b,cx,cn,id};if(layer==='roads')obj.width=guessWidth(f);else if(layer==='buildings'){obj.area=Math.abs(polygonArea(rr[0]));obj.art=architectureProfile?.(f,{area:obj.area})}const key=tx+','+tz+','+layer;const group=groups.get(key)||{layer,features:[],b:b.slice(),tx,tz};for(let i=0;i<4;i++)group.b[i]=(i<2?Math.min:Math.max)(b[i],group.b[i]);group.features.push(obj);groups.set(key,group);registry.set(layer+':'+id,obj);if(!registry.has(id))registry.set(id,obj);if(layer==='roads'||layer==='buildings'){for(let i=Math.floor(b[0]/step);i<=Math.floor(b[2]/step);i++)for(let j=Math.floor(b[1]/step);j<=Math.floor(b[3]/step);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(obj)}}}
  for(const [name,layer] of [['water','water'],['waterways','channels'],['green','land'],['land','land'],['landuse','land'],['parks','land'],['roads','roads'],['buildings','buildings']])for(const f of world[name]||[]){if(name==='roads'||name==='waterways'){let p=points(f.pts);if(p.length>=2)add(layer,f,[p])}else {const r=poly(f);if(r)add(layer,f,r)}}
  for(const g of groups.values())g.features.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ prepareStreetGeometry([...groups.values()]);
  const junctions=new Map();for(const g of groups.values())if(g.layer==='roads')for(const o of g.features){const f=o.f;if(f.tunnel||+f.layer<0)continue;const nominal=roadY(f);for(const node of [f.startNode,f.endNode])if(node!=null)junctions.set(String(node),Math.min(nominal,junctions.get(String(node))??Infinity))}
  for(const g of groups.values())if(g.layer==='roads')for(const o of g.features){if(roadY(o.f)>.2)o.profile=makeProfile(o.rr[0],roadY(o.f),junctions.get(String(o.f.startNode)),junctions.get(String(o.f.endNode)))}
- return {groups:[...groups.values()],registry,grid}
+ const batches=[...groups.values()],flyovers=prepareFlyovers(batches);
+ return {groups:batches,registry,grid,flyovers}
 }
 export function roadY(f){let l=Number(f.layer)||0;return (l>0?l*5:(f.bridge&&f.bridge!=='no'?5:0))+.11}
 function makeProfile(p,nom,ys=nom,ye=nom){const grade=.09,ds=[0];for(let i=1;i<p.length;i++)ds.push(ds.at(-1)+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));const total=ds.at(-1);if(total<=0)return {points:p,y:p.map(()=>nom)};const peak=Math.max(ys,ye,Math.min(nom,(ys+ye+total*grade)*.5)),climb=Math.max(0,peak-ys),fall=Math.max(0,peak-ye),slope=Math.max(grade,(climb+fall)/total),a=climb/slope,b=total-fall/slope,extra=[a,b].filter((d,i)=>d>.0001&&d<total-.0001&&(!i||Math.abs(d-a)>.0001)),pts=[],h=[];function add(d,i){const t=(d-ds[i-1])/(ds[i]-ds[i-1]);pts.push([p[i-1][0]+t*(p[i][0]-p[i-1][0]),p[i-1][1]+t*(p[i][1]-p[i-1][1])]);h.push(Math.min(peak,ys+d*slope,ye+(total-d)*slope))}pts.push(p[0]);h.push(ys);for(let i=1;i<p.length;i++){for(const d of extra)if(d>ds[i-1]+.0001&&d<ds[i]-.0001)add(d,i);add(ds[i],i)}h[h.length-1]=ye;return {points:pts,y:h}}
 export function roadLevelAt(o,x,n){if(!o?.profile)return o?roadY(o.f):0;let nearest=Infinity,y=0;const p=o.profile.points,ys=o.profile.y;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(a[0]+t*u-x)**2+(a[1]+t*v-n)**2;if(ds<nearest){nearest=ds;y=t===0?ys[i-1]:t===1?ys[i]:ys[i-1]+t*(ys[i]-ys[i-1])}}return y}
-function ribbon(m,p,width,y,mat,kind,misc){const s=[],length=[0];let count=p.length;if(count<2)return;for(let i=1;i<count;i++){const dx=p[i][0]-p[i-1][0],dn=p[i][1]-p[i-1][1],d=Math.hypot(dx,dn);s.push([-dn/d,dx/d]);length.push(length.at(-1)+d)}
- let prev=null;for(let i=0;i<count;i++){const p0=s[Math.max(0,i-1)],p1=s[Math.min(i,count-2)],a=p0[0]+p1[0],b=p0[1]+p1[1],len=Math.hypot(a,b),nx=len>.04?a/len:p1[0],nn=len>.04?b/len:p1[1],factor=width*.5/Math.max(.52,nx*p1[0]+nn*p1[1]),x=p[i][0],n=p[i][1],v=length[i],lev=Array.isArray(y)?y[i]:y,newV=[m.vert(x-nx*factor,lev,n-nn*factor,0,1,0,mat,0,v,kind,misc),m.vert(x+nx*factor,lev,n+nn*factor,0,1,0,mat,1,v,kind,misc)];if(prev)m.quad(prev[0],prev[1],newV[1],newV[0]);prev=newV}
+function ribbon(m,p,width,y,mat,kind,misc){
+ let prev
+ walkRoadSections(p,width,(i,a,b,v)=>{const lev=Array.isArray(y)?y[i]:y,cur=[m.vert(a[0],lev,a[1],0,1,0,mat,0,v,kind,misc),m.vert(b[0],lev,b[1],0,1,0,mat,1,v,kind,misc)];if(prev)m.quad(prev[0],prev[1],cur[1],cur[0]);prev=cur})
 }
 export function buildingMeasures(o){const {f}=o,min=clamp(+f.minHeight||0,0,240),tagged=+f.height,lev=+f.levels,ref=Number(o.art?.referenceLevels),preferred=Number(o.art?.preferredHeight),useReference=f.heightSource!=='height'&&!(lev>0)&&ref>0&&(f.heightSource==='type-estimate'||!f.heightSource||f.heightSource==='unknown'),ar=o.area,h=clamp(preferred>0?preferred:useReference?ref*3.1:tagged>0?tagged:lev>0?lev*3.1:3.4*(ar<36?1:ar<85?2:ar<160?3:4),min+.3,430),levels=clamp((useReference?ref:lev)||Math.round(h/3.25),1,150);return {min,h,levels,floor:(h-min)/levels}}
 export function geometry(group,mods,overrides,emitDetail){const meshes={main:new Mesh(),shadows:new Mesh(),props:new Mesh()};const m=meshes.main;
@@ -40,8 +45,8 @@ export function geometry(group,mods,overrides,emitDetail){const meshes={main:new
    if((f.tunnel&&f.tunnel!=='no')||Number(f.layer)<0)continue;
    const y=roadY(f),w=o.width,foot=/^(path|steps|track|pedestrian|footway|cycleway|bridleway)$/.test(f.highway),muddied=overrides.get(id)==='mud',unpaved=muddied||['dirt','earth','mud','unpaved','gravel','sand','compacted','ground'].includes(f.surface);
    const mat=swatch(overrides.get(id)||(unpaved?'mud':foot?'stone':'asphalt')),major=!foot&&!unpaved&&['motorway','trunk','primary','secondary','tertiary'].includes(f.highway);
-   const path=o.profile?.points||r,ys=o.profile?.y||null;ribbon(m,path,w,ys||y,mat,major?2:foot?0:3,Math.min(45,w));
-   if(y>2){const shade=swatch('concrete');for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],dx=b[0]-a[0],dn=b[1]-a[1],d=Math.hypot(dx,dn),ya=ys?.[i]??y,yb=ys?.[i+1]??y;for(const s of [-1,1]){let nx=dn/d*s,nn=-dx/d*s,ex=nx*w*.5,en=nn*w*.5;m.quad(m.vert(a[0]+ex,ya-.65,a[1]+en,nx,0,nn,shade,0,0,0,0),m.vert(b[0]+ex,yb-.65,b[1]+en,nx,0,nn,shade,0,0,0,0),m.vert(b[0]+ex,yb,b[1]+en,nx,0,nn,shade,0,0,0,0),m.vert(a[0]+ex,ya,a[1]+en,nx,0,nn,shade,0,0,0,0))}}}
+    const path=o.profile?.points||o.streetPath||r,ys=o.profile?.y||null;ribbon(m,path,w,ys||y,mat,major?2:foot?0:3,Math.min(45,w));drawStreetCorners(m,o,mat,y);
+    drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){
    const {min,h,floor}=buildingMeasures(o),mat=swatch(o.art?.wall||'plaster'),roof=swatch(o.art?.roof||'roof'),style=o.art?.kind==='veranda'?9:['terrace','reference-office'].includes(o.art?.kind)?10:o.art?.kind==='utility'?11:o.art?.kind==='low-masonry'?12:o.art?.kind==='retail'?1:13;
    for(let j=0;j<rr.length;j++){const p=rr[j],out=(polygonArea(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)m.wall(p[k],p[(k+1)%p.length],min,h,mat,style,floor,out)}

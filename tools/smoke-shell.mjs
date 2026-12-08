@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 
 const html=await readFile('site/index.html','utf8')
 const world=JSON.parse(await readFile('site/data/world.json','utf8'))
+const street=JSON.parse(await readFile('site/data/street-evidence.json','utf8').catch(()=> 'null'))
 const noop=()=>{}
 const ctx=new Proxy({measureText:x=>({width:x.length*6})},{get:(x,k)=>x[k]??noop})
 class Element {
@@ -39,7 +40,7 @@ globalThis.requestAnimationFrame=(f)=>{f(0);return 1}
 globalThis.setInterval=()=>0
 const storage=new Map()
 globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
-globalThis.fetch=async(url)=>{assert.equal(url,'./data/world.json');return{ok:true,json:async()=>world}}
+globalThis.fetch=async(url)=>{if(url==='./data/street-evidence.json'&&street)return{ok:true,json:async()=>street};if(url!=='./data/world.json')return{ok:false};return{ok:true,json:async()=>world}}
 const warn=console.warn
 console.warn=noop
 try{await import('../site/app.js')}finally{console.warn=warn}
@@ -54,6 +55,15 @@ await get('search').fire('input')
 assert.equal(get('results').children[0].children[0].textContent,'Sector 13')
 await get('results').children[0].fire('click')
 assert.equal(get('selName').textContent,'Sector 13')
+if(street){
+  get('search').value='Kacchi Bhai'
+  await get('search').fire('input')
+  const shop=get('results').children.find(b=>b.children?.[1]?.textContent==='Mapped shop')
+  assert.ok(shop)
+  await shop.fire('click')
+  assert.match(get('selSummary').textContent,/entrance unverified/)
+  assert.match(get('osmFeature').href,/openstreetmap.org\/node\//)
+}
 await get('zoomIn').fire('click')
 await get('zoomOut').fire('click')
 await get('clearSelection').fire('click')

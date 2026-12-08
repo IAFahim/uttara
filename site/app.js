@@ -1,5 +1,6 @@
 import { readOverrides } from './world-contract.js'
 import { makeAudit } from './audit.js'
+import { indexStreetEvidence, describeMappedHeight } from './street-evidence.js'
 const $ = (id) => document.getElementById(id)
 const text = (id, value) => { $(id).textContent = value }
 const show = (node, yes) => { node.hidden = !yes }
@@ -35,7 +36,7 @@ function coordinate(f) {
   const p=pts(f)
   return p.length?p[Math.floor(p.length/2)]:null
 }
-function makeAtlas(w) {
+function makeAtlas(w,streetEvidence) {
   const byName=new Map()
   const features=(a,type)=>a.filter(f=>named(f)&&valid(coordinate(f))).map(f=>({id:keyOf(f),name:f.name.trim(),p:coordinate(f),type,f}))
   for (const f of [...features(w.sectors,'Sector'),...features(w.landmarks,'Landmark'),...features(w.buildings,'Building'),...features(w.roads,'Road')]) {
@@ -44,13 +45,13 @@ function makeAtlas(w) {
     if (!o || (f.type==='Road'&&o.type==='Road'&&pts(f.f).length>pts(o.f).length)) byName.set(k,f)
   }
   const sort=new Intl.Collator('en',{numeric:true}).compare
-  return [...byName.values()].sort((a,b)=>sort(a.name,b.name))
+  return [...byName.values(),...features(streetEvidence?.shops??[],'Mapped shop')].sort((a,b)=>sort(a.name,b.name)||sort(a.id,b.id))
 }
 function drawResults() {
   if (!state.world) return
   const box=$('results'), query=norm($('search').value)
-  const initial=state.items.filter(i=>i.type!=='Road')
-  const results=(query?state.items.filter(i=>norm(i.name).includes(query)||norm(i.name).replaceAll(' ','').includes(query.replaceAll(' ',''))):initial.length?initial:state.items).slice(0,query?12:7)
+  const initial=state.items.filter(i=>i.type!=='Road'&&i.type!=='Mapped shop')
+  const results=(query?state.items.filter(i=>norm(i.name).includes(query)||norm(i.name).replaceAll(' ','').includes(query.replaceAll(' ',''))||(i.f.localName&&norm(i.f.localName).includes(query))):initial.length?initial:state.items).slice(0,query?12:7)
   box.replaceChildren()
   if (!results.length) {const p=document.createElement('span');p.className='muted';p.textContent='No mapped names match.';box.append(p);return}
   for (const item of results) {
@@ -90,8 +91,9 @@ function select(f,type=null) {
   if (!f) { drawMini();return }
   const id=keyOf(f)
   const isRoad=state.roadKeys?.has(id) || Boolean(f.highway) || type==='Road'
-  text('selType',type || (isRoad ? 'MAPPED ROAD' : 'MAPPED FEATURE'))
-  text('selName',named(f)?f.name:(isRoad?'Unnamed '+classify(f).replaceAll('_',' '):'Mapped feature'))
+  const isBuilding=!isRoad&&Array.isArray(pts(f))&&pts(f).length>=3&&typeof f.heightSource==='string'
+  text('selType',type || (isRoad ? 'MAPPED ROAD' : isBuilding ? 'MAPPED BUILDING OUTLINE' : 'MAPPED FEATURE'))
+  text('selName',named(f)?f.name:(isRoad?'Unnamed '+classify(f).replaceAll('_',' '):isBuilding?'Unnamed building':'Mapped feature'))
   const osm=$('osmFeature')
   if(osm){
     const part=String(f.osmId??keyOf(f)).match(/^([wnr])(\d+)(?::|$)/)
@@ -103,7 +105,15 @@ function select(f,type=null) {
     facts.push(classify(f).replaceAll('_',' '))
     if (Number.isFinite(Number(f.width))&&Number(f.width)>0) facts.push('~'+Math.round(Number(f.width))+' m wide')
     if (f.bridge) facts.push('bridge layer')
-  } else if (Number.isFinite(Number(f.height))&&Number(f.height)>0) facts.push('~'+Math.round(Number(f.height))+' m high')
+  } else if(type==='Mapped shop'){
+    facts.push(f.kind.replaceAll('_',' '))
+    facts.push(f.buildingId?'Mapped location inside a footprint; entrance unverified':'Mapped location; building not verified')
+  } else if(isBuilding){
+    const height=describeMappedHeight(f)
+    if(height)facts.push(height)
+    const shops=state.streetEvidence?.byBuilding.get(id)?.length??0
+    if(shops)facts.push(shops===1?'1 mapped shop':shops+' mapped shops')
+  }
   if (id) facts.push('ID '+id)
   text('selSummary',facts.join(' · ') || 'Named point in the map dataset')
   show($('surfaceControls'),Boolean(isRoad&&id))
@@ -347,6 +357,7 @@ window.addEventListener('resize',()=>{drawMini();drawMain()})
 if(matchMedia('(max-width:680px)').matches)togglePanel(false)
 
 try{
+  const streetRequest=fetch('./data/street-evidence.json').then(r=>r.ok?r.json():null).catch(()=>null)
   const r=await fetch('./data/world.json')
   if(!r.ok)throw new Error('Map data is unavailable.')
   const world=await r.json()
@@ -361,15 +372,16 @@ try{
   world._major=world.roads.filter(f=>upper.has(classify(f)))
   world._minor=world.roads.filter(f=>!upper.has(classify(f)))
   state.world=world
+  state.streetEvidence=indexStreetEvidence(await streetRequest,world)
   state.roadKeys=new Set(world.roads.map(keyOf).filter(Boolean))
   state.featureKeys=new Map([...world.buildings,...world.landmarks,...world.sectors,...world.roads].map(x=>[keyOf(x),x]).filter(([k])=>k))
-  state.items=makeAtlas(world)
+  state.items=makeAtlas(world,state.streetEvidence)
   text('roadsCount',fmt.format(world.roads.length));text('buildingsCount',fmt.format(world.buildings.length));text('sectorsCount',fmt.format(world.sectors.length))
   drawResults();reset();drawMini()
   text('startupText','Building the 3D world…')
   try {
     const r=await import('./renderer.js')
-    const options={textures:textureUrls,onSelect:(f)=>select(featureFrom(f)),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
+    const options={textures:textureUrls,streetEvidence:state.streetEvidence,onSelect:(f)=>select(featureFrom(f)),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
     state.ctl=await r.mount($('world'),world,options)
     if(!state.ctl)throw new Error('Renderer is unavailable')
     state.ctl.setLighting?.(state.light)
@@ -386,6 +398,16 @@ try{
   if(zam&&state.ctl&&$('streetTour')){
     show($('streetTour'),true)
     $('streetTour').addEventListener('click',()=>{setMode('street');jump(coordinate(zam));select(zam,'Mapped landmark');if(matchMedia('(max-width:680px)').matches)togglePanel(false)})
+  }
+  const kalshi=world.roads.find(f=>f.bridge&&/kalshi flyover/i.test(f.name??''))
+  if(kalshi&&state.ctl&&$('flyoverTour')){
+    const at=[-250.5,-3001.6]
+    show($('flyoverTour'),true)
+    $('flyoverTour').addEventListener('click',()=>{
+      setMode('street');jump(at);state.ctl.focus?.(...at,{street:true,lookAt:[-257.8,-3002.3]})
+      select(kalshi,'Mapped flyover')
+      if(matchMedia('(max-width:680px)').matches)togglePanel(false)
+    })
   }
   $('exportEdits').disabled=Object.keys(state.edits).length===0
   show($('startup'),false)
