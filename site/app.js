@@ -36,7 +36,7 @@ function coordinate(f) {
   const p=pts(f)
   return p.length?p[Math.floor(p.length/2)]:null
 }
-function makeAtlas(w) {
+function makeAtlas(w,streetEvidence) {
   const byName=new Map()
   const features=(a,type)=>a.filter(f=>named(f)&&valid(coordinate(f))).map(f=>({id:keyOf(f),name:f.name.trim(),p:coordinate(f),type,f}))
   for (const f of [...features(w.sectors,'Sector'),...features(w.landmarks,'Landmark'),...features(w.buildings,'Building'),...features(w.roads,'Road')]) {
@@ -45,13 +45,13 @@ function makeAtlas(w) {
     if (!o || (f.type==='Road'&&o.type==='Road'&&pts(f.f).length>pts(o.f).length)) byName.set(k,f)
   }
   const sort=new Intl.Collator('en',{numeric:true}).compare
-  return [...byName.values()].sort((a,b)=>sort(a.name,b.name))
+  return [...byName.values(),...features(streetEvidence?.shops??[],'Mapped shop')].sort((a,b)=>sort(a.name,b.name)||sort(a.id,b.id))
 }
 function drawResults() {
   if (!state.world) return
   const box=$('results'), query=norm($('search').value)
-  const initial=state.items.filter(i=>i.type!=='Road')
-  const results=(query?state.items.filter(i=>norm(i.name).includes(query)||norm(i.name).replaceAll(' ','').includes(query.replaceAll(' ',''))):initial.length?initial:state.items).slice(0,query?12:7)
+  const initial=state.items.filter(i=>i.type!=='Road'&&i.type!=='Mapped shop')
+  const results=(query?state.items.filter(i=>norm(i.name).includes(query)||norm(i.name).replaceAll(' ','').includes(query.replaceAll(' ',''))||(i.f.localName&&norm(i.f.localName).includes(query))):initial.length?initial:state.items).slice(0,query?12:7)
   box.replaceChildren()
   if (!results.length) {const p=document.createElement('span');p.className='muted';p.textContent='No mapped names match.';box.append(p);return}
   for (const item of results) {
@@ -105,6 +105,9 @@ function select(f,type=null) {
     facts.push(classify(f).replaceAll('_',' '))
     if (Number.isFinite(Number(f.width))&&Number(f.width)>0) facts.push('~'+Math.round(Number(f.width))+' m wide')
     if (f.bridge) facts.push('bridge layer')
+  } else if(type==='Mapped shop'){
+    facts.push(f.kind.replaceAll('_',' '))
+    facts.push(f.buildingId?'Mapped location inside a footprint; entrance unverified':'Mapped location; building not verified')
   } else if(isBuilding){
     const height=describeMappedHeight(f)
     if(height)facts.push(height)
@@ -372,7 +375,7 @@ try{
   state.streetEvidence=indexStreetEvidence(await streetRequest,world)
   state.roadKeys=new Set(world.roads.map(keyOf).filter(Boolean))
   state.featureKeys=new Map([...world.buildings,...world.landmarks,...world.sectors,...world.roads].map(x=>[keyOf(x),x]).filter(([k])=>k))
-  state.items=makeAtlas(world)
+  state.items=makeAtlas(world,state.streetEvidence)
   text('roadsCount',fmt.format(world.roads.length));text('buildingsCount',fmt.format(world.buildings.length));text('sectorsCount',fmt.format(world.sectors.length))
   drawResults();reset();drawMini()
   text('startupText','Building the 3D world…')
