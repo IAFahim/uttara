@@ -9,7 +9,7 @@ import osmium
 import shapely as geo
 from shapely.geometry import LineString, Point, Polygon, box
 
-from build_world import ROOT, heights, point
+from build_world import ROOT, height_facts, point
 
 SIZE = 256
 PROBE = 256
@@ -123,9 +123,11 @@ def source_audit(world, source):
                 topology[node].append(r)
     for sid, records in building_ids.items():
         for b in records:
-            need(tuple(b[k] for k in ('height', 'levels', 'heightSource')) == heights(objs[sid]),
-                 b['id']+': height provenance differs from source')
+            derived = height_facts(objs[sid])
+            need(tuple(b[k] for k in ('height', 'levels', 'heightSource')) == derived[:3]
+                 and b.get('heightReview') == derived[3], b['id']+': height provenance differs from source')
             stats['verifiedBuildingHeightStatuses'] += 1
+            stats['conflictingBuildingHeightTags'] += int(derived[3] is not None)
     for id, s in sector_ids.items():
         need(s['center'] == node_loc[id] and place_tags[id].get('place') in ('quarter', 'neighbourhood', 'suburb', 'locality'),
              s['id']+': source sector place node not verified')
@@ -183,6 +185,7 @@ def audit(world, source):
         out = {'roadSegments':len(r),'roadWays':len({x['osmId'] for x,_ in r}),
                'roadLengthM':round(length,2), 'bridges':sum(bool(x['bridge']) for x,_ in r),
                'buildings':len(b),'buildingHeightStatus':{k:hh[k] for k in HIST},
+               'conflictingBuildingHeightTags':sum('heightReview' in x for x,_ in b),
                'waterPolygons':len(w),'waterwayLines':len(waterways),'greenPolygons':len(g),
                'waterPercent':round(100 * geo.union_all([p for _,p in w]).area / region.area,2),
                'mappedLandCoverPercent':round(100 * geo.union_all([p for _,p in w+g]).area / region.area,2)}
@@ -199,7 +202,7 @@ def audit(world, source):
             issues=[]
             if not measures['roadSegments']: issues.append('noMappedRoadInCell')
             if measures['roadSegments'] and not measures['buildings']: issues.append('mappedRoadWithoutFootprintsInCell')
-            if measures['buildings'] and not any(measures['buildingHeightStatus'][k] for k in HIST[:2]):issues.append('buildingHeightsAllEstimatedInCell')
+            if measures['buildings'] and not measures['buildingHeightStatus']['height']:issues.append('buildingHeightsAllEstimatedInCell')
             if grade[tid]['unjoinedSameGrade']:issues.append('unjoinedSameGradeGeometryReview')
             if unresolved_by_tile[tid]:issues.append('unresolvedInteriorEndpoints')
             tiles.append({'tile':list(tid),'bounds':region.bounds,'clippedAreaM2':round(region.area,1),
