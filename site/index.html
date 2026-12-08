@@ -31,7 +31,8 @@
       <section class="card summary">
         <div class="eyebrow">EXPLORER <span class="right">ভূচিত্র</span></div>
         <h2>Model Town</h2>
-        <p class="muted">Mapped streets with modular architecture. Geometry is a blockout, not a building-by-building survey.</p>
+        <p id="styleModeCaption" class="muted">Bangladesh-style building geometry over real mapped streets.</p>
+        <a id="styleMode" class="quiet" href="?style=reference">Show map-evidence view</a>
         <div class="counts">
           <div><b id="roadsCount">…</b><span>road segments</span></div>
           <div><b id="buildingsCount">…</b><span>footprints</span></div>
@@ -41,6 +42,7 @@
         <button id="flyoverTour" class="quiet tool street-tour" type="button" hidden>Under Kalshi Flyover</button>
         <a class="quiet tool street-tour" href="./landmark-study/">Landmark study 1</a>
         <a class="quiet tool street-tour" href="./uu-study/">Landmark study 2</a>
+        <a class="quiet tool street-tour" href="./tropical-study/">Landmark study 3 · storefront</a>
       </section>
       <section class="card route-card">
         <label for="search">Find a sector, road or shop</label>
@@ -53,13 +55,15 @@
           <p id="auditBlock" class="audit-heading"></p>
           <p id="auditFacts" class="muted"></p>
           <p id="auditStatus" class="muted" aria-live="polite"></p>
+          <p id="auditStyle" class="muted"></p>
           <div class="audit-actions">
             <button id="auditPrev" class="quiet tool" type="button">Previous</button>
             <button id="auditNext" class="quiet tool" type="button">Next</button>
             <button id="auditCurrent" class="quiet tool" type="button">Current view</button>
           </div>
           <label><input id="auditReviewed" type="checkbox"> Mark as reviewed</label>
-          <a href="./data/block-audit.json" download="uttara-block-audit.json">Download coverage audit</a>
+          <a href="./data/block-audit.json" download="uttara-block-audit.json">Download source coverage audit</a>
+          <a href="./data/city-building-coverage.json" download="uttara-city-building-coverage.json">Download READY / BLOCKED ledger for all 1,008 blocks</a>
         </div>
       </details>
       <details class="card options">

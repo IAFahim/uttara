@@ -6,14 +6,16 @@ import numpy as np
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('output',type=Path)
+parser.add_argument('--study', choices=['uu-study','tropical-study'], default='uu-study')
 args=parser.parse_args()
 args.output.mkdir(parents=True,exist_ok=True)
 os.environ.setdefault('EGL_PLATFORM','surfaceless')
 os.environ.setdefault('LIBGL_ALWAYS_SOFTWARE','true')
 W,H=1728,1248
-src=f"""import {{makeUniversity,featuredViews}} from './site/uu-study/model.js';
-import {{vertex,fragment,camera}} from './site/uu-study/scene.js';
-console.log(JSON.stringify({{vertex,fragment,vertices:makeUniversity().flatMap(p=>p.vertices),views:Object.fromEntries(Object.entries(featuredViews).map(([k,v])=>[k,camera(v,{W},{H})]))}}))"""
+factory={'uu-study':'makeUniversity','tropical-study':'makeTropical'}[args.study]
+src=f"""import {{{factory} as makeStudy,featuredViews}} from './site/{args.study}/model.js';
+import {{vertex,fragment,camera}} from './site/{args.study}/scene.js';
+console.log(JSON.stringify({{vertex,fragment,vertices:makeStudy().flatMap(p=>p.vertices),views:Object.fromEntries(Object.entries(featuredViews).map(([k,v])=>[k,camera(v,{W},{H})]))}}))"""
 data=json.loads(subprocess.check_output(['node','--input-type=module','-e',src],cwd=root))
 U,I,F,P,S=C.c_uint,C.c_int,C.c_float,C.c_void_p,C.c_char_p
 def proc(d,name,ret,*types):
