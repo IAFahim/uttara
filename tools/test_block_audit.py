@@ -37,6 +37,13 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(len(d['tiles']),1008)
         self.assertEqual(d['summary']['validatedSegments'],7866)
         self.assertEqual(d['summary']['verifiedBuildingHeightStatuses'],67067)
+        world=json.loads((site/'world.json').read_text())
+        expected={b['osmId'] for b in world['buildings'] if 'heightReview' in b}
+        self.assertEqual(expected,{'w350986462','w444145118','w499025854'})
+        self.assertEqual(d['summary']['conflictingBuildingHeightTags'],len(expected))
+        self.assertGreaterEqual(sum(t['conflictingBuildingHeightTags'] for t in d['tiles']),len(expected))
+        self.assertTrue(all(t['buildingHeightStatus']['height']==0
+                            for t in d['tiles'] if 'buildingHeightsAllEstimatedInCell' in t['flags']))
         self.assertEqual([p['number'] for p in d['sectorAndLandmarkProbes'] if p['number']],list(range(1,19)))
         self.assertEqual(len(d['separatedCrossingEvidence']),d['summary']['separatedCrossingPairs'])
         self.assertGreater(d['summary']['separatedCrossingPairs'],0)

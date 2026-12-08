@@ -37,7 +37,8 @@ export function makeAudit(data, el, options){
     el.facts.textContent=[
       count(m.roadSegments??m.roads??m.roadSegmentsTouching??m.roadsTouching)+' road segments',
       count(m.footprints??m.buildings??m.buildingsTouching??m.buildingsAnchored)+' footprints',
-      count(estimated??m.estimatedHeights??m.heightEstimated??m.estimatedBuildingHeights??m.buildingsHeightEstimated)+' estimated heights'
+      count(estimated??m.estimatedHeights??m.heightEstimated??m.estimatedBuildingHeights??m.buildingsHeightEstimated)+' estimated heights',
+      ...(m.conflictingBuildingHeightTags>0?[count(m.conflictingBuildingHeightTags)+(m.conflictingBuildingHeightTags===1?' conflicting height tag':' conflicting height tags')]:[])
     ].join(' · ')
     el.status.textContent=(index+1)+' of '+fmt.format(blocks.length)+' · '+reviewed.size+' reviewed by you'+(b.hints.length?' · '+b.hints.join(', ').replaceAll('_',' '):'')
     el.checked.checked=reviewed.has(key(b.tile))

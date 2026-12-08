@@ -38,7 +38,7 @@ export async function createUttaraRenderer(canvas,options){
   const candidates=new Set(),inStreet=mode==='street',radius=inStreet?118:145,px0=(Math.floor(x/35)+.5)*35,pz0=(Math.floor(n/35)+.5)*35,canProfile=!!mod.architectureProfile;
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
-  for(const o of sorted.slice(0,inStreet?45:37)){
+  for(const o of sorted.filter(o=>o.art?.kind!=='mapped-shell').slice(0,inStreet?45:37)){
    const p=o.rr[0],out=polygonArea(p)>0?1:-1,{min,h,levels}=buildingMeasures(o),edges=[];
    for(let j=0;j<p.length;j++){
     const a=p[j],b=p[(j+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<3.6||len>140)continue;const px=(a[0]+b[0])/2,pz=(a[1]+b[1])/2,nx=dz/len*out,nn=-dx/len*out,eyeside=(px0-px)*nx+(pz0-pz)*nn;
