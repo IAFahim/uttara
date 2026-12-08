@@ -17,3 +17,5 @@ From the repository root:
     python tests/uu-native.py /tmp/uu-default
 
 The native test draws the real mesh, shader and three PNGs twice and reverses the order of every triangle; it rejects clipping and materially draw-order-dependent surfaces. None of these tests substitutes for resident recognition or a survey.
+
+Two independent reviewers identified the lower facade after comparing public photographs, neither unaided. The photographs support the off-centre portal, paired shutters, recurring poster fields, and light podium frame, not the captured reverse-view reflection, compass orientation, roof, or unphotographed elevations. The study stays detached rather than guessing which footprint edge is the entrance.
