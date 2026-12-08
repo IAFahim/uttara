@@ -1,0 +1,60 @@
+name: Validate and publish Uttara
+on:
+  push:
+    branches: [main, dot/pages-publish]
+  pull_request:
+    branches: [main, integration/v7]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Check map data, original texture bytes, and the street explorer
+        run: |
+          node tools/check.mjs
+          node tools/smoke-shell.mjs
+          node tools/check-architecture.mjs
+          node tests/renderer-geometry.mjs
+          node tests/renderer-street.mjs
+          node tests/smuct-map.mjs
+          node tests/uu-framing.mjs
+          node tests/landmark-glb.mjs
+          if [ -f tools/check-city-buildings.mjs ]; then node tools/check-city-buildings.mjs; fi
+          if [ -f tests/roof-massing.mjs ]; then node tests/roof-massing.mjs; fi
+      - name: Stage the public site and verify project-relative assets
+        run: |
+          mkdir -p _pages
+          cp -a site/. _pages/
+          printf '{"source":"%s"}\n' "$GITHUB_SHA" > _pages/build.json
+          python3 tools/check-pages-assets.py _pages
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: _pages
+  deploy:
+    if: github.repository == 'IAFahim/uttara' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
+      - id: publish
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
