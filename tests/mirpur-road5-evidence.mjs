@@ -9,7 +9,7 @@ import {indexStreetEvidence} from '../site/street-evidence.js'
 
 const read=f=>JSON.parse(readFileSync(new URL('../site/data/'+f,import.meta.url)))
 const world=read('world.json'),evidence=indexStreetEvidence(read('street-evidence.json'),world),model=makeFeatures(world,cityProfile)
-const target=model.registry.get('buildings:w1420796802'),block=read('city-building-coverage.json').cells.find(r=>r.tile.join(',')==='-5,-12')
+const target=model.registry.get('buildings:w1420796802'),block=JSON.parse(readFileSync(new URL('./targeted-insets-v15.json',import.meta.url))).cells.find(r=>r.tile.join(',')==='-5,-12')
 const park=world.green.find(r=>r.id==='w367576233'),priorWhiteHouse=model.registry.get('buildings:w587809874')
 const getWay=id=>world.roads.filter(r=>r.osmId===id)
 assert.equal(target.f.type,'yes')
@@ -26,7 +26,7 @@ assert.equal(emitCityFacades(model,target,e,()=>assert.fail('unsupported project
 assert.equal(insetFront(model,target,e),null)
 assert.ok(!prepareCityInset(model,target,e)&&!candidateSparseBay(model,target,e)&&!shallowStreetFront(model,target,e))
 const arg=[{features:[target]},null,new Map(),null,null]
-assert.deepEqual(geometry(...arg,cityInsetWalls(model,evidence.byBuilding,true,()=>assert.fail('unverified receipt'))),geometry(...arg))
+assert.deepEqual(geometry(...arg,cityInsetWalls(model,evidence.byBuilding,true,()=>assert.fail('unverified receipt'),false)),geometry(...arg))
 
 const segments=(a,closed=false)=>a.slice(1).map((q,i)=>[a[i],q]).concat(closed?[[a.at(-1),a[0]]]:[])
 function toSegment([x,z],[[a,b],[c,d]]){

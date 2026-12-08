@@ -1,5 +1,7 @@
 # Road 5 source check: `[-5,-12]` remains blocked
 
+**Current interpretation:** the map now carries a labeled opaque style estimate for this wall. Its observed appearance, function and individual fidelity are still unverified.
+
 The missing feature is [OSM way 1420796802](https://www.openstreetmap.org/way/1420796802), an 11.305 m² mapped footprint in the Mirpur part of the study window. The [current public way record](https://api.openstreetmap.org/api/0.6/way/1420796802.json) is v1 from August 2025 and has only `building=yes`. That is a mapping date, not evidence of the building's age. It supplies neither a name nor an observable use, height or façade.
 
 The local map gives two useful location controls:

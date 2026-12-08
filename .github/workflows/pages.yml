@@ -87,10 +87,14 @@ jobs:
             node tests/remaining-sparse-geometry.mjs
             node tests/sector18-v12-inset.mjs
             node tests/inset-static-64.mjs
-            node tests/inset-static-192.mjs --verify-ledger
+            node tests/inset-static-192.mjs
+            node tests/inset-targeted-v16.mjs --verify-ledger
+            node tests/small-wall-geometry.mjs
+            node tests/sector18-flat-estimate.mjs --installed
             node tests/inset-single-gap-v13.mjs
             node tests/diabari-width-witness.mjs
             node tests/landmarks/sector18-community.mjs
+            node tests/landmarks/baunia-long.mjs
             node tests/landmarks/block-1-minus3-evidence.mjs
             node tests/mirpur-road5-evidence.mjs
           fi

@@ -1,5 +1,7 @@
 # Block [1,-3]: Baunia long footprint
 
+**Current interpretation:** the map now carries a labeled regional masonry estimate on this footprint. This note records the separate observed-façade evidence gap.
+
 **READY: source footprint and street geometry. BLOCKED: building-specific facade.** On baseline `83f5c8b`, 12 of 13 intersecting profiles have modeled facades. The remaining outline, `w1127330897`, is anonymous and parapet-only. No conspicuously local style, business, occupancy, openings, or extra geometry is asserted for it.
 
 ## Checked evidence

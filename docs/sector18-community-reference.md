@@ -1,5 +1,7 @@
 # Sector 18 Block A: western community-hall volume
 
+**Current interpretation:** the on-map footprint now has a labeled north-wall estimate. This detached study still shows the documented southwest, which remains unregistered.
+
 [Open the detached 3D study](../site/sector18-study/index.html).
 **READY (detached study). BLOCKED (tile `[-10,-4]` exact placement).** The mesh is an interpretive study of the visible low western building, not a map overlay, surveyed replica, or claim about its appearance today. It adds no map geometry. The tile still has 39 road segments, 16 intersecting mapped building outlines, 15 with modeled facades, and one plain mass, `w988076683`.
 

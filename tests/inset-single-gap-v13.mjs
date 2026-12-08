@@ -9,6 +9,7 @@ import {findRoad,geometry,makeFeatures,polygonArea} from '../site/render-geometr
 import {indexStreetEvidence} from '../site/street-evidence.js'
 import earcut from '../site/vendor/earcut.js'
 
+const estimated=new Set(["1,-3","-5,-12","-16,1"])
 const targets={
  '-16,1':['w587809874','no-public-ground-road',0],
  '-16,12':['w593240034','blocked-corridor',2,'w593240036',.163],
@@ -74,17 +75,18 @@ function edges(o){
  })
 }
 const opts=o=>({context:true,shops:evidence.byBuilding.get(o.id),detailed:true,priorParts:0})
-const noFacade=o=>{
+const noFacade=(o,targeted=false)=>{
  if(o.art.photoPlaced||emitCityFacades(model,o,opts(o),()=>{}).parts)return false
  let receipt=false
- geometry({features:[o]},null,new Map(),null,null,cityInsetWalls(model,evidence.byBuilding,true,()=>{receipt=true}))
+ geometry({features:[o]},null,new Map(),null,null,cityInsetWalls(model,evidence.byBuilding,true,()=>{receipt=true},targeted))
  return !receipt
 }
 for(const [key,[id,reason,edge,witness,value]] of Object.entries(targets)){
  const src=audit.tiles.find(t=>t.tile.join(',')===key),row=ledger.cells.find(t=>t.tile.join(',')===key),rect=box(src.bounds)
  const hits=buildings.filter(o=>boxesMeet(o.b,src.bounds)&&rectArea(o.rr,rect)>1e-7)
- assert.equal(hits.length,row.overlaps);assert.equal(row.intersects.modeledParapetOnly+row.intersects.plainMass,1)
- const missing=hits.filter(noFacade)
+ assert.equal(hits.length,row.overlaps);assert.equal(row.intersects.modeledParapetOnly+row.intersects.plainMass,estimated.has(key)?0:1)
+ const missing=hits.filter(o=>noFacade(o,false))
+ assert.deepEqual(hits.filter(o=>noFacade(o,true)).map(o=>o.id),estimated.has(key)?[]:[id],key+": current renderer")
  assert.deepEqual(missing.map(o=>o.id),[id],key)
  const [o]=missing,d=opts(o)
  assert.equal(o.f.type,'yes');assert.equal(o.f.heightSource,'type-estimate')

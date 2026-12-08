@@ -1,3 +1,6 @@
+import {sector18FlatPlan,sector18FlatWall} from './architecture-sector18-flat.js'
+import {hasSmallWallEstimate,smallWallEstimate,smallWallMesh} from './architecture-small-wall-bd.js'
+import {planBauniaLongFacade,bauniaLongWalls} from './architecture-baunia-long.js'
 import {hasInsetBuilding,insetFront,insetMesh} from './architecture-inset-bd.js'
 import {emitSparseCellFrontage} from './architecture-sparse-cells.js'
 import {emitAlternateCityFacade} from './city-facade-alternate.js'
@@ -73,6 +76,18 @@ export function prepareCityInset(model,o,{context=true,shops}={}){
   return insetFront(model,o,{context,shops,priorParts})
 }
 
-export function cityInsetWalls(model,shops,context=true,onApplied){
-  return (mesh,o)=>insetMesh(mesh,prepareCityInset(model,o,{context,shops:shops.get(o.id)}),onApplied)
+export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true){
+  return (mesh,o)=>{
+    const evidence=shops.get(o.id)
+    const generic=prepareCityInset(model,o,{context,shops:evidence})
+    if(generic)return insetMesh(mesh,generic,onApplied)
+    if(context&&targeted&&(o.id==='w1127330897'||o.id==='w988076683'||hasSmallWallEstimate(o.id))){
+      const priorParts=emitCityFacades(model,o,{context,shops:evidence,detailed:true},()=>{}).parts
+      const options={context,shops:evidence,priorParts}
+      if(o.id==='w1127330897')return bauniaLongWalls(mesh,planBauniaLongFacade(model,o,options),onApplied)
+      if(o.id==='w988076683')return sector18FlatWall(mesh,sector18FlatPlan(model,o,options),onApplied)
+      return smallWallMesh(mesh,smallWallEstimate(model,o,options),onApplied)
+    }
+    return mesh
+  }
 }
