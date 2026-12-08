@@ -1,3 +1,4 @@
+import argparse
 from PIL import Image
 import json
 from pathlib import Path
@@ -5,7 +6,9 @@ import tempfile
 import subprocess
 import sys
 root=Path(__file__).resolve().parents[2]
-out=Path(sys.argv[1]).resolve()
+parser=argparse.ArgumentParser(description='Render two unlabeled SMUCT views with native EGL.')
+parser.add_argument('output',type=Path)
+out=parser.parse_args().output.resolve()
 with tempfile.TemporaryDirectory(prefix='uttara-landmark-') as temp:
     tmp=Path(temp)
     (tmp/'package.json').write_text('{"type":"module"}')
