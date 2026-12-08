@@ -100,6 +100,9 @@ jobs:
             node tests/dense-block-15-4.mjs
             node tests/dense-block-5-9.mjs --installed
             node tests/lattice-release-ledger.mjs
+            node tests/dense-block-16-4.mjs
+            node tests/octagon-545.mjs --installed
+            node tests/closure-release-ledger.mjs
             node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed
