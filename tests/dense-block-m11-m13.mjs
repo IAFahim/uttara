@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {denseBlockM11M13Recovery} from '../site/data/dense-block-m11-m13-recovery.js'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {denseBlockM11M13Followup} from '../site/data/dense-block-m11-m13-followup.js'
@@ -66,7 +67,8 @@ const tileBuildings=[...all.values()]
 const neighborParts=(n,put,detailed)=>emitCityFacades(m,n,{context:true,detailed,shops:street.byBuilding.get(n.id)},put)
 const opt=o=>({context:true,priorParts:0,shops:street.byBuilding.get(o.id),neighborParts})
 let oldRs=[],newRs=[]
-const later=new Set([...denseBlockM11M13Followup,...denseBlockPriority11_12Recovery].map(r=>r[0]))
+const laterRecovery=new Set(denseBlockM11M13Recovery.map(r=>r[0]))
+const later=new Set([...denseBlockM11M13Followup,...denseBlockPriority11_12Recovery,...denseBlockM11M13Recovery].map(r=>r[0]))
 const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id)&&!later.has(id))
 const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r),id=>!later.has(id))
 const draw=(g,w)=>geometry(g,null,new Map(),null,null,w)
@@ -156,7 +158,9 @@ for(const o of tileBuildings){
   assert.deepEqual(a,b,o.id)
   const hold=holds.get(o.id)
   if(hold){
-   if(hold.disposition==='nonstandard-shape'){
+   if(laterRecovery.has(o.id)){
+    assert.ok(['nonstandard-shape','no-padded-admission'].includes(hold.disposition)&&denseBlockPlan(m,o,opt0),o.id+' later verified recovery')
+   }else if(hold.disposition==='nonstandard-shape'){
     assert.equal(o.rr[0].length,hold.outlinePoints)
     for(let edge=0;edge<o.rr[0].length;edge++)assert.equal(inspectDenseWall(m,o,opt0,edge,.5),null)
    }else if(hold.disposition==='source-tags'||hold.disposition==='authored-or-named'){

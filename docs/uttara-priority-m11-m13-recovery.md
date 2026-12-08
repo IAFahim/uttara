@@ -1,0 +1,16 @@
+# Source-guarded residual recovery for [-11,-13]
+
+Exact starting tree `ea3a41f7cbaacb1c6683a81776a9800081c96ed4`. Rechecked the 88 missing intersecting source IDs without replacing source data. The finite scan took 401 normalized offsets per original edge as needed. Fifteen cases qualified on the existing source and physical-clearance rules with at least 5 mm along-wall margin on each side of the selected offset: five standard four-point alternate offsets and ten exact original nonquadrilaterals. The nonquad helper binds the two original record IDs and ordered finite source/rendered coordinates to the exact pin, half-width and 0.16 m depth. It verifies the 0.205 m inset support and excludes source re-entry through the full 2.18 m padded outdoor strip. No general vertex count/road width/height or clearance threshold is relaxed.
+
+| Cell | Before | After | Modeled style |
+|---|---:|---:|---|
+| `[-11,-13]` | 299/387 | 314/387 | BLOCKED: 73 remain |
+| `[-10,-13]` | 77/129 | 78/129 | BLOCKED: 51 remain |
+
+The other 1,006 rows are unchanged. All 15 selected padded strips lie inside `[-11,-13]`; the one extra intersecting record on `[-10,-13]` is positive-area outline coverage, not extra modeled geometry. No North/West source or row changed. The 73 remaining include 55 previously proved whole-outline rendered road contacts, 3 additional positive contacts confirmed by independent triangles, 12 finite-offset vetoes and 3 preserved North shared road holds. The West-shared `w593322123` is in the three newly verified road contacts (1.125952662 m² on `w399598536:4023211415:4023211416`), not a new façade. Road contact refers to the rendered class-estimated ribbons, not a claim about a surveyed width or a centerline. Keep the contact cases held until validated independent roadway/source geometry can resolve them; the other 12 need a demonstrably clear allowed section or verified source-specific treatment, not another threshold reduction.
+
+All 15 native camera A/B pairs pass with the same poses/draw calls and 45,074–85,904 strong pixel differences. Added 26 opaque panels, 416 triangles, 920 vertices and 28,256 packed bytes in a single existing group. No new draw/index promotion, roof changes, openings, texture changes, access or use claim. The original two coplanar wall triangles are removed; intact outer seams, closed opposed inner seams and projected sheet area are independently checked.
+
+Integrate `denseBlockM11M13Recovery` into the pin table and import `southRecoveryNotchPin`/`southRecoveryNotchFits` from `architecture-m11-m13-recovery.js`. Add `||southRecoveryNotchPin(o)` at the end of the exact nonquad lookup; before the ordinary inner half-plane branch, use `else if(southRecoveryNotchPin(o)){if(!southRecoveryNotchFits(o,edge,t,half,depth))return null}`. Fingerprint both new runtime files. Apply the separate historical-mask transport to the 110/37 South geometry suites so the two controls each exclude only the later cohort and still check all other holds.
+
+Validate with `node tests/dense-block-m11-m13-recovery.mjs --installed`, `node tests/dense-block-m11-m13-recovery-ledger.mjs <after> [exact-prior]`, and `python tests/dense-block-m11-m13-recovery-native.py /tmp/uttara-m11-m13-recovery-native --all`.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {denseBlockM11M13Recovery} from '../site/data/dense-block-m11-m13-recovery.js'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {denseBlockM11M13Followup} from '../site/data/dense-block-m11-m13-followup.js'
@@ -65,8 +66,9 @@ const tileBuildings=[...all.values()]
 const neighborParts=(n,put,detailed)=>emitCityFacades(m,n,{context:true,detailed,shops:street.byBuilding.get(n.id)},put)
 const opt=o=>({context:true,priorParts:0,shops:street.byBuilding.get(o.id),neighborParts})
 let oldRs=[],newRs=[]
-const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id))
-const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r))
+const laterRecovery=new Set(denseBlockM11M13Recovery.map(r=>r[0]))
+const before=cityInsetWalls(m,street.byBuilding,true,r=>oldRs.push(r),id=>!pins.has(id)&&!laterRecovery.has(id))
+const after=cityInsetWalls(m,street.byBuilding,true,r=>newRs.push(r),id=>!laterRecovery.has(id))
 const draw=(g,w)=>geometry(g,null,new Map(),null,null,w)
 const packed=q=>28*q.v.length/11+q.i.length*2
 const str=v=>v.map(p=>Math.round(p*1e6)).join(',')
@@ -156,7 +158,9 @@ for(const o of tileBuildings){
   if(hold){
    assert.equal(hold.disposition,'unchanged-first-cohort-hold')
    if(companion.has(o.id))assert.ok(oldRs.some(r=>r.id===o.id&&r.mode==='style-estimate'),o.id+' companion must be present')
-   if(hold.priorDisposition==='nonstandard-shape'){
+   if(laterRecovery.has(o.id)){
+    assert.ok(['nonstandard-shape','no-padded-admission'].includes(hold.priorDisposition)&&denseBlockPlan(m,o,opt0),o.id+' later verified recovery')
+   }else if(hold.priorDisposition==='nonstandard-shape'){
     assert.equal(o.rr[0].length,hold.outlinePoints)
     for(let edge=0;edge<o.rr[0].length;edge++)assert.equal(inspectDenseWall(m,o,opt0,edge,.5),null)
    }else if(hold.priorDisposition==='source-tags'||hold.priorDisposition==='authored-or-named'){

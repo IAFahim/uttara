@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import earcut from '../site/vendor/earcut.js'
+import {denseBlockPriority11_12FinalResidual} from '../site/data/dense-block-priority-11-12-final-residual.js'
 import {denseBlockPriority11_12Recovery} from '../site/data/dense-block-priority-11-12-recovery.js'
 import {priorityRecoveryPin,priorityRecoveryFits,isPriorityRecoveryOutline} from '../site/architecture-priority-11-12-recovery.js'
 import {localNotchStripAreas} from '../site/architecture-central-11-notch.js'
@@ -49,8 +50,9 @@ assert.equal(group.length,388)
 const detail=(q,s,detailed)=>emitCityFacades(m,q,{context:true,shops:e.byBuilding.get(q.id),detailed},s)
 const opts=o=>({context:true,shops:e.byBuilding.get(o.id),priorParts:0,neighborParts:detail})
 let received=[]
-const before=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r),id=>!pins.has(id)&&id!=='w1019072492')
-const after=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r),id=>id!=='w1019072492')
+const later=new Set(denseBlockPriority11_12FinalResidual.map(r=>r[0]))
+const before=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r),id=>!pins.has(id)&&id!=='w1019072492'&&!later.has(id))
+const after=cityInsetWalls(m,e.byBuilding,true,r=>received.push(r),id=>id!=='w1019072492'&&!later.has(id))
 const evidenceOnly=cityInsetWalls(m,e.byBuilding,false,()=>assert.fail('evidence-only emitted a facade'))
 const render=(g,wr)=>geometry(g,null,new Map(),null,null,wr)
 const tri=q=>Array.from({length:q.i.length/3},(_,i)=>q.i.slice(i*3,i*3+3).map(j=>q.v.slice(j*11,j*11+11)))
