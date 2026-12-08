@@ -1,0 +1,5 @@
+{
+  "west-edge-road-conflict-unchanged": [[-3814.25,-3123.05],[-3814.25,-3123.05,1.296141,0.24,13],"Mapped west-side orbital view; source road-facing wall unchanged"],
+  "north-edge-outside-road-grid": [[-1250.05,2581.8],[-1250.05,2581.8,2.586153,0.24,13],"Mapped north-side orbital view; no public access inferred"],
+  "west-edge-cross-cell": [[-798.25,-1270.7],[-798.25,-1270.7,1.760785,0.24,13],"Mapped west-side orbital view; no public access inferred"]
+}

@@ -1,0 +1,35 @@
+{
+ "w593266376-window": [
+  [
+   -3814.45,
+   1710.35
+  ],
+  [
+   -3814.6,
+   1701.05
+  ],
+  "w593266376 north window wall"
+ ],
+ "w593266488-southwest": [
+  [
+   -3848.6,
+   1643.7
+  ],
+  [
+   -3843.668,
+   1651.616
+  ],
+  "w593266488 west recess, southwest test angle"
+ ],
+ "zamzam-control": [
+  [
+   1200,
+   1251
+  ],
+  [
+   1174.7,
+   1224.6
+  ],
+  "Unchanged distant Sonargaon control"
+ ]
+}

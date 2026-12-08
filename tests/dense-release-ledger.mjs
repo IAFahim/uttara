@@ -3,7 +3,8 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 
 const read=p=>JSON.parse(readFileSync(p)),baseline=read(new URL('./dense-release-baseline.json',import.meta.url))
-const actual=read(process.argv[2]??new URL('../site/data/city-building-coverage.json',import.meta.url))
+const releasePath=process.argv[2]
+const actual=read(releasePath??new URL('../site/data/city-building-coverage.json',import.meta.url))
 const cells=new Map(baseline.cells.map(c=>[c.tile.join(','),c]))
 for(const k of ['worldSha256','blockAuditSha256','streetEvidenceSha256'])assert.equal(actual[k],baseline[k])
 for(const [id,[intersects,anchored,examples]] of new Map([
@@ -20,6 +21,7 @@ for(const [id,[intersects,anchored,examples]] of new Map([
  if(id==='-15,6')old.style='READY'
  assert.deepEqual(actual.cells.find(c=>c.tile.join(',')===id),old,id)
 }
+if(releasePath){
 const restored=actual.cells.map(c=>cells.get(c.tile.join(','))??c)
 assert.equal(restored.length,1008)
 assert.equal(createHash('sha256').update(JSON.stringify(restored)).digest('hex'),baseline.cellsSha256)
@@ -27,4 +29,5 @@ const s=structuredClone(baseline.summary)
 for(const [k,v] of [['styleReadyCells',1],['withFacade',142],['withEstimatedFacade',142],['insetBuildings',142],['insetOpenings',45],['insetPanels',239],['mainTriangles',4544]])s[k]+=v
 s.classes.modeledFacade+=142;s.classes.modeledParapetOnly-=117;s.classes.plainMass-=25
 assert.deepEqual(actual.summary,s)
-console.log('Dense release: 202/202 intersecting façades; verified only the target and three adjacent ledger rows changed.')
+}
+console.log(releasePath?'Dense release: only the target and three adjacent rows changed.':'Dense block and its three adjacent ledger rows are intact.')

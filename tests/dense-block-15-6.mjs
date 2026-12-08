@@ -72,6 +72,12 @@ for(const g of m.groups)if(g.layer==='buildings'&&g.features.some(o=>ids.has(o.i
   for(const [k,[n,s]]of oldMesh.E){if(n!==2||s)assert.deepEqual(newMesh.E.get(k),[n,s],o.id+' existing open seam')}
   for(const [k,v]of newMesh.E)assert.deepEqual(v,oldMesh.E.get(k)??[2,0],o.id+' created open seam/winding error')
   const outer=o.rr[0],sign=Math.sign(polygonArea(outer))
+  assert.equal(sign,-1)
+  for(const token of newMesh.T)if(!oldMesh.T.has(token)){
+   const [a,b,c]=JSON.parse(token),u=b.slice(0,3).map((x,i)=>x-a[i]),v=c.slice(0,3).map((x,i)=>x-a[i])
+   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...n)
+   for(const p of [a,b,c])assert.ok(n.reduce((s,x,i)=>s+x*p[i+3],0)/length<-.999)
+  }
   for(const token of newMesh.T)if(!oldMesh.T.has(token))for(const v of JSON.parse(token)){
    assert.ok(v[1]>=0&&v[1]<=9.3);for(let i=0;i<4;i++){const a=outer[i],b=outer[(i+1)%4];assert.ok(sign*((b[0]-a[0])*(-v[2]-a[1])-(b[1]-a[1])*(v[0]-a[0]))>=-1e-7)}
   }
@@ -88,7 +94,6 @@ const obstruct=(layer,rr,more={})=>{const o={id:'control',layer,b:bbox(rr),rr:[r
 for(const layer of ['water','buildings'])assert.equal(denseBlockPlan(obstruct(layer,ring),subject,q),null)
 const pts=[xy(-3,.65),xy(3,.65)]
 assert.equal(denseBlockPlan(obstruct('roads',pts,{width:2,f:{highway:'path',layer:0}}),subject,q),null)
-const neighbor=m.registry.get('w593266425')??subject
 for(const d of [true,false])assert.equal(denseBlockPlan(m,subject,{...q,neighborParts:(o,emit,detailed)=>{if(detailed===d)emit({x:xy(0,.8)[0],z:xy(0,.8)[1],y:2,w:.6,d:.7,h:1,yaw:0})}}),null)
 for(const bad of [{yaw:NaN},{w:Infinity},{d:0},{h:0}])assert.equal(denseBlockPlan(m,subject,{...q,neighborParts:(o,emit)=>emit({x:0,z:0,y:2,w:1,d:1,h:1,...bad})}),null)
 if(process.argv.length>2){

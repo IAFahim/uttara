@@ -2,7 +2,7 @@ Uttara building façade status · 1008 map cells
 READY means every overlapping mapped footprint has a modeled façade or placed study, not a surveyed replica.
 BLOCKED means some mapped footprints still lack a façade, or no footprints are mapped in that cell.
 A footprint crossing a boundary is counted in every cell it overlaps.
-READY 50 | BLOCKED 751 incomplete occupied + 207 without mapped footprints
+READY 55 | BLOCKED 746 incomplete occupied + 207 without mapped footprints
 
 BLOCKED [-18,-14] | no mapped building footprints
 BLOCKED [-18,-13] | no mapped building footprints
@@ -89,7 +89,7 @@ READY [-16,11] | 1/1 modeled
 READY [-16,12] | 7/7 modeled
 BLOCKED [-16,13] | no mapped building footprints
 BLOCKED [-15,-14] | no mapped building footprints
-BLOCKED [-15,-13] | 1/2 modeled; 1 missing
+READY [-15,-13] | 2/2 modeled
 BLOCKED [-15,-12] | 1/4 modeled; 3 missing
 BLOCKED [-15,-11] | 0/2 modeled; 2 missing
 BLOCKED [-15,-10] | 1/4 modeled; 3 missing
@@ -391,8 +391,8 @@ BLOCKED [-5,5] | 11/29 modeled; 18 missing
 BLOCKED [-5,6] | 14/43 modeled; 29 missing
 BLOCKED [-5,7] | 47/95 modeled; 48 missing
 BLOCKED [-5,8] | 19/38 modeled; 19 missing
-BLOCKED [-5,9] | 52/110 modeled; 58 missing
-BLOCKED [-5,10] | 2/3 modeled; 1 missing
+BLOCKED [-5,9] | 53/110 modeled; 57 missing
+READY [-5,10] | 3/3 modeled
 BLOCKED [-5,11] | 7/15 modeled; 8 missing
 BLOCKED [-5,12] | 71/166 modeled; 95 missing
 BLOCKED [-5,13] | 11/77 modeled; 66 missing
@@ -404,8 +404,8 @@ BLOCKED [-4,-10] | 7/12 modeled; 5 missing
 BLOCKED [-4,-9] | 4/7 modeled; 3 missing
 BLOCKED [-4,-8] | 35/44 modeled; 9 missing
 BLOCKED [-4,-7] | 6/8 modeled; 2 missing
-BLOCKED [-4,-6] | 0/2 modeled; 2 missing
-BLOCKED [-4,-5] | 0/1 modeled; 1 missing
+BLOCKED [-4,-6] | 1/2 modeled; 1 missing
+READY [-4,-5] | 1/1 modeled
 BLOCKED [-4,-4] | no mapped building footprints
 BLOCKED [-4,-3] | no mapped building footprints
 READY [-4,-2] | 1/1 modeled
@@ -432,8 +432,8 @@ BLOCKED [-3,-10] | 16/39 modeled; 23 missing
 BLOCKED [-3,-9] | 15/31 modeled; 16 missing
 BLOCKED [-3,-8] | 25/49 modeled; 24 missing
 BLOCKED [-3,-7] | 8/9 modeled; 1 missing
-BLOCKED [-3,-6] | 9/10 modeled; 1 missing
-BLOCKED [-3,-5] | 19/20 modeled; 1 missing
+READY [-3,-6] | 10/10 modeled
+READY [-3,-5] | 20/20 modeled
 BLOCKED [-3,-4] | 2/30 modeled; 28 missing
 BLOCKED [-3,-3] | 6/13 modeled; 7 missing
 BLOCKED [-3,-2] | 3/17 modeled; 14 missing

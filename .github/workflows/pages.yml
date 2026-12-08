@@ -94,6 +94,8 @@ jobs:
             node tests/dense-release-ledger.mjs
             node tests/dense-block-15-6.mjs
             node tests/dense-last-west-witness.mjs --integrated
+            node tests/inland-release-ledger.mjs
+            node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed
             node tests/exterior-008-071.mjs
             node tests/landmarks/sector18-east.mjs

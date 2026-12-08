@@ -1,3 +1,4 @@
+import {hasInlandEstimate,inlandWallMesh,inlandWallPlan} from './architecture-inland-bd.js'
 import {hasDenseBlockEstimate,denseBlockWalls} from './architecture-dense-block.js'
 import {sector18EastPlan,sector18EastWalls} from './architecture-sector18-east.js'
 import {ashuliaSubsectionId,ashuliaSubsectionPlan,ashuliaSubsectionWall} from './architecture-ashulia-subsection.js'
@@ -88,6 +89,11 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true)
     if(context&&targeted&&hasDenseBlockEstimate(o.id)&&(typeof targeted!=='function'||targeted(o.id))){
       const priorParts=neighborParts(o,()=>{},true).parts
       return denseBlockWalls(mesh,model,o,{context,shops:evidence,priorParts,neighborParts},onApplied)
+    }
+    if(context&&targeted&&hasInlandEstimate(o.id)&&(typeof targeted!=='function'||targeted(o.id))){
+      const priorParts=neighborParts(o,()=>{},true).parts
+      const projected=(q,put)=>{for(const detailed of [false,true])neighborParts(q,put,detailed)}
+      return inlandWallMesh(mesh,inlandWallPlan(model,o,{context,shops:evidence,priorParts,projected}),onApplied)
     }
     if(context&&targeted&&o.id===ashuliaSubsectionId&&(typeof targeted!=='function'||targeted(o.id))){
       const projected=(n,put)=>emitCityFacades(model,n,{context,shops:shops.get(n.id),detailed:true},put)
