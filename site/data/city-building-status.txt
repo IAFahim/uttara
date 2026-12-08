@@ -2,7 +2,7 @@ Uttara building façade status · 1008 map cells
 READY means every overlapping mapped footprint has a modeled façade or placed study, not a surveyed replica.
 BLOCKED means some mapped footprints still lack a façade, or no footprints are mapped in that cell.
 A footprint crossing a boundary is counted in every cell it overlaps.
-READY 145 | BLOCKED 656 incomplete occupied + 207 without mapped footprints
+READY 154 | BLOCKED 647 incomplete occupied + 207 without mapped footprints
 
 BLOCKED [-18,-14] | no mapped building footprints
 BLOCKED [-18,-13] | no mapped building footprints
@@ -25,8 +25,8 @@ READY [-18,3] | 1/1 modeled
 BLOCKED [-18,4] | no mapped building footprints
 READY [-18,5] | 8/8 modeled
 BLOCKED [-18,6] | 36/74 modeled; 38 missing
-BLOCKED [-18,7] | 30/69 modeled; 39 missing
-BLOCKED [-18,8] | 10/29 modeled; 19 missing
+BLOCKED [-18,7] | 32/69 modeled; 37 missing
+READY [-18,8] | 29/29 modeled
 BLOCKED [-18,9] | no mapped building footprints
 BLOCKED [-18,10] | no mapped building footprints
 BLOCKED [-18,11] | no mapped building footprints
@@ -39,8 +39,8 @@ BLOCKED [-17,-11] | no mapped building footprints
 BLOCKED [-17,-10] | no mapped building footprints
 BLOCKED [-17,-9] | no mapped building footprints
 READY [-17,-8] | 2/2 modeled
-BLOCKED [-17,-7] | 7/68 modeled; 61 missing
-BLOCKED [-17,-6] | 0/12 modeled; 12 missing
+BLOCKED [-17,-7] | 9/68 modeled; 59 missing
+READY [-17,-6] | 12/12 modeled
 BLOCKED [-17,-5] | no mapped building footprints
 BLOCKED [-17,-4] | no mapped building footprints
 BLOCKED [-17,-3] | no mapped building footprints
@@ -67,7 +67,7 @@ READY [-16,-11] | 3/3 modeled
 BLOCKED [-16,-10] | no mapped building footprints
 READY [-16,-9] | 1/1 modeled
 READY [-16,-8] | 1/1 modeled
-BLOCKED [-16,-7] | 8/22 modeled; 14 missing
+READY [-16,-7] | 22/22 modeled
 BLOCKED [-16,-6] | 11/13 modeled; 2 missing
 BLOCKED [-16,-5] | 0/1 modeled; 1 missing
 BLOCKED [-16,-4] | no mapped building footprints
@@ -96,7 +96,7 @@ READY [-15,-10] | 4/4 modeled
 READY [-15,-9] | 4/4 modeled
 READY [-15,-8] | 4/4 modeled
 READY [-15,-7] | 3/3 modeled
-BLOCKED [-15,-6] | 10/23 modeled; 13 missing
+READY [-15,-6] | 23/23 modeled
 READY [-15,-5] | 8/8 modeled
 BLOCKED [-15,-4] | no mapped building footprints
 BLOCKED [-15,-3] | no mapped building footprints
@@ -126,7 +126,7 @@ BLOCKED [-14,-8] | no mapped building footprints
 BLOCKED [-14,-7] | no mapped building footprints
 BLOCKED [-14,-6] | no mapped building footprints
 READY [-14,-5] | 4/4 modeled
-BLOCKED [-14,-4] | 4/13 modeled; 9 missing
+READY [-14,-4] | 13/13 modeled
 READY [-14,-3] | 3/3 modeled
 BLOCKED [-14,-2] | 0/7 modeled; 7 missing
 BLOCKED [-14,-1] | no mapped building footprints
@@ -154,7 +154,7 @@ BLOCKED [-13,-8] | 0/1 modeled; 1 missing
 BLOCKED [-13,-7] | no mapped building footprints
 BLOCKED [-13,-6] | no mapped building footprints
 BLOCKED [-13,-5] | 0/10 modeled; 10 missing
-BLOCKED [-13,-4] | 2/24 modeled; 22 missing
+BLOCKED [-13,-4] | 5/24 modeled; 19 missing
 BLOCKED [-13,-3] | no mapped building footprints
 READY [-13,-2] | 4/4 modeled
 BLOCKED [-13,-1] | no mapped building footprints
@@ -183,7 +183,7 @@ BLOCKED [-12,-7] | no mapped building footprints
 BLOCKED [-12,-6] | no mapped building footprints
 BLOCKED [-12,-5] | 0/6 modeled; 6 missing
 BLOCKED [-12,-4] | 18/31 modeled; 13 missing
-BLOCKED [-12,-3] | 19/27 modeled; 8 missing
+READY [-12,-3] | 27/27 modeled
 READY [-12,-2] | 10/10 modeled
 READY [-12,-1] | 3/3 modeled
 BLOCKED [-12,0] | no mapped building footprints
@@ -230,8 +230,8 @@ BLOCKED [-11,12] | no mapped building footprints
 BLOCKED [-11,13] | no mapped building footprints
 BLOCKED [-10,-14] | 28/44 modeled; 16 missing
 BLOCKED [-10,-13] | 65/129 modeled; 64 missing
-BLOCKED [-10,-12] | 24/90 modeled; 66 missing
-BLOCKED [-10,-11] | 9/15 modeled; 6 missing
+BLOCKED [-10,-12] | 26/90 modeled; 64 missing
+READY [-10,-11] | 15/15 modeled
 READY [-10,-10] | 5/5 modeled
 BLOCKED [-10,-9] | 1/7 modeled; 6 missing
 BLOCKED [-10,-8] | 2/6 modeled; 4 missing
@@ -516,8 +516,8 @@ BLOCKED [0,-10] | 7/11 modeled; 4 missing
 BLOCKED [0,-9] | 14/22 modeled; 8 missing
 READY [0,-8] | 1/1 modeled
 BLOCKED [0,-7] | no mapped building footprints
-BLOCKED [0,-6] | 0/13 modeled; 13 missing
-BLOCKED [0,-5] | 20/53 modeled; 33 missing
+READY [0,-6] | 13/13 modeled
+BLOCKED [0,-5] | 21/53 modeled; 32 missing
 BLOCKED [0,-4] | 54/138 modeled; 84 missing
 BLOCKED [0,-3] | 20/30 modeled; 10 missing
 BLOCKED [0,-2] | 7/9 modeled; 2 missing
@@ -700,7 +700,7 @@ BLOCKED [6,6] | 66/164 modeled; 98 missing
 BLOCKED [6,7] | 28/97 modeled; 69 missing
 BLOCKED [6,8] | 1/31 modeled; 30 missing
 BLOCKED [6,9] | 2/32 modeled; 30 missing
-BLOCKED [6,10] | 5/14 modeled; 9 missing
+READY [6,10] | 14/14 modeled
 READY [6,11] | 3/3 modeled
 BLOCKED [6,12] | 2/10 modeled; 8 missing
 BLOCKED [6,13] | 3/18 modeled; 15 missing
