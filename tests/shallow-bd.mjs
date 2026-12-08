@@ -65,7 +65,7 @@ const counts={v8FacadeOrPlaced:0,v8NoFacade:0,newPieces:0,tightClearance:0,narro
 const ordered=map.groups.filter(g=>g.layer==='buildings').flatMap(g=>g.features).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
 for(const o of ordered){
  const shops=evidence.byBuilding.get(o.id),opts={...base,shops}
- if(o.art.photoPlaced||emitCityFacades(map,o,{...opts,shallow:false},()=>{}).parts){counts.v8FacadeOrPlaced++;legacy.add(o.id);continue}
+ if(o.art.photoPlaced||emitCityFacades(map,o,{...opts,shallow:false,alternate:false},()=>{}).parts){counts.v8FacadeOrPlaced++;legacy.add(o.id);continue}
  counts.v8NoFacade++
  const f=shallowStreetFront(map,o,opts)
  if(!f)continue
