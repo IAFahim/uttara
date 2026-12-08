@@ -142,7 +142,14 @@ jobs:
             node tests/dense-block-2-n1-irregular.mjs --installed
             node tests/dense-block-priority-11-12-west.mjs --installed
             node tests/dense-block-priority-10-12.mjs --installed
-            node tests/regional-facades-release-ledger.mjs site/data/city-building-coverage.json named-facades-release-baseline.json largest-facades-release-baseline.json wide-facades-release-baseline.json closure-facades-release-baseline.json regional-facades-release-baseline.json
+            node tests/dense-block-largest-south-rest.mjs --installed
+            node tests/dense-block-largest-south-rest.mjs --installed --tail
+            node tests/dense-block-largest-south-odd.mjs --installed
+            node tests/dense-block-largest-south-rest.mjs --installed --precise
+            node tests/dense-block-priority-2m2.mjs
+            node tests/dense-block-17-6.mjs
+            node tests/dense-block-3-n1.mjs --installed
+            node tests/regional-facades-release-ledger.mjs site/data/city-building-coverage.json current-four-release-baseline.json named-facades-release-baseline.json largest-facades-release-baseline.json wide-facades-release-baseline.json closure-facades-release-baseline.json regional-facades-release-baseline.json
             node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed
