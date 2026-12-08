@@ -87,8 +87,7 @@ void main(){
  vec3 lit=base*(incoming+uSunColor*ndl*mix(.50,.19,uNight))*seam;
  if(vKind>4.5&&vKind<5.5){
    float reflection=pow(1.-max(0.,dot(N,V)),3.);
-   float patch=nearD*.025*sin(vWorld.x*.49+.75*sin(vWorld.z*.27));
-   lit=mix(lit,uFog,.16+.30*reflection)+patch;
+   lit=mix(lit,uFog,.16+.30*reflection);
    lit+=uSunColor*pow(max(.0,dot(reflect(-uSun,N),V)),22.)*.14;
  }
  float curve=mix(7.,104.,attr.g),spec=pow(max(.0,dot(N,normalize(V+uSun))),curve);
