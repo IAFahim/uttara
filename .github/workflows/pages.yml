@@ -83,6 +83,8 @@ jobs:
             node tests/landmarks/bait-rouf.mjs
             node tests/inset-bd.mjs
             node tests/inset-production.mjs
+            node tests/remaining-sparse-geometry.mjs
+            node tests/sector18-v12-inset.mjs
           fi
       - name: Stage the public site and verify project-relative assets
         run: |

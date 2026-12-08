@@ -29,7 +29,7 @@ for(const g of model.groups){
   targets.add(o.id)
  }
 }
-assert.equal(targets.size,10);assert.equal(receipts.length,10)
+assert.equal(targets.size,11);assert.equal(receipts.length,11)
 assert.deepEqual(new Set(receipts.map(r=>r.id)),targets)
 assert.ok(triangles<=600&&gpu<65536)
 console.log(JSON.stringify({applied:[...targets].sort(),vertices,triangles,gpu,openings:receipts.reduce((n,r)=>n+r.openings,0)}))

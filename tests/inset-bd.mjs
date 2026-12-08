@@ -114,11 +114,13 @@ assert.equal(all,67067);assert.ok([31296,31313].includes(old));const sparse=old=
 for(const c of cells.values())assert.ok(c.n<=c.prior)
 const complete=[...cells].filter(([k,c])=>c.prior>0&&c.n===c.prior).map(([k])=>k)
 assert.deepEqual(complete,['-18,2','-17,10','-14,12','-13,6','-6,-14','-5,-1','-5,0','-3,-1','-2,-8','15,-10','17,-11'].filter(k=>!sparse||!['-18,2','-2,-8'].includes(k)))
-assert.equal(pilotCost.records,sparse?10:12)
+assert.equal(pilotCost.records,sparse?11:13)
 for(const k of complete)assert.ok(cells.get(k).ids.every(hasInsetPilot))
 assert.equal(admitted,sparse?5160:5172)
+assert.deepEqual(cells.get('-10,-4').ids.filter(hasInsetPilot),['w988076685'])
 if(sparse)for(const [x,z,n] of fixture.cells)assert.equal(cells.get(x+','+z).prior,n,'sparse baseline '+[x,z])
-assert.equal(pilotCost.triangles,sparse?480:576);assert.equal(pilotCost.vertices,sparse?1080:1296)
+assert.equal(pilotCost.openings,sparse?33:39)
+assert.equal(pilotCost.triangles,sparse?528:624);assert.equal(pilotCost.vertices,sparse?1188:1404)
 const before=[...cells.values()].filter(c=>c.prior>0).length
 assert.equal(before,sparse?771:773)
 const {o,s}=example
