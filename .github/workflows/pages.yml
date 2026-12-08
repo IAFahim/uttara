@@ -81,6 +81,8 @@ jobs:
             node tests/city-frontage-union.mjs
             node tests/sparse-cell-frontages.mjs
             node tests/landmarks/bait-rouf.mjs
+            node tests/inset-bd.mjs
+            node tests/inset-production.mjs
           fi
       - name: Stage the public site and verify project-relative assets
         run: |
