@@ -26,6 +26,20 @@ if(!process.argv.includes('--source-only')){
     }
     console.log(which,n)
   }
+  assert.deepEqual([...new Set(w.sectors.map(s=>s.number))].sort((a,b)=>a-b),Array.from({length:18},(_,i)=>i+1))
+  const ids=new Set(), endpoints=new Map()
+  for(const r of w.roads){
+    assert.ok(typeof r.id==='string'&&r.id&&!ids.has(r.id))
+    ids.add(r.id)
+    const pp=r.pts??r.points
+    for(const [id,p] of [[r.startNode,pp[0]],[r.endNode,pp.at(-1)]]){
+      if(id==null)continue
+      const before=endpoints.get(id)
+      if(before)assert.deepEqual(before,p,'OSM node '+id+' spans different coordinates')
+      else endpoints.set(id,p)
+    }
+  }
+  assert.ok(endpoints.size>100)
   const hashes={
     base:'9e6beb12e22bfe6eb5feb4d7cfe8f70ccbdd2fa9cf591bc2831faa66ca240eca',
     emission:'ad1cc9093eb8c4a65cdfa9054e3e854ba3cb0df5dd71fe8a2139536d1f7c4dda',
