@@ -1,5 +1,7 @@
 # V13 single-façade gaps
 
+**Current interpretation:** this is the frozen V13 evidence audit. Labeled estimates now cover the single missing footprint in `[-16,1]`, `[-5,-12]` and `[1,-3]`; their independent photographic verification remains blocked.
+
 This audit is pinned to the 64-building batch at `83f5c8b`. Run `node tests/inset-single-gap-v13.mjs` on that renderer with its generated ledger. The test counts polygon overlap rather than building centers, then calls production projecting-detail and inset-geometry paths to find what actually remains. It requires exactly one missing façade in each of the twelve audited cells. Only `building=yes` was tagged on these twelve ways in the pinned regional PBF; none had a covered tagged node or belonged to a mapped relation there. No audited footprint has a directly attached shop record, a verified façade, or a use that justifies guessing a building style.
 
 | Block | Remaining way | Why it stays blocked |

@@ -1,0 +1,5 @@
+{
+ "sector18-flat-northwest":[[-2318.3641613367818,-914.5905677754006],[-2307.25,-925.45],"Sector 18 mapped north-wall estimate from west along the lane"],
+ "sector18-flat-northeast":[[-2296.853283645785,-918.0877949386053],[-2307.25,-925.45],"Sector 18 mapped north-wall estimate from east along the lane"],
+ "sector18-flat-oblique":[[-2327.3,-912.3],[-2307.25,-925.45],"Sector 18 mapped north-wall estimate from further west"]
+}

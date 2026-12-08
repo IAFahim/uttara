@@ -100,7 +100,7 @@ function test(){
 }
 async function run(root,out,verify,lines){
   const src=p=>join(root,p),load=p=>import(pathToFileURL(src('site/'+p)).href)
-  const inputs=['city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','architecture-inset-bd.js','data/inset-static-64.js','data/inset-static-192.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
+  const inputs=['city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','architecture-inset-bd.js','architecture-baunia-long.js','architecture-small-wall-bd.js','architecture-sector18-flat.js','landmarks/sector18-community.js','data/inset-static-64.js','data/inset-static-192.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
   const inputFingerprints=()=>Object.fromEntries(inputs.map(f=>[f,digest(readFileSync(src('site/'+f)))]))
   const inputHashes=inputFingerprints()
   const {makeFeatures,buildingMeasures,geometry}=await load('render-geometry.js')
@@ -113,7 +113,7 @@ async function run(root,out,verify,lines){
   const eb=readFileSync(src('site/data/street-evidence.json')),evidence=indexStreetEvidence(JSON.parse(eb),world)
   need(evidence,'invalid street evidence')
   const model=makeFeatures(world,(f,c)=>cityProfile(f,c,true)),size=audit.cellSizeM,sourceIds=new Set(),seen=new Set(),cells=new Map()
-  const s={cells:0,overlapCells:0,anchorCells:0,massReadyCells:0,styleReadyCells:0,anyFacadeCells:0,exactReadyCells:0,noFootprintCells:0,roadWithoutFootprints:0,records:0,osmFeatures:0,unnamed:0,classes:counts(),withParapet:0,withFacade:0,withEstimatedFacade:0,actualFacadeBoxes:0,insetBuildings:0,insetOpenings:0,mainTriangles:0,heightSources:{},conflictingHeights:0,placedIds:[],referenceFactsOnly:[],linkedStudyOnly:[]}
+  const s={cells:0,overlapCells:0,anchorCells:0,massReadyCells:0,styleReadyCells:0,anyFacadeCells:0,exactReadyCells:0,noFootprintCells:0,roadWithoutFootprints:0,records:0,osmFeatures:0,unnamed:0,classes:counts(),withParapet:0,withFacade:0,withEstimatedFacade:0,actualFacadeBoxes:0,insetBuildings:0,insetOpenings:0,insetPanels:0,mainTriangles:0,heightSources:{},conflictingHeights:0,placedIds:[],referenceFactsOnly:[],linkedStudyOnly:[]}
   for(const t of audit.tiles){
     const k=key(t.tile)
     need(!cells.has(k),'duplicate audit key '+k)
@@ -147,8 +147,9 @@ async function run(root,out,verify,lines){
     const detail=emitCityFacades(model,o,{context:true,shops:evidence.byBuilding.get(id),detailed:true},q=>{boxCheck(q,id);emitted++})
     need(Number.isInteger(detail.estimateParts)&&detail.estimateParts>=0&&detail.estimateParts<=emitted&&detail.parts===emitted,id+': facade return/count mismatch')
     if(inset){
-      need(!emitted&&inset.id===id&&inset.mode==='style-estimate'&&Number.isInteger(inset.openings)&&inset.openings>0&&inset.triangles>0,id+': invalid inset receipt')
-      s.insetBuildings++;s.insetOpenings+=inset.openings
+      const openings=inset.openings??0,panels=inset.recessedPanels??inset.panels??0
+      need(!emitted&&inset.id===id&&inset.mode==='style-estimate'&&Number.isInteger(openings)&&openings>=0&&Number.isInteger(panels)&&panels>=0&&openings+panels>0&&inset.triangles>0,id+': invalid inset receipt')
+      s.insetBuildings++;s.insetOpenings+=openings;s.insetPanels+=panels
     }
     s.withFacade+=Number(emitted>0||!!inset);s.withEstimatedFacade+=Number(detail.estimateParts>0||!!inset);s.actualFacadeBoxes+=emitted
     if(iubat||smuct)s.placedIds.push(id)

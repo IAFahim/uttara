@@ -22,8 +22,8 @@ assert.equal(ids.size,192);assert.equal(rank.plans.size,prior.admissible);assert
 assert.deepEqual(rank.moved,prior.moved)
 
 const receipt=[],oldReceipts=[],seen=new Set()
-const apply=cityInsetWalls(model,evidence.byBuilding,true,r=>receipt.push(r))
-const old=cityInsetWalls(model,evidence.byBuilding,true,r=>oldReceipts.push(r))
+const apply=cityInsetWalls(model,evidence.byBuilding,true,r=>receipt.push(r),false)
+const old=cityInsetWalls(model,evidence.byBuilding,true,r=>oldReceipts.push(r),false)
 const original=(m,o)=>hasInsetV13(o.id)?old(m,o):m
 const disabled=cityInsetWalls(model,evidence.byBuilding,false,()=>assert.fail('disabled style emitted an inset'))
 const draw=(g,d)=>geometry(g,null,new Map(),null,appendSmuct,d)
