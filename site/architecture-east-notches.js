@@ -1,3 +1,4 @@
+import {priority2N1Irregular} from './data/dense-block-2-n1-irregular.js'
 import {buildingMeasures,geometry,polygonArea} from './render-geometry.js'
 import {walkRoadSections} from './road-junctions.js'
 import earcut from './vendor/earcut.js'
@@ -6,12 +7,13 @@ export const eastNotchesBasis='mapped-concave-side-estimate'
 const pins=new Map([
  ['w1432500726',[0,1.48,'-910.2,2345.9,-897.6,2348,-893.5,2323.6,-899.4,2322.7,-900.7,2330.4,-907.4,2329.3']],
  ['w502257856',[0,3.15,'-791.9,2479.8,-781.3,2442.6,-804.3,2436.1,-811.7,2462,-806.6,2463.5,-808.4,2478.6']],
- ['w991188574',[4,1.48,'-952.6,2430.3,-950,2426.9,-957.3,2421.4,-950.6,2409.1,-955.4,2408.3,-962.8,2421.9']]
+ ['w991188574',[4,1.48,'-952.6,2430.3,-950,2426.9,-957.3,2421.4,-950.6,2409.1,-955.4,2408.3,-962.8,2421.9']],
+ ...priority2N1Irregular
 ])
 export const hasEastNotchedEstimate=id=>pins.has(id)
 const fields=new Set(['id','osmId','type','height','heightSource','levels','pts'])
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)
-const same=(r,p)=>Array.isArray(r)&&r.length===6&&r.every(point)&&r.flat().join(',')===p
+const same=(r,p)=>Array.isArray(r)&&r.length*2===p.split(',').length&&r.every(point)&&r.flat().join(',')===p
 const rect=(l,d,r,f)=>[[l,d],[r,d],[r,f],[l,f]]
 const touch=(b,c,p)=>b[0]<=c[2]+p&&b[2]>=c[0]-p&&b[1]<=c[3]+p&&b[3]>=c[1]-p
 function clip(p,l,d,r,f){
@@ -47,7 +49,7 @@ export function eastNotchedPlan(model,o,{context=false,shops,priorParts,projecte
  if(!context||priorParts!==0||shops?.length||typeof projected!=='function'||!Array.isArray(model?.groups)||
    f?.id!==o.id||f.osmId!==o.id||f.type!=='yes'||f.heightSource!=='type-estimate'||
    f.height!==9.3||f.levels!=null||!Object.keys(f).every(k=>fields.has(k))||o.art?.photoPlaced||o.art?.reference||
-   o.art?.retailBuilding||o.rr?.length!==1||!same(p,pin)||!same(f.pts,pin))return
+   o.art?.retailBuilding||!Array.isArray(o.rr)||o.rr.length!==1||!same(p,pin)||!same(f.pts,pin))return
  const a=p[edge],b=p[(edge+1)%p.length],width=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/width,uz=(b[1]-a[1])/width
  const s=Math.sign(polygonArea(p)),nx=s*uz,nz=-s*ux,{min,h,levels}=buildingMeasures(o)
  if(min!==0||h!==9.3||levels!==3||width<half*2+1.50)return
