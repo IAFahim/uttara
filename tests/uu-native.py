@@ -60,6 +60,15 @@ for i,cam in enumerate(data['views'].values()):
     g('Clear',None,U)(0x4100);g('DrawArrays',None,U,I,I)(4,0,len(verts)//10)
     repeated=(C.c_ubyte*(W*H*4))();g('ReadPixels',None,I,I,I,I,U,U,P)(0,0,W,H,0x1908,0x1401,repeated)
     assert bytes(repeated)==bytes(rgba),'static camera produced different pixels'
+    reversed_vertices=verts.reshape(-1,30)[::-1].copy()
+    g('BufferData',None,U,C.c_ssize_t,P,U)(0x8892,reversed_vertices.nbytes,reversed_vertices.ctypes.data,0x88e4)
+    g('Clear',None,U)(0x4100);g('DrawArrays',None,U,I,I)(4,0,len(verts)//10)
+    g('ReadPixels',None,I,I,I,I,U,U,P)(0,0,W,H,0x1908,0x1401,repeated)
+    delta=np.abs(np.asarray(rgba).astype('int16')-np.asarray(repeated).astype('int16')).reshape(-1,4).max(1)
+    changed=int(np.count_nonzero(delta>12))
+    print(f'Reversed-triangle check: {changed}/{W*H} pixels differ by >12/255; edge ties are possible.')
+    assert changed/(W*H)<.00015,'materially draw-order-dependent campus surface'
+    g('BufferData',None,U,C.c_ssize_t,P,U)(0x8892,verts.nbytes,verts.ctypes.data,0x88e4)
     im=Image.frombytes('RGBA',(W,H),bytes(rgba)).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB')
     box=ImageChops.difference(im,Image.new('RGB',(W,H),im.getpixel((0,0)))).getbbox()
     assert box and box[0]>0 and box[1]>0 and box[2]<W and box[3]<H and box[2]-box[0]>.25*W
