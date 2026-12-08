@@ -100,11 +100,11 @@ function test(){
 }
 async function run(root,out,verify,lines){
   const src=p=>join(root,p),load=p=>import(pathToFileURL(src('site/'+p)).href)
-  const inputs=['city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
+  const inputs=['city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','architecture-inset-bd.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
   const inputFingerprints=()=>Object.fromEntries(inputs.map(f=>[f,digest(readFileSync(src('site/'+f)))]))
   const inputHashes=inputFingerprints()
   const {makeFeatures,buildingMeasures,geometry}=await load('render-geometry.js')
-  const {cityProfile,emitCityFacades}=await load('city-building.js')
+  const {cityProfile,emitCityFacades,cityInsetWalls}=await load('city-building.js')
   const {isIubatStudy,emitIubatStudy}=await load('iubat-study.js'),{matchesSmuct,appendSmuct}=await load('landmarks/smuct.js')
   const {matchesUniversity}=await load('uu-study/model.js'),{indexStreetEvidence}=await load('street-evidence.js')
   need(typeof emitCityFacades==='function','requires the integrated city renderer; will not substitute mock façades')
@@ -113,13 +113,15 @@ async function run(root,out,verify,lines){
   const eb=readFileSync(src('site/data/street-evidence.json')),evidence=indexStreetEvidence(JSON.parse(eb),world)
   need(evidence,'invalid street evidence')
   const model=makeFeatures(world,(f,c)=>cityProfile(f,c,true)),size=audit.cellSizeM,sourceIds=new Set(),seen=new Set(),cells=new Map()
-  const s={cells:0,overlapCells:0,anchorCells:0,massReadyCells:0,styleReadyCells:0,anyFacadeCells:0,exactReadyCells:0,noFootprintCells:0,roadWithoutFootprints:0,records:0,osmFeatures:0,unnamed:0,classes:counts(),withParapet:0,withFacade:0,withEstimatedFacade:0,actualFacadeBoxes:0,mainTriangles:0,heightSources:{},conflictingHeights:0,placedIds:[],referenceFactsOnly:[],linkedStudyOnly:[]}
+  const s={cells:0,overlapCells:0,anchorCells:0,massReadyCells:0,styleReadyCells:0,anyFacadeCells:0,exactReadyCells:0,noFootprintCells:0,roadWithoutFootprints:0,records:0,osmFeatures:0,unnamed:0,classes:counts(),withParapet:0,withFacade:0,withEstimatedFacade:0,actualFacadeBoxes:0,insetBuildings:0,insetOpenings:0,mainTriangles:0,heightSources:{},conflictingHeights:0,placedIds:[],referenceFactsOnly:[],linkedStudyOnly:[]}
   for(const t of audit.tiles){
     const k=key(t.tile)
     need(!cells.has(k),'duplicate audit key '+k)
     cells.set(k,{tile:t.tile,roads:t.roadSegments,overlaps:t.buildings,owned:0,sourceOwners:0,unnamedOwned:0,anchored:counts(),intersects:counts(),heightSources:{},examples:{},bounds:t.bounds})
   }
   const sorted=[...world.buildings].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),overrides=new Map()
+  let inset
+  const walls=cityInsetWalls(model,evidence.byBuilding,true,r=>{need(!inset,r.id+': multiple inset receipts');inset=r})
   for(const f of sorted){
     const id=f.id,o=model.registry.get('buildings:'+id)
     need(!seen.has(id)&&o?.f===f,id+': duplicate or missing render record');seen.add(id)
@@ -134,7 +136,8 @@ async function run(root,out,verify,lines){
     s.heightSources[f.heightSource]=(s.heightSources[f.heightSource]||0)+1;c.heightSources[f.heightSource]=(c.heightSources[f.heightSource]||0)+1
     if(f.heightReview)s.conflictingHeights++
     let smuct=false
-    const m=geometry({features:[o]},null,overrides,null,(mesh,b)=>{smuct=appendSmuct(mesh,b);return smuct}).main
+    inset=undefined
+    const m=geometry({features:[o]},null,overrides,null,(mesh,b)=>{smuct=appendSmuct(mesh,b);return smuct},walls).main
     const shape=meshCheck(m,id)
     const hasDeck=shape.decks>1&&!!o.art.cityMassing
     let iubat=false,boxes=0
@@ -143,12 +146,16 @@ async function run(root,out,verify,lines){
     let emitted=0
     const detail=emitCityFacades(model,o,{context:true,shops:evidence.byBuilding.get(id),detailed:true},q=>{boxCheck(q,id);emitted++})
     need(Number.isInteger(detail.estimateParts)&&detail.estimateParts>=0&&detail.estimateParts<=emitted&&detail.parts===emitted,id+': facade return/count mismatch')
-    s.withFacade+=Number(emitted>0);s.withEstimatedFacade+=Number(detail.estimateParts>0);s.actualFacadeBoxes+=emitted
+    if(inset){
+      need(!emitted&&inset.id===id&&inset.mode==='style-estimate'&&Number.isInteger(inset.openings)&&inset.openings>0&&inset.triangles>0,id+': invalid inset receipt')
+      s.insetBuildings++;s.insetOpenings+=inset.openings
+    }
+    s.withFacade+=Number(emitted>0||!!inset);s.withEstimatedFacade+=Number(detail.estimateParts>0||!!inset);s.actualFacadeBoxes+=emitted
     if(iubat||smuct)s.placedIds.push(id)
     else if(matchesUniversity(f))s.linkedStudyOnly.push(id)
     else if(o.art.reference)s.referenceFactsOnly.push(id)
     s.mainTriangles+=shape.triangles;s.withParapet+=Number(hasDeck)
-    const kind=iubat||smuct?'photoPlaced':emitted?'modeledFacade':hasDeck?'modeledParapetOnly':'plainMass'
+    const kind=iubat||smuct?'photoPlaced':(emitted||inset)?'modeledFacade':hasDeck?'modeledParapetOnly':'plainMass'
     s.classes[kind]++;c.anchored[kind]++
     const left=idx(o.b.slice(0,2),size),right=idx(o.b.slice(2),size)
     let hit=false

@@ -1,0 +1,106 @@
+import {buildingMeasures,findRoad,polygonArea,swatch} from './render-geometry.js'
+
+const pilotIds=new Set(['w587809868','w593240078','w593250932','w593250933','w593266879','w445344789','w1450322932','w1127330969','w1127330973','w986663086','w989168128','w1039988272'])
+export const hasInsetPilot=id=>pilotIds.has(id)
+const residential=/^(?:yes|house|residential|apartments|terrace|detached|semidetached_house|bungalow)$/
+const street=/^(?:primary|secondary|tertiary|unclassified|residential|service|living_street|pedestrian)(?:_link)?$/
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+const clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
+function separated(a,b){
+ for(const ring of [a,b])for(let i=0;i<ring.length;i++){
+  const p=ring[i],q=ring[(i+1)%ring.length],dx=q[0]-p[0],dz=q[1]-p[1]
+  let l=Infinity,r=-Infinity,s=Infinity,t=-Infinity
+  for(const v of a){const k=dx*(v[1]-p[1])-dz*(v[0]-p[0]);l=Math.min(l,k);r=Math.max(r,k)}
+  for(const v of b){const k=dx*(v[1]-p[1])-dz*(v[0]-p[0]);s=Math.min(s,k);t=Math.max(t,k)}
+  if(r<s-.005||t<l-.005)return true
+ }
+ return false
+}
+function corridorIsClear(model,o,c){
+ const xs=c.map(p=>p[0]),zs=c.map(p=>p[1]),l=Math.min(...xs),b=Math.min(...zs),r=Math.max(...xs),t=Math.max(...zs),seen=new Set()
+ for(let i=Math.floor(l/512);i<=Math.floor(r/512);i++)for(let j=Math.floor(b/512);j<=Math.floor(t/512);j++)
+  for(const n of model.grid.get(i+','+j)||[]){
+   if(n===o||n.layer!=='buildings'||seen.has(n)||n.b[0]>r||n.b[2]<l||n.b[1]>t||n.b[3]<b)continue
+   seen.add(n)
+   if(!separated(c,n.rr[0]))return false
+  }
+ return true
+}
+export function insetFront(model,o,{context=false,priorParts,shops}={}){
+ const f=o?.f,p=o?.rr?.[0]
+ if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>12||
+     f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
+     o.art?.photoPlaced||o.art?.reference||o.art?.retailBuilding||shops?.length||o.area<12||o.area>465)return null
+ const {min,h,levels}=buildingMeasures(o),H=h-min
+ if(min>.4||H<2.65||H>26||levels<1||levels>5||H/levels<2.2||H/levels>4.7)return null
+ const sign=Math.sign(polygonArea(p))
+ if(!sign||!p.every((a,i)=>p.every((v,j)=>j===i||j===(i+1)%p.length||sign*cross(a,p[(i+1)%p.length],v)>.008)))return null
+ let best=null
+ for(let i=0;i<p.length;i++){
+  const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
+  if(width<2.1||width>28)continue
+  const ux=dx/width,uz=dz/width,nx=sign*uz,nz=-sign*ux,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
+  const road=findRoad(model,x,z,{radius:38,paved:true,elevation:0})
+  if(!road||Math.abs(road.y)>.60||!street.test(road.road.f.highway)||road.road.f.access==='private')continue
+  const rx=road.x-x,rz=road.z-z,front=rx*nx+rz*nz
+  if(front<road.width*.5+.10||front<.55*road.dist)continue
+  const half=Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
+  const at=(u,d)=>[x+u*ux-d*nx,z+u*uz-d*nz]
+  const inner=[at(-half,depth+.035),at(half,depth+.035)]
+  if(!inner.every(v=>p.every((q,k)=>sign*cross(q,p[(k+1)%p.length],v)>.012)))continue
+  const rdx=rx/road.dist,rdz=rz/road.dist,stop=road.dist-road.width*.5
+  const left=at(-half-.09,-.02),right=at(half+.09,-.02)
+  const corridor=[inner[0],inner[1],right,[right[0]+rdx*stop,right[1]+rdz*stop],[left[0]+rdx*stop,left[1]+rdz*stop],left]
+  if(!corridorIsClear(model,o,corridor))continue
+  const score=road.dist*.16+Math.abs(width-6)*.09+(1-front/road.dist)*2
+  if(!best||score<best.score-1e-9||Math.abs(score-best.score)<=1e-9&&(x<best.x||x===best.x&&z<best.z)){
+   best={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x,z,levels:clamp(Math.round(levels),1,5),score,road:road.road.id,mode:'style-estimate'}
+  }
+ }
+ return best
+}
+
+export function writeInsetWall(mesh,s,material){
+ if(!s||typeof mesh?.vert!=='function'||!Array.isArray(mesh.i))return 0
+ const {min:lo,h:hi,half,depth,ux,uz,nx,nz,x,z,width,levels}=s
+ const glass=swatch('glass'),trim=swatch('concrete'),jamb=swatch('brick')
+ const depthAt=(u,y,d)=>[x+u*ux-d*nx,y,z+u*uz-d*nz]
+ const point=(u,v,d)=>[u,v,d]
+ function face(points,normal,mat){
+  const pos=points.map(v=>depthAt(...v)),[a,b,c]=pos,ax=b[0]-a[0],ay=b[1]-a[1],az=b[2]-a[2],bx=c[0]-a[0],by=c[1]-a[1],bz=c[2]-a[2]
+  let n=[az*by-ay*bz,ax*bz-az*bx,ay*bx-ax*by]
+  if(n[0]*normal[0]+n[1]*normal[1]+n[2]*normal[2]<0){pos.reverse();points=[...points].reverse();n=n.map(k=>-k)}
+  const m=Math.hypot(...n);if(m<1e-10)throw Error('Invalid inset patch')
+  const ix=pos.map((v,i)=>mesh.vert(...v,n[0]/m,n[1]/m,n[2]/m,mat,points[i][0],points[i][1],0,0))
+  if(ix.length===4)mesh.quad(...ix);else mesh.i.push(...ix)
+ }
+ const of=[nx,0,nz],l=-half,r=half,halfW=width/2,d=depth,rows=[],pitch=(hi-lo)/levels
+ for(let i=0;i<levels;i++){
+  const bottom=lo+pitch*(i+.28),top=lo+pitch*(i+.73)
+  rows.push(bottom,top)
+  const l0=point(l,bottom,0),r0=point(r,bottom,0),l1=point(l,top,0),r1=point(r,top,0),splay=.042
+  const bl=point(l+splay,bottom+splay,d),br=point(r-splay,bottom+splay,d),tl=point(l+splay,top-splay,d),tr=point(r-splay,top-splay,d)
+  face([l0,r0,br,bl],[0,1,0],trim);face([l1,tl,tr,r1],[0,-1,0],trim)
+  face([l0,bl,tl,l1],[ux,0,uz],jamb);face([r0,r1,tr,br],[-ux,0,-uz],jamb);face([bl,br,tr,tl],of,glass)
+  if(i)face([point(l,rows[i*2-1],0),point(r,rows[i*2-1],0),r0,l0],of,material)
+ }
+ const first=rows[0],last=rows.at(-1)
+ face([point(-halfW,lo,0),point(halfW,lo,0),point(r,first,0),point(l,first,0)],of,material)
+ face([point(l,last,0),point(r,last,0),point(halfW,hi,0),point(-halfW,hi,0)],of,material)
+ for(const side of [-1,1]){
+  const u=half*side,outer=halfW*side,p0=point(outer,lo,0)
+  for(let i=1;i<rows.length;i++)face([p0,point(u,rows[i-1],0),point(u,rows[i],0)],of,material)
+  face([p0,point(u,last,0),point(outer,hi,0)],of,material)
+ }
+ return levels
+}
+
+export function insetMesh(mesh,plan,onApplied){
+ if(!plan)return mesh
+ const target=Object.create(mesh)
+ target.wall=(a,b,lo,hi,mat,...rest)=>{
+  if(a===plan.a&&b===plan.b&&lo===plan.min&&hi===plan.h){const start=mesh.i.length,n=writeInsetWall(mesh,plan,mat);if(n)onApplied?.({id:plan.id,mode:plan.mode,openings:n,triangles:(mesh.i.length-start)/3})}
+  else mesh.wall(a,b,lo,hi,mat,...rest)
+ }
+ return target
+}

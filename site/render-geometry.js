@@ -43,7 +43,7 @@ function ribbon(m,p,width,y,mat,kind,misc){
  walkRoadSections(p,width,(i,a,b,v)=>{const lev=Array.isArray(y)?y[i]:y,cur=[m.vert(a[0],lev,a[1],0,1,0,mat,0,v,kind,misc),m.vert(b[0],lev,b[1],0,1,0,mat,1,v,kind,misc)];if(prev)m.quad(prev[0],prev[1],cur[1],cur[0]);prev=cur})
 }
 export function buildingMeasures(o){const {f}=o,min=clamp(+f.minHeight||0,0,240),tagged=+f.height,lev=+f.levels,ref=Number(o.art?.referenceLevels),preferred=Number(o.art?.preferredHeight),useReference=f.heightSource!=='height'&&!(lev>0)&&ref>0&&(f.heightSource==='type-estimate'||!f.heightSource||f.heightSource==='unknown'),ar=o.area,h=clamp(preferred>0?preferred:useReference?ref*3.1:tagged>0?tagged:lev>0?lev*3.1:3.4*(ar<36?1:ar<85?2:ar<160?3:4),min+.3,430),levels=clamp((useReference?ref:lev)||Math.round(h/3.25),1,150);return {min,h,levels,floor:(h-min)/levels}}
-export function geometry(group,mods,overrides,emitDetail,replaceBuilding){const meshes={main:new Mesh(),shadows:new Mesh(),props:new Mesh()};const m=meshes.main;
+export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorateWalls){const meshes={main:new Mesh(),shadows:new Mesh(),props:new Mesh()};const m=meshes.main;
  for(const o of group.features){const {rr,f,id}=o,r=rr[0];
   if(o.layer==='channels'){ribbon(m,r,({river:11,canal:4,stream:2.2,drain:1,ditch:1}[f.kind]||2),-.14,swatch('water'),5,1)}else if(o.layer==='roads'){
    if((f.tunnel&&f.tunnel!=='no')||Number(f.layer)<0)continue;
@@ -53,9 +53,12 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding){const 
     drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){
    const {min,h,floor}=buildingMeasures(o),mat=swatch(o.art?.wall||'plaster'),roof=swatch(o.art?.roof||'roof'),style=o.art?.cityMassing?13:o.art?.kind==='veranda'?9:['terrace','reference-office'].includes(o.art?.kind)?10:o.art?.kind==='utility'?11:o.art?.kind==='low-masonry'?12:o.art?.kind==='retail'?1:13;
-   if(!replaceBuilding?.(m,f)&&!(o.art?.cityMassing&&rr.length===1&&renderParapet(m,r,min,h,{wall:mat,roof,trim:swatch('concrete')},13,floor))){
-    for(let j=0;j<rr.length;j++){const p=rr[j],out=(polygonArea(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)m.wall(p[k],p[(k+1)%p.length],min,h,mat,style,floor,out)}
-    m.face(rr,h,roof,6)
+   if(!replaceBuilding?.(m,f)){
+    const walls=decorateWalls?.(m,o)??m
+    if(!(o.art?.cityMassing&&rr.length===1&&renderParapet(walls,r,min,h,{wall:mat,roof,trim:swatch('concrete')},13,floor))){
+     for(let j=0;j<rr.length;j++){const p=rr[j],out=(polygonArea(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)walls.wall(p[k],p[(k+1)%p.length],min,h,mat,style,floor,out)}
+     m.face(rr,h,roof,6)
+    }
    }
    const sm=meshes.shadows;const shadowMat=swatch('dark');const off=[h*.56,-h*.35];sm.face(rr.map(p=>p.map(([x,n])=>[x+off[0],n+off[1]])),.17,shadowMat,8);for(let k=0;k<r.length;k++){const a=r[k],b=r[(k+1)%r.length];const i=sm.v.length/11;for(const q of [a,b,[b[0]+off[0],b[1]+off[1]],[a[0]+off[0],a[1]+off[1]]])sm.vert(q[0],.17,q[1],0,1,0,shadowMat,0,0,8,0);sm.quad(i,i+1,i+2,i+3)}
   }else if(o.layer==='water')m.face(rr,-.12,swatch('water'),5);
