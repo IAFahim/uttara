@@ -1,0 +1,86 @@
+{
+  "baseCommit": "17009e26a333ccc877fdc388ec44c1a39fa24266",
+  "cellsSha256": "389cdc4c397c5ce64d233a85c16e0a2538926ff6bf425111100cc13bb231cb8e",
+  "worldSha256": "4a8905eb73d510743220a513326040977dbab321e04bd6e67b61910bc7154cdc",
+  "blockAuditSha256": "86fca86f6faabc43bb10a5bd7ddd7b919b162a3e2db320215951b88b66cea2a9",
+  "streetEvidenceSha256": "8ab5690aefe6dbc8e12bf18cc7e9dda2b930b19c89f5e53507aae232b328ca2c",
+  "summary": {
+    "cells": 1008,
+    "overlapCells": 801,
+    "anchorCells": 787,
+    "massReadyCells": 801,
+    "styleReadyCells": 84,
+    "anyFacadeCells": 725,
+    "exactReadyCells": 0,
+    "noFootprintCells": 207,
+    "roadWithoutFootprints": 83,
+    "records": 67067,
+    "osmFeatures": 67066,
+    "unnamed": 66821,
+    "classes": {
+      "photoPlaced": 2,
+      "modeledFacade": 32102,
+      "modeledParapetOnly": 29258,
+      "plainMass": 5705
+    },
+    "withParapet": 58369,
+    "withFacade": 32102,
+    "withEstimatedFacade": 28537,
+    "actualFacadeBoxes": 2465317,
+    "insetBuildings": 791,
+    "insetOpenings": 856,
+    "insetPanels": 1018,
+    "mainTriangles": 1714974,
+    "heightSources": {
+      "type-estimate": 66910,
+      "levels-estimate": 153,
+      "height": 4
+    },
+    "conflictingHeights": 3,
+    "placedIds": [
+      "w490287434",
+      "w875683196"
+    ],
+    "referenceFactsOnly": [
+      "w1040430990",
+      "w875683199"
+    ],
+    "linkedStudyOnly": [
+      "w1457692472"
+    ]
+  },
+  "row": {
+    "tile": [
+      -10,
+      -5
+    ],
+    "roads": 12,
+    "overlaps": 14,
+    "owned": 12,
+    "sourceOwners": 12,
+    "unnamedOwned": 11,
+    "anchored": {
+      "photoPlaced": 0,
+      "modeledFacade": 11,
+      "modeledParapetOnly": 0,
+      "plainMass": 1
+    },
+    "intersects": {
+      "photoPlaced": 0,
+      "modeledFacade": 13,
+      "modeledParapetOnly": 0,
+      "plainMass": 1
+    },
+    "heightSources": {
+      "type-estimate": 11,
+      "levels-estimate": 1
+    },
+    "examples": {
+      "plainMass": "w493743834",
+      "modeledFacade": "w493743842"
+    },
+    "geometry": "READY",
+    "style": "BLOCKED: modeled facade missing",
+    "individualFidelity": "BLOCKED: not individually verified from all sides"
+  }
+}

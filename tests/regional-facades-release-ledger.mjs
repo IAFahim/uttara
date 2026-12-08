@@ -5,8 +5,8 @@ import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const read=p=>JSON.parse(readFileSync(p))
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
-const replayPlan=read(new URL('regional-facades-release-baseline.json',import.meta.url))
-const file=process.argv[2]
+const [file,fixture='regional-facades-release-baseline.json',previous='dense-block-central-gaps-ledger.mjs']=process.argv.slice(2)
+const replayPlan=read(new URL(fixture,import.meta.url))
 const live=read((file==='-'?0:file)??new URL('../site/data/city-building-coverage.json',import.meta.url))
 const {beforeCellsSha256,afterCellsSha256,delta,changes}=replayPlan
 assert.equal(live.cells.length,1008)
@@ -33,7 +33,7 @@ for(const [key,value] of Object.entries(delta)){
  if(key==='classes')for(const [kind,n] of Object.entries(value))summary.classes[kind]-=n
  else summary[key]-=value
 }
-const legacy=spawnSync(process.execPath,[fileURLToPath(new URL('dense-block-central-gaps-ledger.mjs',import.meta.url)),'-'],{input:JSON.stringify({...live,cells:prior,summary}),stdio:['pipe','inherit','inherit']})
+const legacy=spawnSync(process.execPath,[fileURLToPath(new URL(previous,import.meta.url)),'-'],{input:JSON.stringify({...live,cells:prior,summary}),stdio:['pipe','inherit','inherit']})
 assert.ifError(legacy.error)
 assert.equal(legacy.status,0)
-console.log(`Exact regional ledger: ${changes.length} rows changed, ${closures} newly READY.`)
+console.log(`Exact release ledger: ${changes.length} rows changed, ${closures} newly READY.`)
