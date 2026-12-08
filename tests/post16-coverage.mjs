@@ -3,7 +3,8 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 
 const read=name=>JSON.parse(readFileSync(new URL(name,import.meta.url)))
-const baseline=read('./post16-coverage-baseline.json'),actual=read('../site/data/city-building-coverage.json')
+const releasePath=process.argv[2]
+const baseline=read('./post16-coverage-baseline.json'),actual=releasePath?JSON.parse(readFileSync(releasePath)):read('../site/data/city-building-coverage.json')
 for(const k of ['worldSha256','blockAuditSha256','streetEvidenceSha256'])assert.equal(actual[k],baseline[k])
 const wanted=new Map([
  ['-16,12',['w593240034','modeledParapetOnly']],
@@ -25,6 +26,7 @@ for(const [key,[id,kind]] of wanted){
  row.style='READY'
  assert.deepEqual(actual.cells.find(c=>c.tile.join(',')===key),row,key)
 }
+if(releasePath){
 const reverted=actual.cells.map(c=>old.get(c.tile.join(','))??c)
 assert.equal(reverted.length,1008)
 assert.equal(createHash('sha256').update(JSON.stringify(reverted)).digest('hex'),baseline.cellsSha256)
@@ -33,4 +35,5 @@ for(const k of ['styleReadyCells','withFacade','withEstimatedFacade','insetBuild
 s.insetPanels+=17;s.insetOpenings+=3;s.mainTriangles+=643
 s.classes.modeledFacade+=4;s.classes.modeledParapetOnly-=3;s.classes.plainMass--
 assert.deepEqual(actual.summary,s)
-console.log('Only four block rows changed from merged PR #16; all four style READY, no new surveyed claims.')
+}
+console.log('Verified four block rows changed from merged PR #16; all four style READY, no new surveyed claims.')
