@@ -1,0 +1,37 @@
+name: Road clearance
+
+on:
+  pull_request:
+    branches: [main, integration/v7]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  clearance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: IAFahim/uttara
+          ref: c0b8c1097c548704ac3cfc1333cf5331a578364b
+          path: road-reference
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install the independent geometry oracle
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uttara-road-oracle"
+          "$RUNNER_TEMP/uttara-road-oracle/bin/python" -m pip install --only-binary=:all: shapely==2.1.2
+      - name: Reject overlap, missing roads, and disconnected lanes
+        run: |
+          test "$(git -C road-reference rev-parse HEAD)" = c0b8c1097c548704ac3cfc1333cf5331a578364b
+          "$RUNNER_TEMP/uttara-road-oracle/bin/python" tests/rendered-road-clearance.py --self-test
+          "$RUNNER_TEMP/uttara-road-oracle/bin/python" tests/rendered-road-clearance.py --reference-site road-reference/site

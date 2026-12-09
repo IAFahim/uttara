@@ -5,7 +5,6 @@ import {gameCutWall,gameFootprintFor} from '../site/game-footprints.js'
 import {gameFootprintEstimates} from '../site/data/game-footprint-estimates.js'
 import {cityInsetWalls,cityProfile,emitCityFacades} from '../site/city-building.js'
 import {geometry,makeFeatures,polygonArea} from '../site/render-geometry.js'
-import {walkRoadSections} from '../site/road-junctions.js'
 import earcut from '../site/vendor/earcut.js'
 import {indexStreetEvidence} from '../site/street-evidence.js'
 
@@ -64,6 +63,9 @@ for(const a of candidates){
  assert.deepEqual(b.streetCorners,a.streetCorners)
  assert.deepEqual(b.profile,a.profile)
 }
+const historical=JSON.parse(readFileSync(new URL('./fixtures/c0b8-footprint-obstacles.json',import.meta.url)))
+assert.equal(historical.commit,'c0b8c1097c548704ac3cfc1333cf5331a578364b')
+assert.deepEqual(new Set(Object.keys(historical.tris)),ids)
 let receipts=[]
 const walls=cityInsetWalls(game,e.byBuilding,true,r=>receipts.push(r))
 for(const r of gameFootprintEstimates){
@@ -82,23 +84,24 @@ for(const r of gameFootprintEstimates){
  assert.ok(Math.abs(after.reduce((n,x)=>n+prior.reduce((s,y)=>s+overlap(x,y),0),0)-b.area)<1e-6,r.id)
  let repaired=false
  const nearby=[]
+ for(const [index,...xy] of historical.tris[r.id]){
+  const t=[[xy[0],xy[1]],[xy[2],xy[3]],[xy[4],xy[5]]],obstacle=historical.road[index]
+  assert.ok(source.registry.has(obstacle),obstacle)
+  nearby.push(t)
+  if(prior.some(v=>overlap(v,t)>1e-7))repaired=true
+  assert.ok(after.every(v=>overlap(v,t)<1e-7),r.id+' historical '+obstacle)
+  assert.ok(clearance(b.rr[0],t)>=.1-1e-6,r.id+' historical clearance '+obstacle)
+ }
  for(const o of candidates){
-  if(!touch(a.b,o.b,8)||o.f.tunnel&&o.f.tunnel!=='no'||Number(o.f.layer)<0)continue
-  const m=draw(o)
-  const tris=[]
-  for(let i=0;i<m.i.length;i+=3)tris.push(m.i.slice(i,i+3).map(j=>[m.v[j*11],-m.v[j*11+2]]))
-  if(r.method==='modeled-road clearance ribbon subtraction'&&o.layer==='roads'){
-   for(const path of new Set([o.rr[0],o.profile?.points||o.streetPath||o.rr[0]])){
-    let prev
-    walkRoadSections(path,o.width+.36,(_,a,b)=>{if(prev)tris.push([prev[0],prev[1],b],[prev[0],b,a]);prev=[a,b]})
-   }
-  }
-  for(const t of tris){
+  if(!touch(a.b,o.b,8+(o.width||0)*2)||o.f.tunnel&&o.f.tunnel!=='no'||Number(o.f.layer)<0)continue
+  const m=draw(game.registry.get(o.layer+':'+o.id))
+  for(let i=0;i<m.i.length;i+=3){
+   const t=m.i.slice(i,i+3).map(j=>[Math.fround(m.v[j*11]),-Math.fround(m.v[j*11+2])])
    if(Math.abs(polygonArea(t))<=1e-8||!touch(a.b,bb(t),.15))continue
    nearby.push(t)
-   if(prior.some(v=>overlap(v,t)>1e-7))repaired=true
-   assert.ok(after.every(v=>overlap(v,t)<1e-7),r.id+' '+o.id)
-   assert.ok(clearance(b.rr[0],t)>=.1-1e-6,r.id+' '+o.id)
+   assert.ok(after.every(v=>overlap(v,t)<1e-7),r.id+' live game '+o.id)
+   if(o.layer==='roads')assert.ok(prior.every(v=>overlap(v,t)<1e-7),r.id+' live source '+o.id)
+   assert.ok(clearance(b.rr[0],t)>=.1-1e-6,r.id+' live clearance '+o.id)
   }
  }
  assert.ok(repaired,r.id+' had no original obstacle contact')

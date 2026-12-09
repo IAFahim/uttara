@@ -45,23 +45,23 @@ function separates(a,b){
 }
 function intersectsTris(a,b){return a.some(s=>b.some(t=>!separates(s,t)&&!separates(t,s)))}
 const fan=r=>r.slice(2).map((v,i)=>[r[0],r[i+1],v])
-function obstacleIndex(groups,sourceBounds){
+function obstacleIndex(groups,sourceBounds,envelopeFor){
  const grid=new Map
  const put=(b,o,tris)=>{const row={b,o,tris};cells(b,k=>{let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(row)})}
  for(const g of groups)for(const o of g.features){
   if(g.layer==='buildings'||g.layer==='water'){put(sourceBounds?.get(o.id)||o.b||bounds(o.rr[0]),o);continue}
   if(g.layer!=='roads'||!ground(o.f))continue
   let prev
-  walkRoadSections(o.streetPath||o.rr[0],o.width,(_,a,b)=>{
-   if(prev){const r=[prev[0],prev[1],b,a];put(bounds(r),o,fan(r))}
-   prev=[a,b]
-  })
+  const visit=(_,a,b)=>{if(prev){const r=[prev[0],prev[1],b,a];put(bounds(r),o,fan(r))}prev=[a,b]}
+  const envelope=envelopeFor?.(o)
+  if(envelope)for(const s of envelope.slices)visit(null,s.l,s.r)
+  else walkRoadSections(o.streetPath||o.rr[0],o.width,visit)
  }
  return {put,has:(b,tris)=>{let hit=false;cells(b,k=>{if(hit)return;for(const p of grid.get(k)||[])if(overlap(b,p.b)&&(!p.tris||intersectsTris(tris,p.tris))){hit=true;break}});return hit}}
 }
 function arm(o,rev){
  const p=o.streetPath||o.rr[0],a=rev?p.at(-1):p[0],b=rev?p.at(-2):p[1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
- return {o,a,l,dir:Math.atan2(dz,dx),r:o.width/2,u:[dx/l,dz/l]}
+ return {o,a,rev,l,dir:Math.atan2(dz,dx),r:o.width/2,u:[dx/l,dz/l]}
 }
 function ringPair(a,b,angle){
  const p=a.a,center=(rr,t)=>[p[0]+rr*cos(t),p[1]+rr*sin(t)]
@@ -78,7 +78,7 @@ function ringPair(a,b,angle){
  const edge=Array.from({length:9},(_,i)=>{const t=i/8;return mix(mix(u,h,t),mix(h,v,t),t)})
  return [[h,...edge.slice(0,5)],[h,...edge.slice(4)]]
 }
-export function prepareStreetGeometry(groups,sourceBounds){
+export function prepareStreetGeometry(groups,sourceBounds,envelopeFor){
  const nodes=new Map
  for(const group of groups){if(group.layer!=='roads')continue
   for(const o of group.features){delete o.streetPath;delete o.streetCorners
@@ -86,14 +86,17 @@ export function prepareStreetGeometry(groups,sourceBounds){
    for(const [node,rev] of [[o.f.startNode,false],[o.f.endNode,true]])if(node!=null){let a=nodes.get(node);if(!a)nodes.set(node,a=[]);a.push(arm(o,rev))}
   }
  }
- const obstructed=obstacleIndex(groups,sourceBounds)
+ const obstructed=obstacleIndex(groups,sourceBounds,envelopeFor)
  for(const node of [...nodes.keys()].sort((a,b)=>a-b)){
   const arms=nodes.get(node)
   if(arms.length<2||arms.length>7||arms.some(a=>!street(a.o.f)||!a.l||!Number.isFinite(a.r)||a.r<=0||dist(a.a,arms[0].a)>1e-5))continue
   arms.sort((a,b)=>a.dir-b.dir||String(a.o.id).localeCompare(String(b.o.id)))
   const gaps=arms.map((a,i)=>(arms[(i+1)%arms.length].dir-a.dir+tau)%tau)
   if(gaps.some(g=>g<.25))continue
-  for(let i=0;i<arms.length;i++){const a=arms[i],b=arms[(i+1)%arms.length],rings=ringPair(a,b,gaps[i]);if(!rings)continue
+  for(let i=0;i<arms.length;i++){const a=arms[i],b=arms[(i+1)%arms.length]
+   const reach=(arm,left)=>{const q=arm.o.envelope?.slices;if(!q)return arm.r;const s=q.at(arm.rev?-1:0);return arm.r*((left!==arm.rev)?s.hi:-s.lo)}
+   const ar=reach(a,true),br=reach(b,false);if(ar<.1||br<.1)continue
+   const rings=ringPair({...a,r:ar},{...b,r:br},gaps[i]);if(!rings)continue
    const bound=bounds([...rings[0],...rings[1]]),tris=[...fan(rings[0]),...fan(rings[1])]
    if(obstructed.has(bound,tris))continue
    obstructed.put(bound,null,tris)

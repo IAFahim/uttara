@@ -26,11 +26,12 @@ export function pierAllowed(index,owner,pier){const {x,z,r,top}=pier,cap=pier.ca
  return true
 }
 export function prepareFlyovers(groups){const index=obstacleIndex(groups),views=[];for(const g of groups)if(g.layer==='roads')for(const o of g.features){if(!active(o.f)||!o.profile)continue;const style=namedStyles.get(o.f.name),width=o.width,motor=!/footway|path|cycleway|bridleway|pedestrian/.test(o.f.highway),deck=bridgeStations(o.profile.points,o.profile.y,width);if(!deck.length||!deck.some(s=>s.y>1.7))continue;
+  if(o.envelope)for(const [i,s] of o.envelope.slices.entries()){deck[i].offsetX=s.center[0]-s.c[0];deck[i].offsetZ=s.center[1]-s.c[1];deck[i].sx=(s.r[0]-s.center[0])*.988;deck[i].sz=(s.r[1]-s.center[1])*.988}
   const thickness=style?.thickness??(motor?clip(.425+width*.041,.52,1.10):.32),piers=[];
   if(style&&width>=5){const axis=deck.map(s=>[s.x,s.z]),span=style.span,tot=axis.slice(1).reduce((a,p,i)=>a+dsBetween(axis[i],p),0);let cursor=0,next=span*.57;for(let i=1;i<deck.length;i++){const a=deck[i-1],b=deck[i],len=dsBetween(axis[i-1],axis[i]);while(next<=cursor+len&&next<tot-8){const t=(next-cursor)/len,y=a.y+t*(b.y-a.y);next+=span;if(y<thickness+3.1)continue;const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,top=y-thickness,w=Math.min(style.width,width*.22),d=w*.98,capW=Math.min(width*.51,w*2.45),yaw=Math.atan2(b.x-a.x,b.z-a.z),r=Math.hypot(w,d)*.5+.36,capR=Math.hypot(capW,d*1.20)*.5+.24,p={x,z,top,w,d,yaw,r,capR,capW,label:style.type};if(pierAllowed(index,o,p))piers.push(p)}cursor+=len}}
   o.flyover={style:style?.type||'generic-deck',width,thickness,deck,piers,rail:motor?.66:.89};views.push(o)
  }return {views,index}}
-function vec(st,offset,dy){return [st.x+st.sx*offset,st.y+dy,st.z+st.sz*offset]}
+function vec(st,offset,dy){return [st.x+(st.offsetX||0)+st.sx*offset,st.y+dy,st.z+(st.offsetZ||0)+st.sz*offset]}
 function face(m,a,b,c,d,mat,normal){const [nx,ny,nz]=normal,first=m.v.length/11;for(const [x,y,z] of [a,b,c,d])m.vert(x,y,z,nx,ny,nz,mat,0,0,0,0);m.quad(first,first+1,first+2,first+3)}
 export function drawFlyover(m,o,swatch){if(!o.flyover)return false;const {deck,piers,thickness,width,rail,style}=o.flyover,cement=swatch('concrete'),underside=swatch('stone'),shoulder=swatch('paint'),steel=swatch('metal');
  for(let i=1;i<deck.length;i++){const a=deck[i-1],b=deck[i],da=-Math.min(thickness,Math.max(.08,a.y+.27)),db=-Math.min(thickness,Math.max(.08,b.y+.27)),ra=clip((a.y-.44)/1.36,0,1)*rail,rb=clip((b.y-.44)/1.36,0,1)*rail;
