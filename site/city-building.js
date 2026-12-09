@@ -1,8 +1,9 @@
+import {oppositeGameWallPlan,oppositeId} from './architecture-game-opposite-w502283581.js'
 import {hasEastNotchedEstimate,eastNotchedPlan} from './architecture-east-notches.js'
 import {octagon545Id,octagon545Plan} from './architecture-octagon-545.js'
 import {concaveNorthId,concaveNorthPlan} from './architecture-concave-north.js'
 import {hasInlandEstimate,inlandWallMesh,inlandWallPlan} from './architecture-inland-bd.js'
-import {hasDenseBlockEstimate,denseBlockWalls} from './architecture-dense-block.js'
+import {hasDenseBlockEstimate,denseBlockWalls,denseBlockWallWithPlan} from './architecture-dense-block.js'
 import {sector18EastPlan,sector18EastWalls} from './architecture-sector18-east.js'
 import {ashuliaSubsectionId,ashuliaSubsectionPlan,ashuliaSubsectionWall} from './architecture-ashulia-subsection.js'
 import {sector18FlatPlan,sector18FlatWall} from './architecture-sector18-flat.js'
@@ -84,10 +85,16 @@ export function prepareCityInset(model,o,{context=true,shops}={}){
   return insetFront(model,o,{context,shops,priorParts})
 }
 
-export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true){
+export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true,gameOnly=false,streetEvidence){
   const neighborParts=(q,put,detailed)=>emitCityFacades(model,q,{context,shops:shops.get(q.id),detailed},put)
   return (mesh,o)=>{
     const evidence=shops.get(o.id)
+    if(gameOnly&&context&&targeted&&o.id===oppositeId&&(typeof targeted!=='function'||targeted(o.id))){
+      const priorParts=neighborParts(o,()=>{},true).parts
+      const projected=(q,put)=>{for(const detailed of [false,true])neighborParts(q,put,detailed)}
+      const game=oppositeGameWallPlan(model,o,{context,gameOnly,shops:evidence,priorParts,projected,streetEvidence})
+      if(game)return denseBlockWallWithPlan(mesh,game,onApplied)
+    }
     const generic=prepareCityInset(model,o,{context,shops:evidence})
     if(generic)return insetMesh(mesh,generic,onApplied)
     if(context&&targeted&&o.id===octagon545Id&&(typeof targeted!=='function'||targeted(o.id))){

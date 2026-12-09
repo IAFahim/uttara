@@ -70,13 +70,16 @@ jobs:
           node tools/check-architecture.mjs
           node tests/renderer-geometry.mjs
           node tests/game-footprint-estimates.mjs
-          node tools/game-footprint-status.mjs --verify
+          node tests/game-opposite-w502283581.mjs
+          node tests/game-facade-closure-3-n1.mjs
           node tests/renderer-street.mjs
           node tests/smuct-map.mjs
           node tests/uu-framing.mjs
           node tests/landmark-glb.mjs
           if [ -f tools/check-city-buildings.mjs ]; then node tools/check-city-buildings.mjs --verify site/data/city-building-coverage.json; fi
           node tools/block-status-text.mjs --verify
+          node tools/check-city-buildings.mjs --game --verify site/data/game-building-coverage.json
+          node tools/game-footprint-status.mjs --verify
           if [ -f tests/roof-massing.mjs ]; then node tests/roof-massing.mjs; fi
           if [ -f tests/city-frontage-union.mjs ]; then
             node tests/alternate-city-facade.mjs

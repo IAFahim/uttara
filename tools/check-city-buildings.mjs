@@ -98,9 +98,9 @@ function test(){
   assert.match(statuses({overlaps:1,intersects:{...counts(),modeledParapetOnly:1}}).style,/^BLOCKED/)
   assert.throws(()=>meshCheck({i:[1,2,9],v:Array(33).fill(0)},'invalid'));assert.throws(()=>boxCheck({x:NaN},'invalid'))
 }
-async function run(root,out,verify,lines){
+async function run(root,out,verify,lines,game){
   const src=p=>join(root,p),load=p=>import(pathToFileURL(src('site/'+p)).href)
-  const inputs=['game-footprints.js','data/game-footprint-estimates.js','city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','architecture-inset-bd.js','architecture-baunia-long.js','architecture-small-wall-bd.js','architecture-dense-block.js','architecture-priority-11-12-recovery.js','data/dense-block-priority-11-12-recovery.js','architecture-central-11-notch.js','architecture-east-notches.js','architecture-octagon-545.js','architecture-inland-bd.js','architecture-concave-north.js','data/dense-block-15-6.js','data/dense-block-15-5.js','data/dense-block-15-4.js','data/dense-block-16-4.js','data/dense-block-16-5.js','data/dense-block-5-9.js','data/dense-block-6-9.js','data/dense-block-4-9.js','data/dense-block-17-5.js','data/dense-block-5-8.js','data/dense-block-16-6.js','data/dense-block-18-5.js','data/dense-block-west-one.js','data/onegap-south.js','data/dense-block-twin-spans.js','data/dense-block-central-gaps.js','data/dense-block-northwest-gaps.js','data/dense-block-northwest-connect.js','data/dense-block-sw-lowgaps.js','data/dense-block-east-affordable.js','data/dense-block-northwest-closure.js','data/dense-block-east-extended.js','data/dense-block-sw-courtyards.js','data/dense-block-central-strip.js','data/dense-block-northwest-kernel.js','data/dense-block-far-east.js','data/dense-block-sw-pair.js','data/dense-block-central-two.js','data/dense-block-sw-corners.js','data/dense-block-17-7.js','data/dense-block-largest-south.js','data/dense-block-largest-south-rest.js','data/dense-block-largest-south-tail.js','data/dense-block-largest-south-odd.js','data/dense-block-largest-south-precise.js','data/dense-block-priority-2m2.js','data/dense-block-17-6.js','data/dense-block-3-n1.js','data/dense-block-4-n1.js','data/dense-block-priority-4-12.js','architecture-priority-4-12-exact.js','data/dense-block-priority-4-12-exact.js','data/dense-block-priority-11-12-east.js','data/dense-block-m11-m13.js','data/dense-block-m11-m13-followup.js','data/dense-block-2-n1.js','data/dense-block-18-7.js','data/dense-block-priority-11-12-west.js','data/dense-block-m17-m7.js','data/dense-block-priority-10-12.js','data/dense-block-2-n1-irregular.js','data/dense-block-6-8.js','architecture-ashulia-subsection.js','architecture-sector18-flat.js','architecture-sector18-east.js','landmarks/sector18-community.js','data/inset-static-64.js','data/inset-static-192.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
+  const inputs=['architecture-game-opposite-w502283581.js','game-footprints.js','data/game-footprint-estimates.js','city-building.js','render-geometry.js','renderer.js','architecture.js','architecture-residential-bd.js','architecture-shallow-bd.js','architecture-sparse-cells.js','architecture-inset-bd.js','architecture-baunia-long.js','architecture-small-wall-bd.js','architecture-dense-block.js','architecture-priority-11-12-recovery.js','data/dense-block-priority-11-12-recovery.js','architecture-central-11-notch.js','architecture-east-notches.js','architecture-octagon-545.js','architecture-inland-bd.js','architecture-concave-north.js','data/dense-block-15-6.js','data/dense-block-15-5.js','data/dense-block-15-4.js','data/dense-block-16-4.js','data/dense-block-16-5.js','data/dense-block-5-9.js','data/dense-block-6-9.js','data/dense-block-4-9.js','data/dense-block-17-5.js','data/dense-block-5-8.js','data/dense-block-16-6.js','data/dense-block-18-5.js','data/dense-block-west-one.js','data/onegap-south.js','data/dense-block-twin-spans.js','data/dense-block-central-gaps.js','data/dense-block-northwest-gaps.js','data/dense-block-northwest-connect.js','data/dense-block-sw-lowgaps.js','data/dense-block-east-affordable.js','data/dense-block-northwest-closure.js','data/dense-block-east-extended.js','data/dense-block-sw-courtyards.js','data/dense-block-central-strip.js','data/dense-block-northwest-kernel.js','data/dense-block-far-east.js','data/dense-block-sw-pair.js','data/dense-block-central-two.js','data/dense-block-sw-corners.js','data/dense-block-17-7.js','data/dense-block-largest-south.js','data/dense-block-largest-south-rest.js','data/dense-block-largest-south-tail.js','data/dense-block-largest-south-odd.js','data/dense-block-largest-south-precise.js','data/dense-block-priority-2m2.js','data/dense-block-17-6.js','data/dense-block-3-n1.js','data/dense-block-4-n1.js','data/dense-block-priority-4-12.js','architecture-priority-4-12-exact.js','data/dense-block-priority-4-12-exact.js','data/dense-block-priority-11-12-east.js','data/dense-block-m11-m13.js','data/dense-block-m11-m13-followup.js','data/dense-block-2-n1.js','data/dense-block-18-7.js','data/dense-block-priority-11-12-west.js','data/dense-block-m17-m7.js','data/dense-block-priority-10-12.js','data/dense-block-2-n1-irregular.js','data/dense-block-6-8.js','architecture-ashulia-subsection.js','architecture-sector18-flat.js','architecture-sector18-east.js','landmarks/sector18-community.js','data/inset-static-64.js','data/inset-static-192.js','data/sparse-cell-frontages.js','city-facade-alternate.js','roof-massing.js','facade-placement.js','modules.js','shopfronts.js','street-evidence.js','landmarks/smuct.js','iubat-study.js','uu-study/model.js','vendor/earcut.js','road-junctions.js','flyover.js']
   const inputFingerprints=()=>Object.fromEntries(inputs.map(f=>[f,digest(readFileSync(src('site/'+f)))]))
   const inputHashes=inputFingerprints()
   const {makeFeatures,buildingMeasures,geometry}=await load('render-geometry.js')
@@ -112,7 +112,8 @@ async function run(root,out,verify,lines){
   need(digest(wb)===audit.worldSha256&&audit.regionalSourceSha256===world.metadata.regionalInputSha256,'stale map/source audit')
   const eb=readFileSync(src('site/data/street-evidence.json')),evidence=indexStreetEvidence(JSON.parse(eb),world)
   need(evidence,'invalid street evidence')
-  const model=makeFeatures(world,(f,c)=>cityProfile(f,c,true)),size=audit.cellSizeM,sourceIds=new Set(),seen=new Set(),cells=new Map()
+  const {gameFootprintFor}=await load('game-footprints.js')
+  const model=makeFeatures(world,(f,c)=>cityProfile(f,c,true),game?gameFootprintFor:undefined),size=audit.cellSizeM,sourceIds=new Set(),seen=new Set(),cells=new Map()
   const s={cells:0,overlapCells:0,anchorCells:0,massReadyCells:0,styleReadyCells:0,anyFacadeCells:0,exactReadyCells:0,noFootprintCells:0,roadWithoutFootprints:0,records:0,osmFeatures:0,unnamed:0,classes:counts(),withParapet:0,withFacade:0,withEstimatedFacade:0,actualFacadeBoxes:0,insetBuildings:0,insetOpenings:0,insetPanels:0,mainTriangles:0,heightSources:{},conflictingHeights:0,placedIds:[],referenceFactsOnly:[],linkedStudyOnly:[]}
   for(const t of audit.tiles){
     const k=key(t.tile)
@@ -121,11 +122,11 @@ async function run(root,out,verify,lines){
   }
   const sorted=[...world.buildings].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),overrides=new Map()
   let inset
-  const walls=cityInsetWalls(model,evidence.byBuilding,true,r=>{need(!inset,r.id+': multiple inset receipts');inset=r})
+  const walls=cityInsetWalls(model,evidence.byBuilding,true,r=>{need(!inset,r.id+': multiple inset receipts');inset=r},true,Boolean(game),evidence)
   for(const f of sorted){
     const id=f.id,o=model.registry.get('buildings:'+id)
-    need(!seen.has(id)&&o?.f===f,id+': duplicate or missing render record');seen.add(id)
-    const rr=o.rr
+    need(!seen.has(id)&&(o?.source??o?.f)===f,id+': duplicate or missing render record');seen.add(id)
+    const rr=o.source?[f.pts,...(f.holes??[])]:o.rr
     need(rr.every(r=>r.length>=3&&r.every(p=>p.length===2&&p.every(Number.isFinite)))&&net(rr)>0,id+': invalid polygon')
     const a=anchor(rr),ak=key(idx(a,size)),c=cells.get(ak);need(c&&c.overlaps,id+': anchor outside an audited footprint cell')
     c.owned++;s.records++
@@ -158,11 +159,13 @@ async function run(root,out,verify,lines){
     s.mainTriangles+=shape.triangles;s.withParapet+=Number(hasDeck)
     const kind=iubat||smuct?'photoPlaced':(emitted||inset)?'modeledFacade':hasDeck?'modeledParapetOnly':'plainMass'
     s.classes[kind]++;c.anchored[kind]++
-    const left=idx(o.b.slice(0,2),size),right=idx(o.b.slice(2),size)
+    const box=o.source?[Math.min(...rr[0].map(p=>p[0])),Math.min(...rr[0].map(p=>p[1])),Math.max(...rr[0].map(p=>p[0])),Math.max(...rr[0].map(p=>p[1]))]:o.b
+    const left=idx(box.slice(0,2),size),right=idx(box.slice(2),size)
     let hit=false
     for(let i=left[0];i<=right[0];i++)for(let j=left[1];j<=right[1];j++){
       const cell=cells.get(key([i,j]));if(!cell)continue
       if(intersection(rr,cell.bounds)<=1e-7)continue
+      if(o.source)need(intersection(o.rr,cell.bounds)>1e-7,id+': game cut lost a mapped cell')
       cell.intersects[kind]++;cell.examples[kind]??=id;if(cell===c)hit=true
     }
     need(hit,id+': anchor has no area overlap')
@@ -177,7 +180,7 @@ async function run(root,out,verify,lines){
   need(s.records===world.metadata.counts.buildings&&s.osmFeatures===audit.summary.sourceFootprintFeatures&&s.overlapCells===audit.summary.tilesWithFootprints&&s.cells===audit.summary.tiles,'source reconciliation failed')
   need(table.reduce((n,c)=>n+c.sourceOwners,0)===s.osmFeatures,'OSM feature owner count mismatch')
   assert.deepEqual(inputFingerprints(),inputHashes,'renderer changed while auditing; rerun on a fixed tree')
-  const report={auditScriptSha256:digest(readFileSync(fileURLToPath(import.meta.url))),inputHashes,schema:'uttara-city-building-coverage-v1',source:world.metadata.attribution,license:world.metadata.license,snapshot:world.metadata.sourceTimestamp,worldSha256:digest(wb),blockAuditSha256:digest(ab),streetEvidenceSha256:digest(eb),cellSizeM:size,scope:audit.scope,summary:s,cells:table}
+  const report={auditScriptSha256:digest(readFileSync(fileURLToPath(import.meta.url))),inputHashes,schema:game?'uttara-game-building-coverage-v1':'uttara-city-building-coverage-v1',source:world.metadata.attribution,license:world.metadata.license,snapshot:world.metadata.sourceTimestamp,worldSha256:digest(wb),blockAuditSha256:digest(ab),streetEvidenceSha256:digest(eb),cellSizeM:size,scope:audit.scope,summary:s,cells:table}
   const payload=JSON.stringify(report)+'\n'
   if(verify)need(readFileSync(verify,'utf8')===payload,'stale city coverage ledger: regenerate --out '+verify)
   if(out)writeFileSync(out,payload)
@@ -187,12 +190,12 @@ async function run(root,out,verify,lines){
 try{
   const opts={},args=process.argv.slice(2)
   for(let i=0;i<args.length;i++){
-    const k=args[i];need(['--repo','--out','--verify','--lines','--self-test'].includes(k)&&!(k in opts),'unknown or duplicate option: '+k)
-    if(k==='--lines'||k==='--self-test')opts[k]=true
+    const k=args[i];need(['--repo','--out','--verify','--lines','--self-test','--game'].includes(k)&&!(k in opts),'unknown or duplicate option: '+k)
+    if(k==='--lines'||k==='--self-test'||k==='--game')opts[k]=true
     else {need(args[i+1]&&!args[i+1].startsWith('--'),'missing value: '+k);opts[k]=args[++i]}
   }
   need(!(opts['--out']&&opts['--verify']),'choose --out or --verify, not both')
   test()
   if(opts['--self-test'])console.log('city coverage invariants passed')
-  else await run(resolve(opts['--repo']||fileURLToPath(new URL('..',import.meta.url))),opts['--out'],opts['--verify'],opts['--lines'])
+  else await run(resolve(opts['--repo']||fileURLToPath(new URL('..',import.meta.url))),opts['--out'],opts['--verify'],opts['--lines'],opts['--game'])
 }catch(e){console.error(e.message);process.exitCode=1}
