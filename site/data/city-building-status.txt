@@ -2,7 +2,7 @@ Uttara building façade status · 1008 map cells
 READY means every overlapping mapped footprint has a modeled façade or placed study, not a surveyed replica.
 BLOCKED means some mapped footprints still lack a façade, or no footprints are mapped in that cell.
 A footprint crossing a boundary is counted in every cell it overlaps.
-READY 175 | BLOCKED 626 incomplete occupied + 207 without mapped footprints
+READY 176 | BLOCKED 625 incomplete occupied + 207 without mapped footprints
 
 BLOCKED [-18,-14] | no mapped building footprints
 BLOCKED [-18,-13] | no mapped building footprints
@@ -730,8 +730,8 @@ BLOCKED [7,8] | 57/263 modeled; 206 missing
 BLOCKED [7,9] | 43/197 modeled; 154 missing
 BLOCKED [7,10] | 6/54 modeled; 48 missing
 BLOCKED [7,11] | 2/12 modeled; 10 missing
-BLOCKED [7,12] | 1/14 modeled; 13 missing
-BLOCKED [7,13] | 19/33 modeled; 14 missing
+BLOCKED [7,12] | 2/14 modeled; 12 missing
+BLOCKED [7,13] | 20/33 modeled; 13 missing
 BLOCKED [8,-14] | 1/2 modeled; 1 missing
 BLOCKED [8,-13] | 2/6 modeled; 4 missing
 BLOCKED [8,-12] | no mapped building footprints
@@ -758,8 +758,8 @@ BLOCKED [8,8] | 36/107 modeled; 71 missing
 BLOCKED [8,9] | 25/135 modeled; 110 missing
 BLOCKED [8,10] | 16/124 modeled; 108 missing
 BLOCKED [8,11] | 2/42 modeled; 40 missing
-BLOCKED [8,12] | 0/19 modeled; 19 missing
-BLOCKED [8,13] | 8/15 modeled; 7 missing
+BLOCKED [8,12] | 2/19 modeled; 17 missing
+READY [8,13] | 15/15 modeled
 BLOCKED [9,-14] | no mapped building footprints
 READY [9,-13] | 4/4 modeled
 BLOCKED [9,-12] | no mapped building footprints
@@ -786,8 +786,8 @@ BLOCKED [9,8] | 39/192 modeled; 153 missing
 BLOCKED [9,9] | 56/305 modeled; 249 missing
 BLOCKED [9,10] | 70/358 modeled; 288 missing
 BLOCKED [9,11] | 84/283 modeled; 199 missing
-BLOCKED [9,12] | 115/264 modeled; 149 missing
-BLOCKED [9,13] | 28/63 modeled; 35 missing
+BLOCKED [9,12] | 116/264 modeled; 148 missing
+BLOCKED [9,13] | 29/63 modeled; 34 missing
 BLOCKED [10,-14] | no mapped building footprints
 BLOCKED [10,-13] | no mapped building footprints
 BLOCKED [10,-12] | no mapped building footprints
