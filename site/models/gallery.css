@@ -1,0 +1,22 @@
+:root{color-scheme:light;font:100%/1.45 system-ui,sans-serif;color:#222d26;background:#f6f4eb}
+*{box-sizing:border-box}
+body{margin:0}main{max-width:84rem;margin:auto;padding:0 clamp(.75rem,3vw,3rem) 2.5rem}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #adc0ad;min-height:3rem}
+a{color:#235c47;text-underline-offset:.19em}a:hover,summary:hover{color:#0f3d2c}
+header span{font-size:1.3rem}a:focus-visible,summary:focus-visible{outline:3px solid #096b4b;outline-offset:3px}
+.kicker,.meta{font-weight:700;letter-spacing:.085em;text-transform:uppercase}
+.kicker{margin:1.4rem 0 .25rem;font-size:.74rem;color:#35634b}
+h1{font:600 clamp(2.3rem,5.2vw,4.2rem)/1.04 Georgia,serif;letter-spacing:-.045em;margin:0}
+.intro{margin:.65rem 0 1.3rem;max-width:56rem;color:#425048}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem}
+article{border:1px solid #b7c4b7;border-radius:.45rem;overflow:hidden;background:#fffef8;align-self:start;min-width:0}
+article img{display:block;width:100%;height:auto;aspect-ratio:20/13;background:#d8e1dc}
+.info{padding:.75rem .9rem .1rem}.meta{font-size:.64rem;color:#47644f;margin:0}.meta span{padding-right:.4rem;border-right:1px solid #acb9ac;margin-right:.35rem;font-variant-numeric:tabular-nums}
+h2{font:600 clamp(1.04rem,1.7vw,1.48rem)/1.15 Georgia,serif;margin:.35rem 0 .2rem}
+summary{color:#235c47;font-size:.86rem;cursor:pointer;padding:.65rem 0;min-height:2.6rem}
+h3{font-size:.98rem;line-height:1.25;margin:.1rem 0}details p{font-size:.86rem;color:#3a453c;margin:.4rem 0 .75rem}
+footer{max-width:66rem;border-top:1px solid #b7c4b7;margin-top:1.4rem;padding-top:.85rem;font-size:.84rem;color:#435047}
+@media(max-width:58rem){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:42rem){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}.info{padding:.55rem .55rem 0}.meta{font-size:.6rem;letter-spacing:.035em}summary{min-height:2.75rem}.intro{font-size:.95rem}}
+@media(max-width:20rem){.grid{grid-template-columns:1fr}}
+.view{position:relative;display:block}.view>span{position:absolute;right:.4rem;bottom:.4rem;color:#fff;background:#172e24de;padding:.15rem .38rem;font-size:.64rem;font-weight:650;border-radius:.2rem}.sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.view:focus-visible{outline-offset:-3px}
