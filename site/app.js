@@ -159,6 +159,12 @@ function mountPainter(){
     for(const q of buttons)q.setAttribute('aria-pressed',String(q===button))
     summary(button.textContent+' selected')
   })
+  $('painterNextBlock').addEventListener('click',()=>{
+    const view=ctl.painter.nextBlock()
+    if(!view)return
+    ctl.redrawPainter();ctl.canvas.focus({preventScroll:true})
+    summary('Block '+view.index+' of '+view.total+' focused')
+  })
   let active=null
   const paint=e=>{
     const cell=ctl.painterAt(e)

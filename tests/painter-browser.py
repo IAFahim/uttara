@@ -91,6 +91,12 @@ with TemporaryDirectory(prefix='uttara-real-ui-') as tmp, (out / 'driver.log').o
                 wd(sid+'/element/'+element('#world canvas')+'/value', {'text':'\ue007','value':['\ue007']})
                 wait(lambda: js("return document.querySelector('#painterStatus').textContent.includes('Painted apartment')"), 'Apartment brush did not apply')
                 shots('after-edit-swatches')
+                click('#painterNextBlock')
+                wait(lambda: js("return document.querySelector('#painterStatus').textContent.includes('Block 2 of 2')"), 'Keyboard focus cannot reach the second block')
+                assert js("return document.activeElement===document.querySelector('#world canvas')")
+                click('[data-painter-brush="residence"]')
+                wd(sid+'/element/'+element('#world canvas')+'/value', {'text':'\ue007','value':['\ue007']})
+                wait(lambda: js("return document.querySelector('#painterStatus').textContent.includes('Painted residence')"), 'Keyboard did not paint in the second block')
                 click('[data-painter-brush="clear"]')
                 left,top,width,height=js("const r=document.querySelector('#world canvas').getBoundingClientRect();return [r.x,r.y,r.width,r.height]")
                 x,y=left+.38*width,top+.50*height

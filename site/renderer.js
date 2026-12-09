@@ -10,6 +10,7 @@ import {program,loadPalette} from './render-program.js';
 import {buildPainterGrid,PAINTER_AERIAL_CENTER,PAINTER_ROAD_ANCHOR} from './painter-grid.js'
 import {emitPainterCell,painterCellHeights} from './painter-pieces.js'
 import {createPainter} from './painter-state.js'
+import {painterHit} from './painter-pick.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
 const LIGHTS={
  day:{fog:[.78,.83,.80],sun:[-.54,.76,.36],sunColor:[1,.98,.89],sky:'linear-gradient(#72a4bb,#bee1e2 56%,#e3d4b5 80%,#bdc0a2)',night:0,haze:.000083,shade:.17},
@@ -35,7 +36,7 @@ export async function createUttaraRenderer(canvas,options){
   if(o.b[0]>PAINTER_AERIAL_CENTER[0]+85||o.b[2]<PAINTER_AERIAL_CENTER[0]-85||o.b[1]>PAINTER_AERIAL_CENTER[1]+45||o.b[3]<PAINTER_AERIAL_CENTER[1]-45)return false
   return !!painter.at([o.cx,o.cn])||o.rr[0].some(p=>painter.at(p))
  }
- let painterSurface,painterDirty=true,painterEdit=false
+ let painterSurface,pickPainted,painterDirty=true,painterEdit=false
  const painter=createPainter(painterCells,()=>{painterDirty=true;invalidate()}),painterEdges=new Map(),painterNeighbors=new Map();
  for(const c of painterCells){
   const neighbors=Array(4).fill(null);painterNeighbors.set(c.id,neighbors);
@@ -69,10 +70,12 @@ export async function createUttaraRenderer(canvas,options){
   const geometry=new Mesh()
   const marks=new Map(painterCells.map(c=>[c.id,painter.getMarks(c)]))
   const heights=new Map(painterCells.map(c=>[c.id,painterCellHeights(c,marks.get(c.id))]))
-  const guides=new Map(),focused=painter.focused()?.id
+  const guides=new Map(),pickParts=[],focused=painter.focused()?.id
   for(const c of painterCells){
    const neighbors=painterNeighbors.get(c.id),frontEdges=neighbors.flatMap((v,i)=>v?[]:[i])
+   const start=geometry.i.length
    emitPainterCell(geometry,c,marks.get(c.id),{frontEdges,neighbors:neighbors.map(v=>v?heights.get(v.id):null)})
+   pickParts.push({cell:c,start,end:geometry.i.length})
    const highlighted=focused===c.id
    if(!painterEdit||!highlighted&&marks.get(c.id).some(Boolean))continue
    for(let i=0;i<4;i++){
@@ -80,6 +83,7 @@ export async function createUttaraRenderer(canvas,options){
     if(highlighted||!guides.has(key))guides.set(key,{a:c.corners[i],b:c.corners[j],highlighted})
    }
   }
+  pickPainted=painterEdit?painterHit(geometry,pickParts):null
   for(const {a:[x,z],b:[a,b],highlighted} of guides.values()){
    geometry.box({x:(x+a)*.5,z:(z+b)*.5,y:.30,w:Math.hypot(a-x,b-z),d:.14,h:.12,yaw:-Math.atan2(b-z,a-x),swatch:swatch(highlighted?'light':'stone')})
   }
@@ -138,7 +142,7 @@ export async function createUttaraRenderer(canvas,options){
  if(pass===2){gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.stencilMask(2);gl.stencilFunc(gl.NOTEQUAL,2,2);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)}
  for(const s of visible){if((s.kind==='shadow')!==(pass===2))continue;for(const q of s.gpu){gl.bindBuffer(gl.ARRAY_BUFFER,q.vb);for(const [name,size,offset,type,norm,def] of [['Position',3,0,gl.FLOAT,false,0],['Normal',3,12,gl.BYTE,true,0],['Mat',1,15,gl.UNSIGNED_BYTE,false,0],['Local',2,16,gl.FLOAT,false,0],['Kind',1,24,gl.UNSIGNED_BYTE,false,8],['Misc',1,26,gl.UNSIGNED_SHORT,false,0]]){const loc=at[name];if(loc<0)continue;if(q.shadow&&name!=='Position'){gl.disableVertexAttribArray(loc);gl.vertexAttrib1f(loc,def)}else{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,norm,q.shadow?12:28,offset)}}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,q.ib);gl.drawElements(gl.TRIANGLES,q.count,q.type,0);stats.drawCalls++}}}
  gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.stencilMask(255);options.onView?.(getPose());if(fw||sd)invalidate()}
- function groundPoint(e){camera();const box=canvas.getBoundingClientRect(),sx=((e.clientX-box.left)/box.width*2-1)*lens*aspect,sy=(1-(e.clientY-box.top)/box.height*2)*lens,ray=fwd.map((v,i)=>v+sx*right[i]+sy*up[i]);if(ray[1]>=-.001)return null;const t=-eye[1]/ray[1];return [eye[0]+ray[0]*t,-eye[2]-ray[2]*t,t]}
+ function groundPoint(e){camera();const box=canvas.getBoundingClientRect(),sx=((e.clientX-box.left)/box.width*2-1)*lens*aspect,sy=(1-(e.clientY-box.top)/box.height*2)*lens,ray=fwd.map((v,i)=>v+sx*right[i]+sy*up[i]);if(ray[1]>=-.001)return null;const t=-eye[1]/ray[1];return [eye[0]+ray[0]*t,-eye[2]-ray[2]*t,t,ray]}
  function pick(e){const q=groundPoint(e);if(!q)return null;const target=nearestFeature(model,q[0],q[1],clamp(q[2]*.009,5,70));return target&&!replaced.has(target.id)?target:null}
  function reset(){mode='orbit';x=cx;n=cn;heading=.15;pitch=.98;const side=(x1-x0)/Math.max(.55,aspect),deep=(n1-n0)*.94;distance=clamp(Math.max(side,deep)/(2*tan)*1.20,35,span*3.8);invalidate()}
  function streetStart(tx,tn){const q=findRoad(model,tx,tn,{paved:true,radius:135})||findRoad(model,tx,tn,{paved:true,radius:430});if(q){
@@ -159,7 +163,7 @@ export async function createUttaraRenderer(canvas,options){
  const result={focus,street:streetStart,overview:reset,reset,resize,getPose,getView:getPose,stats,
   painter,canvas,painterCells,painterCenter:PAINTER_AERIAL_CENTER,painterRoad:PAINTER_ROAD_ANCHOR,
   setPainterEdit(value){painterEdit=!!value;keys.clear();painterDirty=true;if(painterEdit){mode='orbit';focus(...PAINTER_AERIAL_CENTER,{distance:145,pitch:1.22});canvas.style.cursor='crosshair'}else{canvas.style.cursor='grab';invalidate()}},
-  painterAt(e){const p=groundPoint(e);return p?painter.at(p.slice(0,2)):null},
+  painterAt(e){const p=groundPoint(e);return p?(pickPainted?.(eye,p[3],p[2])??painter.at(p.slice(0,2))):null},
   redrawPainter(){painterDirty=true;invalidate()},
   setMode(v){if(v==='street'&&mode!=='street')streetStart(x,n);else if(v==='orbit'&&mode!=='orbit'){mode='orbit';distance=260;pitch=.67;invalidate()}},
   setLayer(k,v){if(k in layers)layers[k]=!!v;invalidate()},setLighting(k){if(k==='sunset')k='gold';if(k in LIGHTS){light=k;invalidate()}},

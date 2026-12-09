@@ -44,6 +44,14 @@ export function createPainter(cells,onChange=()=>{}){
   focused:()=>byId.get(focused),
   at(p){return Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)?lookup(p):null},
   focus(id){if(!byId.has(id))return null;focused=id;return byId.get(id)},
+  nextBlock(){
+   if(!pilotBlocks.length)return null
+   const index=(pilotBlocks.indexOf(byId.get(focused)?.blockId)+1)%pilotBlocks.length
+   const cell=cells.find(c=>c.blockId===pilotBlocks[index])
+   if(!cell)return null
+   focused=cell.id
+   return {cell,index:index+1,total:pilotBlocks.length}
+  },
   step(dx,dz){
    const o=byId.get(focused);if(!o)return null
    const next=cells.find(c=>c.blockId===o.blockId&&c.row===o.row+dz&&c.col===o.col+dx)
