@@ -213,7 +213,7 @@ export async function createUttaraRenderer(canvas,options){
    if(surface){surface.actor={kind:'bird',phase:.25+i*.12,height:i*.67};streetSurfaces.push(surface)}
   }
  }
- add(document,'visibilitychange',()=>{if(!document.hidden)invalidate()})
+ if(typeof document.addEventListener==='function')add(document,'visibilitychange',()=>{if(!document.hidden)invalidate()})
  if(streetMotion?.addEventListener)add(streetMotion,'change',invalidate)
  const showStreet=()=>layers.props&&!painterEdit&&(mode==='street'||distance<200)&&
   Math.hypot(x-PAINTER_ROAD_ANCHOR[0],n-PAINTER_ROAD_ANCHOR[1])<140
@@ -229,7 +229,7 @@ export async function createUttaraRenderer(canvas,options){
  function render(now){frame=0;if(disposed||gl.isContextLost())return;for(const [k,fx] of motions)if(now-fx.started>=180){retire(fx.surface);motions.delete(k);if(!fx.remove)painterSurfaceDirty=true}if(painterDirty||painterSurfaceDirty)buildPainter();const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
  if(fw||sd){move(fw,sd,dt*(mode==='street'?(keys.has('shift')?13:4.8):Math.max(12,distance*.52))*(fw&&sd?inv:1));viewDirty=true}
  const trafficVisible=streetSurfaces.length>0&&showStreet()
- const trafficMoving=trafficVisible&&!document.hidden&&!streetMotion?.matches
+ const trafficMoving=trafficVisible&&!document.hidden&&streetMotion?.matches===false
  const nextStreetFrame=trafficVisible?(trafficMoving?Math.floor(now*.03):0):-1
  if(nextStreetFrame!==streetFrame){streetFrame=nextStreetFrame;viewDirty=true}
  if(!viewDirty){if(trafficMoving)frame=requestAnimationFrame(render);return}
