@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: '24'
       - name: Reject painted cells on actual asphalt
-        run: node --experimental-default-type=module tests/painter-roads.test.mjs
+        run: node tests/painter-roads.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
           receipt="$RUNNER_TEMP/painter-ledgers"
