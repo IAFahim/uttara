@@ -104,6 +104,21 @@ with TemporaryDirectory(prefix='uttara-real-ui-') as tmp, (out / 'driver.log').o
                     wd(sid+'/goog/cdp/execute',{'cmd':'Input.dispatchMouseEvent','params':{'type':event,'x':x+offset,'y':y,'button':button,'buttons':pressed,'clickCount':0 if event=='mouseMoved' else 1}})
                 wait(lambda: js("return document.querySelector('#painterStatus').textContent.includes('Painted clear')"), 'The actual drag did not clear any cell')
                 shots('after-edit-clear')
+                wd(sid+'/goog/cdp/execute',{'cmd':'Emulation.setDeviceMetricsOverride','params':{'width':390,'height':844,'deviceScaleFactor':1,'mobile':True}})
+                wd(sid+'/goog/cdp/execute',{'cmd':'Emulation.setTouchEmulationEnabled','params':{'enabled':True,'maxTouchPoints':2}})
+                wait(lambda: js("return innerWidth<=390"), 'Portrait viewport did not initialize')
+                click('[data-painter-brush="shop"]')
+                left,top,width,height=js("const r=document.querySelector('#world canvas').getBoundingClientRect();return [r.x,r.y,r.width,r.height]")
+                for side in (.29,.71):
+                    painted=False
+                    for ratio in (.48,.43,.53,.38):
+                        wd(sid+'/goog/cdp/execute',{'cmd':'Input.dispatchTouchEvent','params':{'type':'touchStart','touchPoints':[{'x':left+side*width,'y':top+ratio*height}]}})
+                        wd(sid+'/goog/cdp/execute',{'cmd':'Input.dispatchTouchEvent','params':{'type':'touchEnd','touchPoints':[]}})
+                        painted=js("return document.querySelector('#painterStatus').textContent.includes('Painted shop')")
+                        if painted: break
+                    assert painted, 'Portrait touch cannot paint both sides of the pilot'
+                    click('[data-painter-brush="shop"]')
+                shots('after-edit-portrait')
                 (out/'receipt.json').write_text(json.dumps({'scope':'actual Pages application; two complete road-bounded blocks in the Sector 3 pilot','before':'live baseline checkout e2c38359','shots':['before-live-aerial','after-aerial-45','after-street','after-edit-swatches','after-edit-clear']})+'\n')
             finally:
                 wd(sid, method='DELETE')

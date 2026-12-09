@@ -85,7 +85,7 @@ export async function createUttaraRenderer(canvas,options){
   }
   pickPainted=painterEdit?painterHit(geometry,pickParts):null
   for(const {a:[x,z],b:[a,b],highlighted} of guides.values()){
-   geometry.box({x:(x+a)*.5,z:(z+b)*.5,y:.30,w:Math.hypot(a-x,b-z),d:.14,h:.12,yaw:-Math.atan2(b-z,a-x),swatch:swatch(highlighted?'light':'stone')})
+   geometry.box({x:(x+a)*.5,z:(z+b)*.5,y:.30,w:Math.hypot(a-x,b-z),d:.14,h:.12,yaw:-Math.atan2(b-z,a-x),swatch:highlighted?'light':'stone'})
   }
   painterSurface=stage(geometry,'buildings',painterBounds,'main','sector3-painter')
  }

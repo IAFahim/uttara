@@ -125,6 +125,12 @@ function select(f,type=null) {
   $('surface').value=state.edits[id]??''
   drawMini()
 }
+function fitPainterEdit(){
+  const ctl=state.ctl,rect=ctl.canvas.getBoundingClientRect()
+  if(rect.width<1||rect.height<1)return
+  const aspect=rect.width/rect.height
+  ctl.focus?.(...ctl.painterCenter,{distance:Math.max(145,168/Math.max(.25,aspect)),pitch:1.22})
+}
 function setMode(mode) {
   if (!state.world || !['orbit','street','map','edit'].includes(mode)) return
   if (mode!=='map'&&!state.ctl) mode='map'
@@ -142,7 +148,7 @@ function setMode(mode) {
   else {
     state.ctl.resize?.()
     state.ctl.setPainterEdit?.(mode==='edit')
-    if(mode==='edit'){state.ctl.canvas.focus({preventScroll:true});return}
+    if(mode==='edit'){fitPainterEdit();state.ctl.canvas.focus({preventScroll:true});return}
     state.ctl.setMode?.(mode)
     if(from==='map'&&mode!=='map')state.ctl.focus?.(state.map.x,state.map.z,{street:mode==='street'})
     if(from==='edit'&&mode==='orbit')state.ctl.focus?.(...state.ctl.painterCenter,{distance:148,pitch:Math.PI/4})
@@ -214,7 +220,7 @@ function togglePanel(next) {
 }
 function reset() {
   if (!state.world) return
-  if(state.mode==='edit'){state.ctl?.setPainterEdit?.(true);return}
+  if(state.mode==='edit'){state.ctl?.setPainterEdit?.(true);fitPainterEdit();return}
   let [x,z,X,Z]=state.world.bounds
   state.map={x:(x+X)/2,z:(z+Z)/2,zoom:1}
   state.pose=null
@@ -430,7 +436,7 @@ $('exportEdits').addEventListener('click',()=>{
   const uri=URL.createObjectURL(new Blob([JSON.stringify({version:1,origin:state.world?.origin,surfaces:state.edits},null,2)],{type:'application/json'}))
   const a=document.createElement('a');a.href=uri;a.download='uttara-surface-overrides.json';a.click();setTimeout(()=>URL.revokeObjectURL(uri),600)
 })
-window.addEventListener('resize',()=>{drawMini();drawMain()})
+window.addEventListener('resize',()=>{if(state.mode==='edit'&&state.ctl)fitPainterEdit();drawMini();drawMain()})
 if(matchMedia('(max-width:680px)').matches)togglePanel(false)
 
 try{
