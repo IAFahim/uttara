@@ -1,0 +1,21 @@
+{
+  "policy": "uttara84-step1-unrelated-populated-physical-open-cap-v1",
+  "selectionHash": "00bf069faf4eb34b4b397abb76bdc2004e4fe6bcbb7c7594b1d27da1db5243de",
+  "roadId": "w1495361601:12074363237:13700407190",
+  "nodeId": 13700407190,
+  "physicalDeadEndCheck": "mapped ground degree one, no other emitted ground polygon within 7m of the cap",
+  "segmentLengthM": 63.88552264052399,
+  "capMetres": [
+    -170.9,
+    1153.0
+  ],
+  "distanceFromRoad10M": 4146.848587783258,
+  "domainRadiusM": 125,
+  "observationLimit": 24,
+  "observationRadiusM": 94,
+  "eligibleCaps": 445,
+  "minimumMappedCentroidsWithinWindow": 10,
+  "outcomeNotUsed": true,
+  "expectedInputRegistrySha256": "ed6ab2c9cbf1aa8054c2d14bfdc7a33b5c8671c012e519f57c0b629bf55be3af",
+  "fixtureFileSha256": "391d66e0bb15f3e9860792a09e822c7788c2a23d491bec1492a8b20eccbba539"
+}
