@@ -295,7 +295,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
      const next=(e+(edge===(edgeIndex(c,d)+1)%4?3:1))%4
      return !on(d.near[next],level)
     })
-    const side=coherentUpper&&!local[edge]&&!fronts.has(edge)&&!c.near[edge]?returnElevation(buildingSeed,edge):null
+    const side=coherentUpper&&!local[edge]&&!fronts.has(edge)?returnElevation(buildingSeed,edge):null
     const openings=side&&decorated?[]:null
     append(parts,{...group,face:'side',edge},()=>{
      for(let k=1;k<rings.length;k++){

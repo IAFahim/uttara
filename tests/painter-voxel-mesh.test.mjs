@@ -1,3 +1,6 @@
+import {readFileSync} from 'node:fs'
+import {buildPainterGrid} from '../site/painter-grid.js'
+import {createVoxelPainter} from '../site/painter-voxels.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,swatch} from '../site/render-geometry.js'
@@ -201,7 +204,7 @@ test('upper street balconies recess one bay without bending the entire floor',()
  assert.ok(Math.max(...depth)-Math.min(...depth)>.25,'balcony has lost the local recess')
 })
 
-test('an exposed apartment return has framed glazing and a narrow vent instead of duplicate windows',()=>{
+test('an exposed apartment return beside a vacant neighboring cell has framed glazing and a narrow vent',()=>{
  const set=[v('a',0,'apartment'),v('a',1,'apartment'),v('a',2,'apartment')]
  const frontEdges=new Map([['a',[0]]])
  const view=build(set,{facadeStreet:true,bangladesh:true,frontEdges})
@@ -209,7 +212,7 @@ test('an exposed apartment return has framed glazing and a narrow vent instead o
  const mat={glass:swatch('glass'),metal:swatch('metal'),stone:swatch('stone')}
  const materialIn=p=>new Set(Array.from({length:p.end-p.start},(_,i)=>view.mesh.v[view.mesh.i[p.start+i]*11+6]))
  for(let level=1;level<=2;level++){
-  const side=view.parts.find(p=>p.accessory&&p.face==='side'&&p.edge===3&&p.level===level)
+  const side=view.parts.find(p=>p.accessory&&p.face==='side'&&p.edge===1&&p.level===level)
   assert.ok(side,'side elevation lost its framed openings')
   const byMat=name=>Array.from({length:side.end-side.start},(_,i)=>side.start+i)
    .filter(i=>view.mesh.v[view.mesh.i[i]*11+6]===swatch(name)).map(i=>coord(view.mesh,i))
@@ -220,6 +223,22 @@ test('an exposed apartment return has framed glazing and a narrow vent instead o
   assert.ok(Math.abs(Math.min(...a)-Math.min(...b))>.35,'vent repeats the main window height')
   for(const id of Object.values(mat))assert.ok(materialIn(side).has(id))
  }
+ const filled=build([...set,v('b',1)],{facadeStreet:true,bangladesh:true,frontEdges})
+ assert.equal(filled.parts.some(p=>p.cellId==='a'&&p.accessory&&p.face==='side'&&p.edge===1&&p.level===1),false)
  const legacy=build(set,{facadeStreet:false,bangladesh:true,frontEdges})
- assert.equal(legacy.parts.some(p=>p.accessory&&p.face==='side'&&p.edge===3),false)
+ assert.equal(legacy.parts.some(p=>p.accessory&&p.face==='side'&&p.edge===1),false)
+})
+
+
+test('both shipped Road 6 starter blocks contain actual framed upper returns',()=>{
+ const world=JSON.parse(readFileSync(new URL('../site/data/world.json',import.meta.url),'utf8'))
+ const layout=buildPainterGrid(world)
+ assert.equal(new Set(layout.map(cell=>cell.blockId)).size,2)
+ const seed=createVoxelPainter(layout).entries()
+ const view=build(seed,{facadeStreet:true,bangladesh:true},layout)
+ const cellsById=new Map(layout.map(cell=>[cell.id,cell]))
+ const blocks=new Set(view.parts.filter(p=>
+  p.face==='side'&&p.accessory&&p.level>0&&!cellsById.get(p.cellId).frontEdges.includes(p.edge)
+ ).map(p=>cellsById.get(p.cellId).blockId))
+ assert.equal(blocks.size,2,'shipped Road 6 geometry never renders upper returns in both blocks')
 })
