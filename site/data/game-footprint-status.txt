@@ -1,13 +1,15 @@
 Uttara game-only footprint estimate ledger
 These 3D edits are not surveyed and do not change the source completeness ledger.
 Each estimate is counted once, under its review block.
-TOTAL 80 game footprint estimates | 30 checked wall inserts
+TOTAL 80 game footprint estimates | 31 checked wall inserts
 
-GAME READY 155 | SOURCE READY 154
+GAME READY 156 | SOURCE READY 154
 READY (game façade overlay only) [3,-1] | 222/222 mapped outlines covered
+READY (game façade overlay only) [6,-3] | 1/1 mapped outlines covered
 
 ESTIMATE [-11,-12] | 15 cut footprints | 0 checked wall inserts
 ESTIMATE [-4,-12] | 9 cut footprints | 0 checked wall inserts
 ESTIMATE [3,-1] | 15 cut footprints | 16 checked wall inserts
 ESTIMATE [4,-1] | 26 cut footprints | 14 checked wall inserts
 ESTIMATE [4,0] | 15 cut footprints | 0 checked wall inserts
+ESTIMATE [6,-3] | 0 cut footprints | 1 checked wall inserts
