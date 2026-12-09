@@ -18,9 +18,9 @@ function bound(p,axis,value,sign){
 function cut(p,lo,hi,near,far){
  return bound(bound(bound(bound(p,0,lo,1),0,hi,-1),1,near,1),1,far,-1)
 }
-export function localNotchStripAreas(r,edge,t,h,depth){
+export function localNotchStripAreas(r,edge,t,h,depth,outsideDepth=2){
  if(!Array.isArray(r)||r.length<3||!r.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||
-    !Number.isInteger(edge)||edge<0||edge>=r.length||!Number.isFinite(t+h+depth)||t<=0||t>=1||h<=0||depth<=0)return null
+    !Number.isInteger(edge)||edge<0||edge>=r.length||!Number.isFinite(t+h+depth+outsideDepth)||t<=0||t>=1||h<=0||depth<=0||outsideDepth<=0)return null
  const a=r[edge],b=r[(edge+1)%r.length],x=b[0]-a[0],z=b[1]-a[1],w=Math.hypot(x,z),s=Math.sign(polygonArea(r))
  if(!s||w<.1)return null
  const ux=x/w,uz=z/w,nx=uz*s,nz=-ux*s,u=t*w
@@ -29,7 +29,7 @@ export function localNotchStripAreas(r,edge,t,h,depth){
  let fill=0,inside=0,outside=0
  for(let j=0;j<tri.length;j+=3){
   const f=tri.slice(j,j+3).map(v=>projected[v])
-  fill+=area(f);inside+=area(cut(f,-h,h,-depth,0));outside+=area(cut(f,-h,h,0,2))
+  fill+=area(f);inside+=area(cut(f,-h,h,-depth,0));outside+=area(cut(f,-h,h,0,outsideDepth))
  }
  const footprint=area(projected),expected=2*h*depth
  return Math.abs(fill-footprint)<1e-8?{fill,footprint,inside,outside,expected,safe:Math.abs(inside-expected)<1e-8&&outside<1e-8}:null

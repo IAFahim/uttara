@@ -6,3 +6,9 @@ export function gameFootprintFor(f){
  return r&&f.osmId===r.id&&!f.holes?.length&&Array.isArray(f.pts)&&f.pts.length===r.original.length&&f.pts.every((p,i)=>Array.isArray(p)&&p.length===2&&p[0]===r.original[i][0]&&p[1]===r.original[i][1])?r:null
 }
 export const gameFacadePins=gameFootprintEstimates.filter(r=>r.wall).map(r=>[r.id,r.wall.edge,r.wall.t,0,r.result.flat().join(',')])
+export function gameCutWall(o){
+ const r=gameFootprintFor(o?.source),p=o?.rr?.[0]
+ return r?.wall?.localStrip===true&&r===o.gameFootprintEstimate&&r.id===o.id&&
+  o.f?.id===o.id&&o.f.osmId===o.id&&o.f.pts===r.result&&o.rr?.length===1&&Array.isArray(p)&&p.length===r.result.length&&
+  p.every((v,i)=>Array.isArray(v)&&v.length===2&&v[0]===r.result[i][0]&&v[1]===r.result[i][1])?r.wall:null
+}

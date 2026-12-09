@@ -1,7 +1,7 @@
-import {gameFacadePins} from './game-footprints.js'
+import {gameCutWall,gameFacadePins} from './game-footprints.js'
 import {denseBlockPriority11_12Recovery} from './data/dense-block-priority-11-12-recovery.js'
 import {priorityRecoveryPin,isPriorityRecoveryOutline,priorityRecoveryFits} from './architecture-priority-11-12-recovery.js'
-import {denseBlockCentralNotch,centralNotchId,matchingNotchOutline,centralNotchFits} from './architecture-central-11-notch.js'
+import {denseBlockCentralNotch,centralNotchId,matchingNotchOutline,centralNotchFits,localNotchStripAreas} from './architecture-central-11-notch.js'
 import {buildingMeasures,findRoad,geometry,polygonArea,swatch} from './render-geometry.js'
 import {insetFront,writeInsetWall} from './architecture-inset-bd.js'
 import {walkRoadSections} from './road-junctions.js'
@@ -61,7 +61,7 @@ const pins=new Map([...gameFacadePins,...denseBlockCentralNotch,...denseBlock15_
 const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553','w593328375','w593326851','w593327262'])
 function exactConcavePin(o){
  const id=o?.id,r=pins.get(id),count=id===centralNotchId?11:id==='w502043005'?10:concaveIds.has(id)?6:0
- return r&&count&&matchingNotchOutline(o.rr,count,r[4])?r:southwestNotchPin(o)||largestSouthOddPin(o)||priorityRecoveryPin(o)||block4N1OddPin(o)||priority4ExactPin(o)
+ return r&&(gameCutWall(o)||count&&matchingNotchOutline(o.rr,count,r[4]))?r:southwestNotchPin(o)||largestSouthOddPin(o)||priorityRecoveryPin(o)||block4N1OddPin(o)||priority4ExactPin(o)
 }
 export const hasDenseBlockEstimate=id=>pins.has(id)
 const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
@@ -135,7 +135,13 @@ export function inspectDenseWall(model,o,opt,edge,t,window=null){
  if(!Number.isFinite(half+u+width)||half<.58||window&&(window.a!==a||window.b!==b||t!==.5))return null
  const point=(i,d)=>[x+i*ux+d*nx,z+i*uz+d*nz]
  const inner=[point(-half-.10,-depth-.045),point(half+.10,-depth-.045)]
- if(o.id===centralNotchId){if(!centralNotchFits(o,edge,t,half,depth))return null}
+ const cut=gameCutWall(o)
+ if(cut){
+  const h=half+.28,d=depth+.045
+  if(!localNotchStripAreas(p,edge,t,h,d,2.18)?.safe||
+    !clear(model,o,[point(-h,-d),point(h,-d),point(h,2.18),point(-h,2.18)],opt.neighborParts))return null
+ }
+ else if(o.id===centralNotchId){if(!centralNotchFits(o,edge,t,half,depth))return null}
  else if(southwestNotchPin(o)){if(!southwestNotchFits(o,edge,t,half,depth))return null}
  else if(largestSouthOddPin(o)){if(!largestSouthOddFits(o,edge,t,half,depth))return null}
  else if(block4N1OddPin(o)){if(!block4N1OddFits(o,edge,t,half,depth))return null}

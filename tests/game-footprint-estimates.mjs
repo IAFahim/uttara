@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {gameFootprintFor} from '../site/game-footprints.js'
+import {gameCutWall,gameFootprintFor} from '../site/game-footprints.js'
 import {gameFootprintEstimates} from '../site/data/game-footprint-estimates.js'
 import {cityInsetWalls,cityProfile,emitCityFacades} from '../site/city-building.js'
 import {geometry,makeFeatures,polygonArea} from '../site/render-geometry.js'
@@ -102,6 +102,15 @@ for(const r of gameFootprintEstimates){
   const t=m.i.slice(i,i+3).map(j=>[Math.fround(m.v[j*11]),-Math.fround(m.v[j*11+2])])
   if(Math.abs(polygonArea(t))<=1e-9)continue
   assert.ok(nearby.every(v=>overlap(t,v)<1e-7),r.id+' projected rendered mesh crosses pavement')
+ }
+ if(r.wall?.localStrip){
+  assert.equal(gameCutWall(b),r.wall,r.id)
+  assert.equal(gameCutWall(a),null,r.id)
+  assert.equal(gameCutWall({...b,rr:undefined}),null,r.id)
+  assert.equal(gameCutWall({...b,rr:[b.rr[0].map((v,i)=>i?v:null)]}),null,r.id)
+  assert.equal(gameCutWall({...b,source:{...a.f,pts:a.f.pts.map(([x,z],i)=>i?[x,z]:[x+.0001,z])}}),null,r.id)
+  assert.equal(gameCutWall({...b,rr:[b.rr[0].map(([x,z],i)=>i?[x,z]:[x,z+.0001])]}),null,r.id)
+  assert.equal(gameCutWall({...b,gameFootprintEstimate:{...r}}),null,r.id)
  }
  if(r.wall)assert.ok(receipts.some(t=>t.id===r.id&&t.mode==='style-estimate'),r.id)
 }
