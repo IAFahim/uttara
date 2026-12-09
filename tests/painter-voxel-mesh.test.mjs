@@ -182,3 +182,21 @@ test('stacked apartment coats continue through buried seams and retain a real ro
   assert.ok(top.end>top.start)
  }
 })
+
+test('upper street balconies recess one bay without bending the entire floor',()=>{
+ const set=[v('a',0,'apartment'),v('a',1,'apartment'),v('a',2,'apartment')]
+ const options={facadeStreet:true,frontEdges:new Map([['a',[0]]])}
+ const view=build(set,options)
+ structural(view)
+ const [a,b]=cells[0].corners
+ const height=BASE+W+2.22, width=Math.hypot(b[0]-a[0],b[1]-a[1])
+ const span=view.parts.find(p=>p.edge===0&&p.level===1&&p.face==='side')
+ const depth=[]
+ for(let i=span.start;i<span.end;i++){
+  const p=coord(view.mesh,i)
+  if(Math.abs(p[1]-height)<1e-8&&p[0]>a[0]+width*.11&&p[0]<b[0]-width*.10)
+   depth.push(cross(a,b,p)/width)
+ }
+ assert.ok(depth.length>5)
+ assert.ok(Math.max(...depth)-Math.min(...depth)>.25,'balcony has lost the local recess')
+})

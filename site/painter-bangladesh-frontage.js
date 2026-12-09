@@ -22,6 +22,8 @@ function extrude(draw,front,back,face,edge){
  }
 }
 
+export const balconyRight=(seed,edge)=>((seed>>>3)+edge*3)%5>1
+
 export function emitBangladeshFrontage(draw,c,edge,level,kind,y,{street,seed,facadeStreet=false}){
  if(!street)return
  const a=c.corners[edge],b=c.corners[(edge+1)%4],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
@@ -60,7 +62,7 @@ export function emitBangladeshFrontage(draw,c,edge,level,kind,y,{street,seed,fac
  }
  if(level){
   const grill=variety(0),metal=['grille','bluegray','dark','grille','moss','dark'][grill]
-  const start=(grill&1)?.53:.14
+  const start=balconyRight(seed,edge)?.565:.125
   const l=facadeStreet?start:.15+(grill%2)*.023,r=facadeStreet?start+.32:.85-(grill%3)*.015,h=.85,H=(facadeStreet?1.57:1.79)+(grill%3)*.09
   rect(l-.009,H,r+.009,H+.08,.004,.036,metal)
   rect(l-.006,h,r+.006,h+.052,.006,.034,metal)
