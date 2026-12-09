@@ -103,6 +103,7 @@ function parts(o,emit){
  }
  return cache.get(o)
 }
+export {clear as denseWallCorridorClear}
 function clear(model,o,rect,neighborParts){
  if(polygonArea(rect)<0)rect.reverse()
  const xs=rect.map(p=>p[0]),zs=rect.map(p=>p[1]),bb=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]
