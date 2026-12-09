@@ -1,6 +1,8 @@
 import {renderParapet} from './roof-massing.js'
-import {reserveSource,reservePatches} from './data/road-clearance-reserve.js';
-import {footprintQuery,roadEnvelope,cutRoadMesh,drivablePoint,reserveFaces} from './road-clearance.js';
+import {roadInputKey} from './road-input-key.js';
+import {filletEdits} from './data/road-fillet-edits.js';
+import {reserveSource,reserveKey,reservePatches} from './data/road-clearance-reserve.js';
+import {footprintQuery,roadEnvelope,cutRoadMesh,drivablePoint,reserveFaces,weldRoadMesh} from './road-clearance.js';
 import earcut from './vendor/earcut.js';
 import {prepareFlyovers,drawFlyover} from './flyover.js';
 import {prepareStreetGeometry,drawStreetCorners,walkRoadSections} from './road-junctions.js';
@@ -31,9 +33,10 @@ export function makeFeatures(world,architectureProfile,gameFootprintFor,roadMode
  function add(layer,f,rr,source=null,estimate=null){if(!rr?.length)return;const b=range(rr),cx=(b[0]+b[2])/2,cn=(b[1]+b[3])/2,tx=Math.floor(cx/step),tz=Math.floor(cn/step),id=String(f.id??(layer+':'+serial++)),obj={layer,f,rr,b,cx,cn,id};if(layer==='roads')obj.width=guessWidth(f);else if(layer==='buildings'){obj.area=Math.abs(polygonArea(rr[0]));obj.art=architectureProfile?.(f,{area:obj.area});if(estimate){obj.source=source;obj.gameFootprintEstimate=estimate;sourceBounds.set(id,range(poly(source)))}}const key=tx+','+tz+','+layer;const group=groups.get(key)||{layer,features:[],b:b.slice(),tx,tz};for(let i=0;i<4;i++)group.b[i]=(i<2?Math.min:Math.max)(b[i],group.b[i]);group.features.push(obj);groups.set(key,group);registry.set(layer+':'+id,obj);if(!registry.has(id))registry.set(id,obj);if(layer==='roads'||layer==='buildings'){for(let i=Math.floor(b[0]/step);i<=Math.floor(b[2]/step);i++)for(let j=Math.floor(b[1]/step);j<=Math.floor(b[3]/step);j++){const k=i+','+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(obj)}}}
  for(const [name,layer] of [['water','water'],['waterways','channels'],['green','land'],['land','land'],['landuse','land'],['parks','land'],['roads','roads'],['buildings','buildings']])for(const f of world[name]||[]){if(name==='roads'||name==='waterways'){let p=points(f.pts);if(p.length>=2)add(layer,f,[p])}else {const e=layer==='buildings'?gameFootprintFor?.(f):null,g=e?{...f,pts:e.result}:f,r=poly(g);if(r)add(layer,g,r,f,e)}}
  for(const g of groups.values())g.features.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
- const batches=[...groups.values()],query=roadMode==='nominal'?null:footprintQuery(batches);
- for(const g of batches)if(g.layer==='roads')for(const o of g.features){o.footprints=query;if(roadMode==='display'&&reserveSource&&reserveSource===world.metadata?.regionalInputSha256)o.reserve=reservePatches[o.id]}
+ const batches=[...groups.values()],query=roadMode==='nominal'?null:footprintQuery(batches),useReserve=(roadMode==='display'||roadMode==='reserve-only')&&reserveSource===world.metadata?.regionalInputSha256&&roadInputKey(world)===reserveKey;
+ for(const g of batches)if(g.layer==='roads')for(const o of g.features){o.footprints=query;if(useReserve)o.reserve=reservePatches[o.id]}
  prepareStreetGeometry(batches,sourceBounds,roadEnvelope);
+ if(useReserve&&roadMode==='display')for(const [id,edits] of Object.entries(filletEdits)){const o=registry.get('roads:'+id);if(o?.streetCorners)o.streetCorners=o.streetCorners.flatMap((ring,i)=>edits[i]??[ring])}
  const junctions=new Map();for(const g of groups.values())if(g.layer==='roads')for(const o of g.features){const f=o.f;if(f.tunnel||+f.layer<0)continue;const nominal=roadY(f);for(const node of [f.startNode,f.endNode])if(node!=null)junctions.set(String(node),Math.min(nominal,junctions.get(String(node))??Infinity))}
  for(const g of groups.values())if(g.layer==='roads')for(const o of g.features){if(roadY(o.f)>.2)o.profile=makeProfile(o.rr[0],roadY(o.f),junctions.get(String(o.f.startNode)),junctions.get(String(o.f.endNode)))}
  for(const g of batches)if(g.layer==='roads')for(const o of g.features)if(o.profile){const env=roadEnvelope(o);if(env)o.profile={points:env.slices.map(s=>s.c),y:env.slices.map(s=>s.y)}}
@@ -73,6 +76,7 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
   }else if(o.layer==='water')m.face(rr,-.12,swatch('water'),5);
   else m.face(rr,-.23,swatch(/sand|construction|brownfield|industrial/.test(f.kind||f.landuse)?'sand':'green'));
  }
+ if(group.layer==='roads'||group.features[0]?.layer==='roads')weldRoadMesh(m);
  if(emitDetail)for(const s of mods||[])emitDetail(s.kind,s,b=>meshes.props.box(b));
  return meshes
 }

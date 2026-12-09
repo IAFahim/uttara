@@ -171,3 +171,15 @@ export function* reserveFaces(encoded,origin){
  function signed(){const n=uint();return n%2?-(n+1)/2:n/2}
  while(p<bytes.length){const face=[],rings=uint();for(let i=0;i<rings;i++){const ring=[],count=uint();let x=0,z=0;for(let j=0;j<count;j++){x+=signed();z+=signed();ring.push([origin[0]+x*.001,origin[1]+z*.001])}face.push(ring)}yield face}
 }
+
+export function weldRoadMesh(m){
+ const n=m.v.length/11,used=new Uint8Array(n),remap=new Uint32Array(n),known=new Map;let count=0
+ for(const i of m.i)used[i]=1
+ for(let i=0,a=0;i<n;i++,a+=11)if(used[i]){
+  const x=m.v,h=Math.imul(x[a]*2048|0,73856093)^Math.imul(x[a+2]*2048|0,19349663)^Math.imul(x[a+1]*512|0,83492791)^Math.imul(x[a+7]*1024|0,2654435761)^Math.imul(x[a+6]|0,97),j=known.get(h)
+  if(j!==undefined){let eq=true;for(let k=0;k<11;k++)if(x[a+k]!==x[11*j+k]){eq=false;break}if(eq){remap[i]=j;continue}}
+  known.set(h,count);remap[i]=count++;const dest=(count-1)*11;if(dest!==a)for(let k=0;k<11;k++)x[dest+k]=x[a+k]
+ }
+ for(let i=0;i<m.i.length;i++)m.i[i]=remap[m.i[i]]
+ m.v.length=11*count
+}

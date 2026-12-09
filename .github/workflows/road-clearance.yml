@@ -30,6 +30,10 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/uttara-road-oracle"
           "$RUNNER_TEMP/uttara-road-oracle/bin/python" -m pip install --only-binary=:all: shapely==2.1.2
+      - name: Reject duplicate road material and preserve elevated ways
+        run: |
+          node tests/road-fillet-ownership.mjs
+          "$RUNNER_TEMP/uttara-road-oracle/bin/python" tests/road-junction-area.py
       - name: Reject overlap, missing roads, and disconnected lanes
         run: |
           test "$(git -C road-reference rev-parse HEAD)" = c0b8c1097c548704ac3cfc1333cf5331a578364b
