@@ -28,7 +28,7 @@ jobs:
         run: |
           cmp baseline/site/data/world.json site/data/world.json
           node tests/painter-roads.test.mjs
-          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs tests/painter-street-*.test.mjs tests/painter-sector3-*.test.mjs
+          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs tests/painter-street-*.test.mjs tests/painter-sector3-*.test.mjs tests/civic-lake.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
           receipt="$RUNNER_TEMP/painter-ledgers"
@@ -79,4 +79,8 @@ jobs:
             ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
             ${{ runner.temp }}/painter-visual-proof/09-map-auto-road-frame.png
             ${{ runner.temp }}/painter-visual-proof/10-map-auto-stack.png
+            ${{ runner.temp }}/painter-visual-proof/11-civic-card-before-opening.png
+            ${{ runner.temp }}/painter-visual-proof/12-civic-east-bank.png
+            ${{ runner.temp }}/painter-visual-proof/13-civic-shoreline.png
+            ${{ runner.temp }}/painter-visual-proof/14-civic-footway-map.png
           if-no-files-found: warn

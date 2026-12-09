@@ -153,8 +153,8 @@ def check_change(browser, before, added=None, removed=None):
 def run(browser, root_url, output):
     shots = {}
     events = {}
-    def take(label, previous=None):
-        wait(lambda: browser.js("return document.querySelector('#world canvas')?.width>100"), 'No actual WebGL view')
+    def take(label, previous=None, selector='#world canvas'):
+        wait(lambda: browser.js("const c=document.querySelector(arguments[0]);return c?.width>100 && c.getBoundingClientRect().width>100", selector), 'No visible capture viewport')
         png = base64.b64decode(browser.request('/screenshot'), validate=True)
         assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png)>4000, label
         sha = hashlib.sha256(png).hexdigest()
@@ -408,6 +408,30 @@ def run(browser, root_url, output):
     wait(startup,'Starter painter did not reopen')
     wait(lambda: browser.snapshot() and census(browser.snapshot())==n3,'Wider workspace replaced the existing starter draft')
     events['09-map-auto-scope']=auto
+    reduce_motion(True)
+    panel(True)
+    take('11-civic-card-before-opening')
+    before_civic = browser.snapshot()
+    browser.click('#lakeWalk')
+    wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Lake walk did not enter Street')
+    pose = browser.snapshot()['pose']
+    assert (pose['x']-1455.5)**2+(pose['north']-345.9)**2<1, pose
+    assert browser.js("return document.querySelector('#osmFeature').href.endsWith('/way/40212199') && document.querySelector('#surfaceControls').hidden"), 'Lake was not a read-only mapped feature'
+    assert census(browser.snapshot())==census(before_civic) and browser.snapshot()['meshBuilds']==before_civic['meshBuilds'], 'The civic visit rebuilt or changed painter geometry'
+    take('12-civic-east-bank','11-civic-card-before-opening')
+    panel(True)
+    browser.click('#lakeOverview')
+    wait(lambda: browser.snapshot()['pose']['mode']=='orbit', 'Shoreline did not open Aerial')
+    pose45 = browser.snapshot()['pose']
+    assert [pose45['x'],pose45['north'],pose45['distance']]==[1413,349,420], pose45
+    take('13-civic-shoreline','12-civic-east-bank')
+    panel(True)
+    browser.click('#lakeGuide')
+    wait(lambda: browser.js("return !document.querySelector('#map').hidden && document.querySelector('#map').width>100"), 'No civic footway map')
+    browser.request('/execute/async', {'script': 'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))', 'args': []})
+    take('14-civic-footway-map','13-civic-shoreline','#map')
+    assert census(browser.snapshot())==n3, 'Civic view changed the starter draft'
+    events['civic-walk']={'street':pose,'aerial':pose45,'unchangedDraft':len(n3)}
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}
