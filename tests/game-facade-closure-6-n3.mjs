@@ -80,7 +80,7 @@ for(const t of blocks){
  assert.equal(prior.length,target?1:4)
  assert.ok(prior.some(x=>x.id===game6N3Id))
  const ledger=data('game-building-coverage').cells.find(r=>r.tile.join(',')===t.tile.join(','))
- assert.equal(ledger.intersects.modeledFacade,1)
- assert.equal(ledger.style,target?'READY':'BLOCKED: modeled facade missing')
+ assert.equal(ledger.intersects.modeledFacade,target?1:4)
+ assert.equal(ledger.style,'READY')
 }
-console.log('Verified [6,-3] game-only 1/1, source 0/1; unchanged silhouette, 32 added opaque wall triangles, [6,-2] remains blocked.')
+console.log('Verified [6,-3] game-only 1/1, source 0/1; unchanged silhouette, 32 added opaque wall triangles, [6,-2] has all four game façades.')
