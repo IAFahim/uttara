@@ -14,6 +14,8 @@ assert.ok(center&&center[2]===15&&center[3]===15,'[3,-1] cut-wall fixture drift'
 center[3]++
 assert.ok(!rows.has('6,-3'),'[6,-3] contains only an unchanged-envelope wall')
 rows.set('6,-3',[6,-3,0,1])
+assert.ok(!rows.has('6,-2'),'[6,-2] contains only unchanged-envelope walls')
+rows.set('6,-2',[6,-2,0,3])
 assert.ok(!rows.has('-7,-10'),'[-7,-10] contains only an unchanged-envelope wall')
 rows.set('-7,-10',[-7,-10,0,1])
 const read=p=>JSON.parse(readFileSync(new URL('../site/data/'+p+'.json',import.meta.url)))
@@ -23,6 +25,7 @@ assert.equal(game.worldSha256,source.worldSha256)
 const closed=game.cells.filter((r,i)=>r.style==='READY'&&source.cells[i].style!=='READY')
 assert.ok(closed.some(r=>r.tile.join(',')==='3,-1'&&r.overlaps===222))
 assert.ok(closed.some(r=>r.tile.join(',')==='6,-3'&&r.overlaps===1))
+assert.ok(closed.some(r=>r.tile.join(',')==='6,-2'&&r.overlaps===4))
 const target=new URL('../site/data/game-footprint-status.txt',import.meta.url)
 const message=[
  'Uttara game-only footprint estimate ledger',
