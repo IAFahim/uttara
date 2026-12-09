@@ -105,6 +105,13 @@ def same(frames,left,right):
     check(all(abs(a['pose'][k]-b['pose'][k])<1e-8 for k in ('x','z','heading','distance'))
           and all(a['pose'][k]==b['pose'][k] for k in ('mode','lighting')),left+' != '+right+': pose')
 
+def require_distinct_views(frames):
+    orbit=('orbit-39-in','orbit-37-in','orbit-34')
+    check(all(frames[n]['pose']['mode']=='orbit' for n in orbit),'Missing orbit step')
+    check(len({frames[n]['rgbaSHA256'] for n in orbit})==len(orbit),'Orbit inputs did not create three distinct views')
+    composed=('kit-street',*orbit)
+    check(len({frames[n]['pngSHA256'] for n in composed})==len(composed),'Compositor did not capture four distinct street and orbit screenshots')
+
 def run(a,world,evidence):
     a.out.mkdir(parents=True)
     site,served=http(a.site,world,evidence)
@@ -170,9 +177,7 @@ def run(a,world,evidence):
                 capture('street-return','street')
                 for left,right in [('kit-street','street-repeat'),('kit-street','street-return'),('orbit-37-in','orbit-37-out'),('orbit-39-in','orbit-39-out'),('orbit-39-in','orbit-39-repeat')]:
                     same(frames,left,right)
-                for sample in ('orbit-39-in','orbit-37-in','orbit-34'):
-                    check(frames[sample]['pose']['mode']=='orbit','Missing orbit step')
-                check(len({frames[n]['rgbaSHA256'] for n in ('orbit-39-in','orbit-37-in','orbit-34')})==3,'Orbit inputs did not create three distinct views')
+                require_distinct_views(frames)
                 base,kit=frames['base-street'],frames['kit-street']
                 check(base['rgbaSHA256']!=kit['rgbaSHA256'] and base['pngSHA256']!=kit['pngSHA256'] and base['stats']['triangles']<kit['stats']['triangles'],'Kit had no rendered footprint/geometry effect')
                 check(all(served.get('/site/'+k)==v for k,v in ATLAS.items() if not k.endswith('.json')),'Tracked V3 asset identity mismatch')

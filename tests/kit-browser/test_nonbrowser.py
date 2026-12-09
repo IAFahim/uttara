@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
-from proof import ATLAS, CLIENT, check, digest, http, png, prepare, same
+from proof import ATLAS, CLIENT, check, digest, http, png, prepare, require_distinct_views, same
 from stage import OVERLAY, inventory, patch_scope, verify
 
 def fails(action,what):
@@ -38,6 +38,17 @@ same({'a':row,'b':dict(row)},'a','b')
 for k in ('eye','rgbaSHA256','pngSHA256','stats'):
     fails(lambda:same({'a':row,'b':{**row,k:'bad'}},'a','b'),k)
 fails(lambda:same({'a':row,'b':{**row,'pose':{**row['pose'],'distance':34}}},'a','b'),'pose')
+orbit=('orbit-39-in','orbit-37-in','orbit-34')
+varied={'kit-street':{**row,'pose':{**row['pose'],'mode':'street'}}}
+for i,name in enumerate(orbit):
+    varied[name]={**row,'rgbaSHA256':'orbit-rgba-'+str(i),'pngSHA256':'orbit-png-'+str(i)}
+require_distinct_views(varied)
+stale={name:{**frame,'pngSHA256':varied['kit-street']['pngSHA256']} for name,frame in varied.items()}
+for left,right in [('kit-street','street-repeat'),('kit-street','street-return'),('orbit-37-in','orbit-37-out'),('orbit-39-in','orbit-39-out'),('orbit-39-in','orbit-39-repeat')]:
+    stale[right]=dict(stale[left])
+    same(stale,left,right)
+check(len({stale[name]['rgbaSHA256'] for name in orbit})==3,'Stale compositor control also froze the WebGL hashes')
+fails(lambda:require_distinct_views(stale),'Compositor did not capture four distinct')
 if len(sys.argv)==3:
     originals=inventory(Path(sys.argv[2]).resolve())
     staged=site.parent
