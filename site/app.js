@@ -256,7 +256,8 @@ function painter(ctx, tr, simple) {
       if(f&&colors[v])paint([f],{width:simple?1.7:Math.max(1.9,Math.min(7,tr.scale*8)),stroke:colors[v]})
     }
   }
-  if (!simple && layers.roads && state.civicLake && state.focus===state.civicLake.lake) {
+  if (!simple && state.civicLake && state.focus===state.civicLake.lake) {
+    if (!layers.water) paint([state.civicLake.lake],{fill:'#19545b',width:0})
     paint(state.civicLake.paths,{width:5,stroke:'#101c1c'})
     paint(state.civicLake.paths,{width:2.5,stroke:'#edc477'})
   }
@@ -465,10 +466,14 @@ try{
       setMode(mode)
       if(mode!=='map'){
         const at=mode==='street'?walk.entrance:walk.target
-        state.ctl.focus(...at,mode==='street'?{street:true,lookAt:walk.target}:{distance:420,pitch:Math.PI/4})
+        state.ctl.focus(...at,mode==='street'?{street:true,walkway:true,lookAt:walk.target}:{distance:420,pitch:Math.PI/4})
         state.pose={x:at[0],z:at[1]}
       }else{
-        state.map={...state.map,x:walk.target[0],z:walk.target[1],zoom:12}
+        const [a,b,c,d]=walk.bounds,[x,z,X,Z]=world.bounds
+        const {width,height}=mainCanvas.getBoundingClientRect()
+        const fit=Math.min(width/(X-x),height/(Z-z))*.86
+        const zoom=Math.min(width/(c-a),height/(d-b))*.74/fit
+        state.map={x:(a+c)/2,z:(b+d)/2,zoom:Number.isFinite(zoom)?Math.max(1,Math.min(24,zoom)):8}
       }
       select(walk.lake,'Mapped lake · read only')
       drawMain()

@@ -415,7 +415,10 @@ def run(browser, root_url, output):
     browser.click('#lakeWalk')
     wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Lake walk did not enter Street')
     pose = browser.snapshot()['pose']
-    assert (pose['x']-1455.5)**2+(pose['north']-345.9)**2<1, pose
+    assert [pose['x'],pose['north']]==[1455.5,345.9], pose
+    lake_target = browser.js("return window.__voxelProof.project([1413,0,349])")
+    mid = browser.js("const r=document.querySelector('#world canvas').getBoundingClientRect();return r.left+r.width/2")
+    assert lake_target and abs(lake_target['x']-mid)<1, (pose, lake_target, mid)
     assert browser.js("return document.querySelector('#osmFeature').href.endsWith('/way/40212199') && document.querySelector('#surfaceControls').hidden"), 'Lake was not a read-only mapped feature'
     assert census(browser.snapshot())==census(before_civic) and browser.snapshot()['meshBuilds']==before_civic['meshBuilds'], 'The civic visit rebuilt or changed painter geometry'
     take('12-civic-east-bank','11-civic-card-before-opening')
@@ -426,12 +429,28 @@ def run(browser, root_url, output):
     assert [pose45['x'],pose45['north'],pose45['distance']]==[1413,349,420], pose45
     take('13-civic-shoreline','12-civic-east-bank')
     panel(True)
+    if not browser.js("return document.querySelector('[data-layer=roads]').closest('details').open"):
+        browser.click('details:has([data-layer=roads]) > summary')
+    for layer in ('roads', 'water'):
+        if browser.js("return document.querySelector(arguments[0]).checked", f'[data-layer={layer}]'):
+            browser.click(f'[data-layer={layer}]')
     browser.click('#lakeGuide')
     wait(lambda: browser.js("return !document.querySelector('#map').hidden && document.querySelector('#map').width>100"), 'No civic footway map')
     browser.request('/execute/async', {'script': 'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))', 'args': []})
+    guide = browser.js("""
+        const c=document.querySelector('#map'), data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let trail=0, water=0;
+        for(let i=0;i<data.length;i+=4){
+            if(data[i]===237&&data[i+1]===196&&data[i+2]===119)trail++;
+            if(data[i]===25&&data[i+1]===84&&data[i+2]===91)water++;
+        }
+        return {trail,water,roadsEnabled:document.querySelector('[data-layer=roads]').checked,
+                waterEnabled:document.querySelector('[data-layer=water]').checked};
+    """)
+    assert guide['trail']>40 and guide['water']>100 and not guide['roadsEnabled'] and not guide['waterEnabled'], guide
     take('14-civic-footway-map','13-civic-shoreline','#map')
     assert census(browser.snapshot())==n3, 'Civic view changed the starter draft'
-    events['civic-walk']={'street':pose,'aerial':pose45,'unchangedDraft':len(n3)}
+    events['civic-walk']={'street':pose,'aerial':pose45,'unchangedDraft':len(n3),'guide':guide}
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}

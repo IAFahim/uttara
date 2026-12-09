@@ -15,5 +15,11 @@ export function lakeWalk(world){
  if(!(lake?.pts?.length>=3)||!lake.pts.every(valid)||(lake.holes??[]).some(r=>r.length<3||!r.every(valid))||paths.some(f=>!(f?.pts?.length>=2)||!f.pts.every(valid)))return null
  const entrance=paths[0].pts.find(([x,z])=>x===1455.5&&z===345.9), target=[1413,349]
  const wet=p=>inside(p,lake.pts)&&!(lake.holes??[]).some(r=>inside(p,r))
- return entrance&&!wet(entrance)&&wet(target)?{lake,paths,entrance,target}:null
+ if(!entrance||wet(entrance)||!wet(target))return null
+ const bounds=[Infinity,Infinity,-Infinity,-Infinity]
+ for(const f of [lake,...paths])for(const [x,z] of f.pts){
+  bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.min(bounds[1],z)
+  bounds[2]=Math.max(bounds[2],x);bounds[3]=Math.max(bounds[3],z)
+ }
+ return {lake,paths,entrance,target,bounds}
 }

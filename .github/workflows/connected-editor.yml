@@ -2,10 +2,10 @@ name: Uttara Painter visible behavior
 on:
   pull_request:
     branches: [main]
-    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/civic-lake.test.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/civic-lake.test.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
 permissions:
   contents: read
 jobs:

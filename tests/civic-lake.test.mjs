@@ -11,6 +11,7 @@ test('The civic visit is exactly the source lake and two original paved paths',(
  assert.deepEqual(walk.paths.map(p=>p.osmId),['w957182266','w957175542'])
  assert.deepEqual(walk.entrance,[1455.5,345.9])
  assert.ok(walk.paths[0].pts.includes(walk.entrance))
+ assert.deepEqual(walk.bounds,[1345.4,171.7,1468.8,709.5])
 })
 test('Reject an unverified lake or entrance instead of inventing a replacement',()=>{
  assert.ok(walk)
