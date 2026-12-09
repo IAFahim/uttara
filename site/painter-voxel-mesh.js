@@ -50,12 +50,12 @@ function topology(cells){
 
 function triangles(mesh){
  const materials=new Map()
- const index=(p,nx,ny,nz,mat)=>{
-  const k=(mat<<24)|((nx+128)<<16)|((ny+128)<<8)|(nz+128)
+ const index=(p,nx,ny,nz,mat,kind)=>{
+  const k=(mat<<24)|((nx+128)<<16)|((ny+128)<<8)|(nz+128)|(kind?0x40000000:0)
   const values=p[3]??(p[3]=new Map())
   const prior=values.get(k)
   if(prior!==undefined)return prior
-  const id=mesh.vert(p[0],p[1],p[2],nx/127,ny/127,nz/127,mat,p[0],p[2],0,0)
+  const id=mesh.vert(p[0],p[1],p[2],nx/127,ny/127,nz/127,mat,p[0],p[2],kind,0)
   values.set(k,id)
   return id
  }
@@ -64,9 +64,10 @@ function triangles(mesh){
   const nx=uz*vy-uy*vz,ny=ux*vz-uz*vx,nz=uy*vx-ux*vy,d=Math.sqrt(nx*nx+ny*ny+nz*nz)
   if(!Number.isFinite(d)||d<EPS)return
   const i=127/d,x=Math.round(nx*i),y=Math.round(ny*i),z=Math.round(nz*i)
-  let mat=materials.get(code)
-  if(mat===undefined){mat=swatch(code);materials.set(code,mat)}
-  mesh.i.push(index(a,x,y,z,mat),index(b,x,y,z,mat),index(c,x,y,z,mat))
+  const kind=code==='litGlass'?16:0,material=kind?'glass':code
+  let mat=materials.get(material)
+  if(mat===undefined){mat=swatch(material);materials.set(material,mat)}
+  mesh.i.push(index(a,x,y,z,mat,kind),index(b,x,y,z,mat,kind),index(c,x,y,z,mat,kind))
  }
 }
 
@@ -117,7 +118,7 @@ function facade(style,level,slot,tag,shared,seed){
   return tone
  }
  if(slot.name==='sill')return 'plaster'
- if(slot.name==='window'&&tag.shops&&portal(tag.bay))return 'glass'
+ if(slot.name==='window'&&tag.shops&&portal(tag.bay))return ((seed>>>3)+tag.edge*3+tag.bay)%5<2?'litGlass':'glass'
  if(slot.name==='window'&&tag.shops&&reveal(tag.bay))return 'grille'
  if(slot.name==='window'&&!tag.shops&&tag.bay>=1&&tag.bay<=4)return tag.bay===2?'grille':'glass'
  if(slot.name==='balcony'&&tag.bay>=2&&tag.bay<=(tag.shops?6:3))return trim
