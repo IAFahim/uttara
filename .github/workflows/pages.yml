@@ -71,6 +71,7 @@ jobs:
           node tests/renderer-geometry.mjs
           node tests/game-footprint-estimates.mjs
           node tests/game-opposite-w502283581.mjs
+          node tests/game-w499025852.mjs
           node tests/game-facade-closure-3-n1.mjs
           node tests/game-facade-closure-6-n3.mjs
           node tests/renderer-street.mjs

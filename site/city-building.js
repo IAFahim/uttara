@@ -1,3 +1,4 @@
+import {gameSingleId,singleGameWallPlan} from './architecture-game-w499025852.js'
 import {oppositeGameWallPlan,oppositeId} from './architecture-game-opposite-w502283581.js'
 import {hasEastNotchedEstimate,eastNotchedPlan} from './architecture-east-notches.js'
 import {octagon545Id,octagon545Plan} from './architecture-octagon-545.js'
@@ -93,6 +94,11 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true,
       const priorParts=neighborParts(o,()=>{},true).parts
       const projected=(q,put)=>{for(const detailed of [false,true])neighborParts(q,put,detailed)}
       const game=oppositeGameWallPlan(model,o,{context,gameOnly,shops:evidence,priorParts,projected,streetEvidence})
+      if(game)return denseBlockWallWithPlan(mesh,game,onApplied)
+    }
+    if(gameOnly&&context&&targeted&&o.id===gameSingleId&&(typeof targeted!=='function'||targeted(o.id))){
+      const priorParts=neighborParts(o,()=>{},true).parts
+      const game=singleGameWallPlan(model,o,{gameOnly,context,shops:evidence,priorParts,neighborParts,streetEvidence})
       if(game)return denseBlockWallWithPlan(mesh,game,onApplied)
     }
     const generic=prepareCityInset(model,o,{context,shops:evidence})

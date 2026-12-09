@@ -14,6 +14,8 @@ assert.ok(center&&center[2]===15&&center[3]===15,'[3,-1] cut-wall fixture drift'
 center[3]++
 assert.ok(!rows.has('6,-3'),'[6,-3] contains only an unchanged-envelope wall')
 rows.set('6,-3',[6,-3,0,1])
+assert.ok(!rows.has('-7,-10'),'[-7,-10] contains only an unchanged-envelope wall')
+rows.set('-7,-10',[-7,-10,0,1])
 const read=p=>JSON.parse(readFileSync(new URL('../site/data/'+p+'.json',import.meta.url)))
 const game=read('game-building-coverage'),source=read('city-building-coverage')
 assert.equal(game.schema,'uttara-game-building-coverage-v1')
