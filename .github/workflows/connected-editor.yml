@@ -1,0 +1,33 @@
+name: Connected Uttara main-map checks
+on:
+  pull_request:
+    branches: [main]
+    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', '.github/workflows/connected-editor.yml']
+  push:
+    branches: [main]
+    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', '.github/workflows/connected-editor.yml']
+permissions:
+  contents: read
+jobs:
+  live-editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify geometry and command controls
+        run: |
+          node --experimental-default-type=module --check site/app.js
+          node --experimental-default-type=module --check site/renderer.js
+          node --experimental-default-type=module --test tests/connected-kit.test.mjs tests/build-draft.test.mjs
+      - name: Exercise the actual editor and retain screenshots
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 tests/connected-editor.py "$RUNNER_TEMP/connected-editor"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: connected-main-map-proof
+          path: ${{ runner.temp }}/connected-editor/
+          if-no-files-found: warn

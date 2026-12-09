@@ -90,3 +90,10 @@ footer a{pointer-events:auto}
 #selection a{display:inline-block;font-size:.80rem;margin-top:.3rem}
 
 .street-tour{margin-top:.75rem;width:100%;padding:.5rem .65rem;white-space:normal;color:var(--accent)}
+
+.build-draft{position:absolute;z-index:4;left:1rem;bottom:calc(2.2rem + var(--safe));width:min(25rem,calc(100vw - 2rem));display:grid;gap:.4rem}
+.build-draft-tools{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
+.build-draft-tools button{font-size:.77rem}
+.build-draft-tools button[aria-pressed="true"]{background:#d1a96b;color:#13211b}
+#draftStatus{margin:0;font-size:.8rem}
+@media(max-width:680px){.build-draft{left:.5rem;bottom:calc(1.8rem + var(--safe));width:min(19rem,calc(100vw - 6.5rem));padding:.45rem;gap:.24rem}.build-draft-tools button{font-size:.7rem;padding:.2rem .3rem}}

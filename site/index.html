@@ -22,7 +22,7 @@
       <nav class="modes" aria-label="View mode">
         <button type="button" data-mode="orbit" aria-pressed="true">Aerial</button>
         <button type="button" data-mode="street" aria-pressed="false">Street</button>
-        <button type="button" data-mode="map" aria-pressed="false">2D</button>
+        <button type="button" data-mode="map" aria-pressed="false">Plan</button>
         <a class="quiet" href="./models/">Models</a>
       </nav>
       <button id="panelToggle" class="quiet tool" type="button" aria-expanded="true" aria-controls="panel">Explore</button>
@@ -116,6 +116,24 @@
         <select id="surface"><option value="">Original</option><option value="asphalt">Asphalt</option><option value="mud">Mud</option><option value="concrete">Concrete</option></select>
       </div>
     </div>
+    <section id="buildDraft" class="card build-draft" aria-label="Local draft editor" hidden>
+      <div class="eyebrow">Local draft · not mapped</div>
+      <div class="build-draft-tools" aria-label="Brushes">
+        <button type="button" class="quiet" data-brush="home" aria-pressed="false">Residence</button>
+        <button type="button" class="quiet" data-brush="shop" aria-pressed="false">Shop</button>
+        <button type="button" class="quiet" data-brush="mall" aria-pressed="false">Mall</button>
+        <button type="button" class="quiet" data-brush="road" aria-pressed="false">Road</button>
+        <button type="button" class="quiet" data-brush="park" aria-pressed="false">Park</button>
+        <button type="button" class="quiet" data-brush="clear" aria-pressed="false">Clear</button>
+      </div>
+      <div class="build-draft-tools">
+        <button id="draftLocate" class="quiet" type="button">Go to checked plot</button>
+        <button id="draftUndo" class="quiet" type="button" disabled>Undo</button>
+        <button id="draftRedo" class="quiet" type="button" disabled>Redo</button>
+        <button id="draftReset" class="quiet" type="button" disabled>Reset draft</button>
+      </div>
+      <p id="draftStatus" class="muted" role="status"></p>
+    </section>
     <div class="navtray">
       <div class="mini-card"><canvas id="mini" aria-label="Overview map, click to jump"></canvas><div class="north">N</div></div>
       <div class="mapzoom" id="mapZoom" hidden><button type="button" id="zoomOut" class="quiet tool" aria-label="Zoom out">−</button><button type="button" id="zoomIn" class="quiet tool" aria-label="Zoom in">+</button></div>
