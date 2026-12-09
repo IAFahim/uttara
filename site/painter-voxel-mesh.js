@@ -1,0 +1,259 @@
+import {hash,swatch} from './render-geometry.js'
+
+export const VOXEL_HEIGHT=3.2
+const BASE=.2, EPS=1e-9
+const BAYS=[.09,.125,.435,.465,.535,.565,.875,.91], SIMPLE=[.16,.31,.5,.69,.84]
+const reveal=i=>i===1||i===3||i===5||i===7
+const portal=i=>i===2||i===6
+const doorPoint=i=>i===1||i===2||i===5||i===6
+const styles={
+ residence:[['rose','cream','aqua','plaster','sand'],'terracotta','oxide'],
+ shop:[['plaster','cream','brick','sand','aqua'],'roof','aqua'],
+ apartment:[['concrete','aqua','white','plaster','rose'],'bluegray','bluegray'],
+ mall:[['sand','bluegray','aqua','plaster','white'],'concrete','gold']
+}
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
+const centre=p=>p.reduce(([x,z],v)=>[x+v[0]/p.length,z+v[1]/p.length],[0,0])
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+const len=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
+const valid=p=>Array.isArray(p)&&p.length===4&&p.every(a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite))
+  &&p.every((a,j)=>cross(a,p[(j+1)%4],p[(j+2)%4])>EPS)
+const point3=(p,y)=>[p[0],y,p[1]]
+const mid=(a,b)=>mix(a,b,.5)
+const edgeIndex=(c,d)=>c.near.indexOf(d)
+const compare=(a,b)=>a<b?-1:a>b?1:0
+
+function topology(cells){
+ const nodes=new Map(), knots=new Map(), edges=new Map()
+ for(const raw of cells){
+  if(typeof raw?.id!=='string'||nodes.has(raw.id)||!valid(raw.corners))continue
+  const block=String(raw.blockId??'')
+  const pointIds=raw.corners.map((p,i)=>JSON.stringify([block,raw.cornerIds?.[i]??p]))
+  const c={...raw,pointIds,center:centre(raw.corners),near:Array(4).fill(null)}
+  nodes.set(c.id,c)
+  for(let i=0;i<4;i++){
+   const knot=pointIds[i]
+   if(!knots.has(knot))knots.set(knot,[])
+   knots.get(knot).push(c)
+   const j=(i+1)%4, key=JSON.stringify([knot,pointIds[j]].sort())
+   const a=edges.get(key)
+   if(a&&a.c.corners[a.j][0]===c.corners[i][0]&&a.c.corners[a.j][1]===c.corners[i][1]
+      &&a.c.corners[a.i][0]===c.corners[j][0]&&a.c.corners[a.i][1]===c.corners[j][1]){
+    a.c.near[a.i]=c; c.near[i]=a.c
+   }else if(!a)edges.set(key,{c,i,j})
+  }
+ }
+ return {nodes,knots}
+}
+
+function triangles(mesh){
+ const materials=new Map()
+ const index=(p,nx,ny,nz,mat)=>{
+  const k=(mat<<24)|((nx+128)<<16)|((ny+128)<<8)|(nz+128)
+  const values=p[3]??(p[3]=new Map())
+  const prior=values.get(k)
+  if(prior!==undefined)return prior
+  const id=mesh.vert(p[0],p[1],p[2],nx/127,ny/127,nz/127,mat,p[0],p[2],0,0)
+  values.set(k,id)
+  return id
+ }
+ return (a,b,c,code)=>{
+  const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2]
+  const nx=uz*vy-uy*vz,ny=ux*vz-uz*vx,nz=uy*vx-ux*vy,d=Math.sqrt(nx*nx+ny*ny+nz*nz)
+  if(!Number.isFinite(d)||d<EPS)return
+  const i=127/d,x=Math.round(nx*i),y=Math.round(ny*i),z=Math.round(nz*i)
+  let mat=materials.get(code)
+  if(mat===undefined){mat=swatch(code);materials.set(code,mat)}
+  mesh.i.push(index(a,x,y,z,mat),index(b,x,y,z,mat),index(c,x,y,z,mat))
+ }
+}
+
+function crown(c,slot,flags,knots,occupied,fronts,walkway){
+ const connected=c.near.map(flags), cut=c.corners.map((p,i)=>{
+  if(connected[i]||connected[(i+3)%4])return [p,p,p]
+  const around=knots.get(c.pointIds[i]), count=around.reduce((n,a)=>n+occupied(a),0)
+  const prev=c.corners[(i+3)%4], next=c.corners[(i+1)%4]
+  const reach=slot.lid ? .58 : count>1 ? .73 : .84
+  const a=mix(p,prev,Math.min(.18,reach/len(p,prev))), b=mix(p,next,Math.min(.18,reach/len(p,next)))
+  const q=mix(p,c.center,slot.lid ? .056 : .027)
+  return [a,mix(mid(a,b),q,.58),b]
+ })
+ const rim=[], tags=[]
+ for(let i=0;i<4;i++){
+  const [a,q,b]=cut[i], end=cut[(i+1)%4][0]
+  rim.push(...[a,q,b].map(p=>point3(p,slot.y)))
+  const reverse=connected[i]&&c.pointIds[i]>c.pointIds[(i+1)%4]
+  const walk=slot.lid&&walkway[i], shops=!c.near[i]&&fronts.has(i)
+  const divisions=shops?BAYS:SIMPLE
+  const bays=divisions.map((t,j)=>{
+   if(reverse)t=divisions[divisions.length-1-j]
+   const p=reverse?mix(end,b,t):mix(b,end,t)
+   const recess=shops&&doorPoint(j)?slot.recess??0:0
+   return point3(mix(p,c.center,connected[i]?0:slot.inset+recess),walk&&j>0&&j+1<divisions.length?slot.y-.31:slot.y)
+  })
+  rim.push(...bays)
+  tags.push({edge:(i+3)%4,corner:true},{edge:i,corner:true},...Array.from({length:divisions.length+1},(_,bay)=>({edge:i,bay,shops})))
+ }
+ return {rim,tags}
+}
+
+function facade(style,level,slot,tag,shared,seed){
+ const [tone,roof,trim]=style
+ if(slot.name==='base')return level?'concrete':'stone'
+ if(slot.name==='eave')return roof
+ if(slot.name==='balcony'&&shared)return 'concrete'
+ if(tag.corner)return tone
+ if(tag.shops&&level===0){
+  if(slot.name==='head'&&portal(tag.bay))return ['oxide','gold','aqua','moss'][(seed+tag.edge)%4]
+  if(slot.name==='threshold')return portal(tag.bay)?'stone':tone
+  if(slot.name==='soffit')return portal(tag.bay)||reveal(tag.bay)?'dark':tone
+  if(slot.recess){
+   if(reveal(tag.bay))return 'dark'
+   if(portal(tag.bay))return tag.bay===2?'shutter':'glass'
+   return tag.bay===4?'concrete':tone
+  }
+  return tone
+ }
+ if(slot.name==='sill')return 'plaster'
+ if(slot.name==='window'&&tag.shops&&portal(tag.bay))return 'glass'
+ if(slot.name==='window'&&tag.shops&&reveal(tag.bay))return 'grille'
+ if(slot.name==='window'&&!tag.shops&&tag.bay>=1&&tag.bay<=4)return tag.bay===2?'grille':'glass'
+ if(slot.name==='balcony'&&tag.bay>=2&&tag.bay<=(tag.shops?6:3))return trim
+ return tone
+}
+
+function wall(draw,a,b,c,d,material){draw(a,b,c,material);draw(a,c,d,material)}
+function cap(draw,rim,p,material,reverse=false){
+ for(let i=0;i<rim.length;i++){
+  const a=rim[i], b=rim[(i+1)%rim.length], tone=typeof material==='function'?material(i):material
+  if(reverse)draw(p,b,a,tone)
+  else draw(p,a,b,tone)
+ }
+}
+
+function support(draw,c,edge,y,seed){
+ const a=c.corners[edge],b=c.corners[(edge+1)%4], y0=y-VOXEL_HEIGHT
+ const at=(t,d,h)=>point3(mix(mix(a,b,t),c.center,d),h)
+ const span=.64
+ if(seed%2){
+  for(const t of [.23,.77]){
+   const half=Math.min(.075,.50/len(a,b))
+   const ring=[[t-half,.17],[t+half,.17],[t+half,.29],[t-half,.29]]
+   for(let i=0;i<4;i++){
+    const [l,d]=ring[i],[r,e]=ring[(i+1)%4]
+    wall(draw,at(l,d,y0),at(r,e,y0),at(r,e,y),at(l,d,y),'concrete')
+   }
+  }
+  return
+ }
+ const t=[.09,.20,.28,.38,.50,.62,.72,.80,.91]
+ const bottom=[0,0,.46,.66,.72,.66,.46,0,0].map(h=>y0+h*VOXEL_HEIGHT)
+ for(let i=0;i<t.length-1;i++){
+  const l=t[i],r=t[i+1],lo=bottom[i],hi=bottom[i+1],f=.13,k=.13+span*.2
+  wall(draw,at(l,f,lo),at(r,f,hi),at(r,f,y),at(l,f,y),'brick')
+  wall(draw,at(r,k,hi),at(l,k,lo),at(l,k,y),at(r,k,y),'stone')
+  if(lo!==y0||hi!==y0)wall(draw,at(l,k,lo),at(r,k,hi),at(r,f,hi),at(l,f,lo),'concrete')
+ }
+ const l=t[0],r=t.at(-1),f=.13,k=.13+span*.2
+ wall(draw,at(l,k,y0),at(l,f,y0),at(l,f,y),at(l,k,y),'concrete')
+ wall(draw,at(r,f,y0),at(r,k,y0),at(r,k,y),at(r,f,y),'concrete')
+}
+
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true}={}){
+ const parts=[],occluders=[]
+ if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
+ const {nodes,knots}=topology(cells), stock=new Map()
+ for(const e of entries){
+  const cell=nodes.get(e?.cellId)
+  if(!cell||!Number.isSafeInteger(e.level)||e.level<0||e.level>4096||!Object.hasOwn(styles,e.swatch))continue
+  if(!stock.has(cell))stock.set(cell,new Map())
+  const levels=stock.get(cell), old=levels.get(e.level)
+  if(old===undefined||compare(e.swatch,old)<0)levels.set(e.level,e.swatch)
+ }
+ const on=(c,l)=>!!c&&stock.get(c)?.has(l)===true
+ const draw=triangles(mesh)
+ const append=(list,fields,fn)=>{
+  const start=mesh.i.length
+  fn()
+  const end=mesh.i.length
+  if(end>start)list.push({...fields,start,end})
+ }
+ let maxHeight=baseY
+ for(const [c,levels] of [...stock].sort(([a],[b])=>compare(a.id,b.id))){
+  const front=typeof frontEdges==='function'?frontEdges(c):(frontEdges?.get?.(c.id)??c.frontEdges)
+  const fronts=new Set(front??[0,1,2,3].filter(e=>!c.near[e]))
+  for(const [level,kind] of [...levels].sort(([a],[b])=>a-b)){
+   const y=baseY+VOXEL_HEIGHT*level, hi=baseY+VOXEL_HEIGHT*(level+1)
+   const above=on(c,level+1), below=on(c,level-1)
+   const local=c.near.map(d=>on(d,level))
+   const walkway=c.near.map(d=>on(d,level)&&!on(d,level+1))
+   const tower=motifs&&!above&&!local.some(Boolean)
+   const seed=hash(c.id+':'+level+':'+kind)
+   const [colors,roof,trim]=styles[kind]
+   const tone=colors[(hash(c.id+':'+kind)>>>2)%colors.length]
+   const flags=(other,plane)=>on(other,level)||plane==='bottom'&&below&&on(other,level-1)||plane==='top'&&above&&on(other,level+1)
+   const current=(other,plane)=>Number(on(other,level))+(plane==='bottom'?Number(on(other,level-1)):plane==='top'?Number(on(other,level+1)):0)
+   const relief=detail&&level===0&&[...fronts].some(e=>!c.near[e])
+   const base={y,plane:'bottom',inset:.035,name:'base'}
+   const head={y:y+2.57,inset:.043,name:'head'}
+   const eave={y:tower?hi-.57:hi,plane:'top',lid:true,inset:above ? .035 : .067,name:'eave'}
+   const rows=relief?[
+    base,{y:y+.22,inset:.035,name:'base'},
+    {y:y+.34,inset:.036,name:'threshold',recess:.115},
+    {y:y+2.22,inset:.048,name:'window',recess:.115},
+    {y:y+2.36,inset:.048,name:'soffit'},head,eave
+   ]:[
+    base,{y:y+.22,inset:.035,name:'base'},
+    {y:y+.57,inset:.008,name:'balcony'},{y:y+.78,inset:.008,name:'balcony'},
+    {y:y+.93,inset:.048,name:'sill'},{y:y+2.22,inset:.048,name:'window'},head,eave
+   ]
+   // A plane shared by vertical voxels must be the same shape from either side.
+   if(above){rows.at(-1).lid=false;rows.at(-1).inset=.035}
+   const surfaceRows=(detail?rows:[rows[0],rows[2],rows[5],rows.at(-1)])
+   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[]))
+   const {tags}=rings[0]
+   const group={cellId:c.id,level}
+   for(let edge=0;edge<4;edge++){
+    // The balcony band is carved from the same shell; jointly occupied coplanar bays share its endpoint.
+    const shared=motifs&&level>0&&!local[edge]&&[c.near[(edge+3)%4],c.near[(edge+1)%4]].some(d=>{
+     if(!on(d,level))return false
+     const e=edgeIndex(d,c)
+     const next=(e+(edge===(edgeIndex(c,d)+1)%4?3:1))%4
+     return !on(d.near[next],level)
+    })
+    append(parts,{...group,face:'side',edge},()=>{
+     for(let k=1;k<rings.length;k++){
+      const lo=rings[k-1].rim,high=rings[k].rim
+      for(let i=0;i<tags.length;i++){
+       const tag=tags[i]
+       if(tag.edge!==edge||local[edge]&&!tag.corner)continue
+       const j=(i+1)%tags.length
+       wall(draw,lo[i],lo[j],high[j],high[i],facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed))
+      }
+     }
+    })
+   }
+   if(!above)append(parts,{...group,face:'top'},()=>{
+    const rim=rings.at(-1).rim
+    if(!motifs){cap(draw,rim,point3(c.center,hi),roof);return}
+    const tier=tower?hi-.23:hi-.31
+    const inner=rim.map(p=>point3(mix([p[0],p[2]],c.center,tower ? .39 : .16),tier))
+    for(let i=0;i<rim.length;i++){
+     const j=(i+1)%rim.length
+     wall(draw,rim[i],rim[j],inner[j],inner[i],walkway[tags[i].edge]?'stone':trim)
+    }
+    cap(draw,inner,point3(c.center,tower?hi:tier),roof)
+   })
+   if(!below)append(occluders,group,()=>cap(draw,rings[0].rim,point3(c.center,y),'concrete',true))
+   if(motifs&&level>0&&!below){
+    const exposed=[0,1,2,3].filter(i=>!local[i])
+    if(exposed.length){
+     const edge=exposed[seed%exposed.length]
+     append(parts,{...group,face:'side',edge},()=>support(draw,c,edge,y,seed>>>5))
+    }
+   }
+   maxHeight=Math.max(maxHeight,hi)
+  }
+ }
+ return {parts,occluders,maxHeight}
+}

@@ -7,7 +7,7 @@ const street=JSON.parse(await readFile('site/data/street-evidence.json','utf8').
 const noop=()=>{}
 const ctx=new Proxy({measureText:x=>({width:x.length*6})},{get:(x,k)=>x[k]??noop})
 class Element {
-  constructor(tag='DIV'){this.tagName=tag;this.children=[];this.events={};this.attributes={};this.hidden=false;this.dataset={};this.style={};this.value='';this.checked=true;this.textContent=''}
+  constructor(tag='DIV'){this.tagName=tag;this.children=[];this.events={};this.attributes={};this.hidden=false;this.classes=new Set();this.classList={toggle:(k,on)=>{if(on===undefined)on=!this.classes.has(k);if(on)this.classes.add(k);else this.classes.delete(k);return !!on}};this.dataset={};this.style={};this.value='';this.checked=true;this.textContent=''}
   addEventListener(k,f){(this.events[k]??=[]).push(f)}
   append(...xs){this.children.push(...xs)}
   replaceChildren(...xs){this.children=xs}
@@ -45,7 +45,8 @@ const warn=console.warn
 console.warn=noop
 try{await import('../site/app.js')}finally{console.warn=warn}
 const get=id=>elements.get(id)
-assert.equal(get('startup').hidden,true)
+assert.equal(get('startup').hidden,true,get('startupText').textContent)
+assert.equal(get('scene').classes.has('is-painting'),false)
 assert.equal(get('tip').textContent,'2D fallback · drag to pan · scroll to zoom')
 assert.equal(get('map').hidden,false)
 assert.equal(get('sectorsCount').textContent,'18')

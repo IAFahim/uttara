@@ -1,11 +1,11 @@
-name: Uttara Painter M1 visual proof
+name: Uttara Painter M2 visual proof
 on:
   pull_request:
     branches: [main]
-    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-browser.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-browser.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
 permissions:
   contents: read
 jobs:
@@ -18,14 +18,17 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e2c3835996451e4c60be7a76cb1c1dde601eb4db
+          ref: c08517f0798a3b8446002a62c765d171e68cd88d
           path: baseline
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - name: Reject painted cells on actual asphalt
-        run: node tests/painter-roads.test.mjs
+        run: |
+          cmp baseline/site/data/world.json site/data/world.json
+          node tests/painter-roads.test.mjs
+          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
           receipt="$RUNNER_TEMP/painter-ledgers"
@@ -51,10 +54,20 @@ jobs:
       - name: Capture actual before and after views
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python3 tests/painter-browser.py "$RUNNER_TEMP/painter-visual-proof"
+        run: python3 tests/painter-voxel-browser.py "$RUNNER_TEMP/painter-visual-proof"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: uttara-painter-before-after
+          name: uttara-painter-voxel-clickthrough
           path: ${{ runner.temp }}/painter-visual-proof/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: uttara-painter-visual-review
+          path: |
+            ${{ runner.temp }}/painter-visual-proof/before-m1-aerial.png
+            ${{ runner.temp }}/painter-visual-proof/after-m2-aerial-45.png
+            ${{ runner.temp }}/painter-visual-proof/after-m2-street.png
+            ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
           if-no-files-found: warn
