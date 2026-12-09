@@ -48,9 +48,20 @@ export function createPainter(cells,onChange=()=>{}){
   paint(id,d=0){
    const c=byId.get(id);if(!c)return false
    focused=id
-   const k=d===0?chosen:marks.get(c.cornerIds[0])?.kind??chosen
-   if(!own(k)&&k!=='clear')return false
-   const changed=write(c,k,d);if(changed)onChange();return changed
+   if(!Number.isSafeInteger(d))return false
+   if(d!==0){
+    let changed=false
+    for(const key of c.cornerIds){
+     const before=marks.get(key);if(!before)continue
+     const [min,max]=limits[before.kind],floors=Math.max(min,Math.min(max,before.floors+d))
+     if(floors===before.floors)continue
+     marks.set(key,{kind:before.kind,floors});changed=true
+    }
+    if(changed)onChange()
+    return changed
+   }
+   if(!own(chosen)&&chosen!=='clear')return false
+   const changed=write(c,chosen);if(changed)onChange();return changed
   },
   getMarks(c){return c.cornerIds.map(id=>marks.get(id)??null)}
  }
