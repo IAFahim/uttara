@@ -71,6 +71,7 @@ function emitBaseCityFacades(model,o,{context=true,shops,detailed=true,shallow=t
 }
 
 export function emitCityFacades(model,o,opts={},emitBox){
+  if(o.gameFootprintEstimate)return {parts:0,estimateParts:0}
   const base=emitBaseCityFacades(model,o,opts,emitBox)
   if(base.parts||opts.context===false||opts.sparse===false)return base
   const parts=emitSparseCellFrontage(model,o,{context:true,shops:opts.shops,detailed:opts.detailed,priorParts:0},emitBox)

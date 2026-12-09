@@ -69,6 +69,7 @@ jobs:
           node tools/smoke-shell.mjs
           node tools/check-architecture.mjs
           node tests/renderer-geometry.mjs
+          node tests/game-footprint-estimates.mjs
           node tests/renderer-street.mjs
           node tests/smuct-map.mjs
           node tests/uu-framing.mjs
