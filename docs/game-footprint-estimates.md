@@ -11,3 +11,5 @@ See the [game-only estimate ledger](../site/data/game-footprint-status.txt) for 
 Game façade coverage is audited separately through the real mesh path with the game overlays enabled. Its READY count does not rewrite the source ledger. The same mapped building membership must remain present under both modes.
 
 Block `[6,-3]` has one mapped outline: `w502035277`. An airtight opaque recess in its original edge finishes the game façade without cutting the footprint. This is an estimate, not a building identification or evidence of a public approach. Its unchanged footprint crosses into `[6,-2]`, which remains incomplete.
+
+Block `[7,-4]` has two mapped outlines: `w1207086859` and `w487025123`. Each receives an opaque recess in an original wall. The hangar tag, both outlines, and all existing roofs remain unchanged. The game estimates neither establish individual likeness nor claim a public approach. Shared outlines add one estimated façade each to `[7,-3]` and `[8,-4]`, both still incomplete.
