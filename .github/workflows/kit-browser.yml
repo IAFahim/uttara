@@ -1,0 +1,39 @@
+name: Uttara pilot browser test
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/kit-browser/**'
+      - '.github/workflows/kit-browser.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tests/kit-browser/**'
+      - '.github/workflows/kit-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  road10-pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c0b8c1097c548704ac3cfc1333cf5331a578364b
+          path: kit-baseline
+          persist-credentials: false
+      - name: Require real WebGL, repeat the pilot and reject disabled WebGL
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 tests/kit-browser/run.py --baseline kit-baseline --scratch "$RUNNER_TEMP" --artifacts "$RUNNER_TEMP/road10-browser"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: road10-browser-pilot
+          path: ${{ runner.temp }}/road10-browser/
+          if-no-files-found: error
