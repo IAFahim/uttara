@@ -94,6 +94,7 @@ jobs:
           node tests/source-wall-14p-9.mjs
           node tests/source-wall-14n-2.mjs
           node tests/source-wall-5p-11.mjs
+          node tests/source-wall-4n-14.mjs
           node tests/game-facade-closure-7-n4.mjs
           node tests/game-facade-closure-17-n7.mjs
           node tests/renderer-street.mjs
@@ -185,7 +186,7 @@ jobs:
             node tests/dense-block-priority-4-12.mjs --installed
             node tests/dense-block-priority-4-12-exact.mjs --installed
             node tests/dense-block-4-n1.mjs --installed
-            node tests/regional-facades-release-ledger.mjs site/data/city-building-coverage.json source-wall-5p-11-release-baseline.json source-wall-14n-2-release-baseline.json source-wall-14p-9-release-baseline.json source-wall-6n13-release-baseline.json source-wall-10n-9-release-baseline.json source-wall-7p14-release-baseline.json source-wall-6n14-release-baseline.json source-wall-11n-3-release-baseline.json source-wall-10n8-release-baseline.json source-wall-18n2-release-baseline.json source-wall-8n8-release-baseline.json source-wall-7n14-release-baseline.json source-wall-8n13-release-baseline.json source-wall-10n-5-release-baseline.json source-wall-7n6-release-baseline.json source-wall-7-7-release-baseline.json source-wall-12-3-release-baseline.json source-wall-11n5-release-baseline.json rivers-edge-release-baseline.json next-two-blocks-release-baseline.json central-recovery-release-baseline.json two-central-release-baseline.json current-four-release-baseline.json named-facades-release-baseline.json largest-facades-release-baseline.json wide-facades-release-baseline.json closure-facades-release-baseline.json regional-facades-release-baseline.json
+            node tests/regional-facades-release-ledger.mjs site/data/city-building-coverage.json source-wall-4n-14-release-baseline.json source-wall-5p-11-release-baseline.json source-wall-14n-2-release-baseline.json source-wall-14p-9-release-baseline.json source-wall-6n13-release-baseline.json source-wall-10n-9-release-baseline.json source-wall-7p14-release-baseline.json source-wall-6n14-release-baseline.json source-wall-11n-3-release-baseline.json source-wall-10n8-release-baseline.json source-wall-18n2-release-baseline.json source-wall-8n8-release-baseline.json source-wall-7n14-release-baseline.json source-wall-8n13-release-baseline.json source-wall-10n-5-release-baseline.json source-wall-7n6-release-baseline.json source-wall-7-7-release-baseline.json source-wall-12-3-release-baseline.json source-wall-11n5-release-baseline.json rivers-edge-release-baseline.json next-two-blocks-release-baseline.json central-recovery-release-baseline.json two-central-release-baseline.json current-four-release-baseline.json named-facades-release-baseline.json largest-facades-release-baseline.json wide-facades-release-baseline.json closure-facades-release-baseline.json regional-facades-release-baseline.json
             node tests/concave-north.mjs --installed
             node tests/inland-wall.mjs --installed
             node tests/ashulia-subsection.mjs --installed
