@@ -1,0 +1,7 @@
+# Game-only footprint estimates
+
+These are reversible render overlays for selected buildings in `[-4,-12]`, `[3,-1]`, and `[4,-1]`. Each entry names one mapped source building, the exact original ring, a smaller game-only ring, the retained area fraction, and the modeled-road/water clearance. A few additionally carry a wall placement that passes the existing façade guard. The source world, OpenStreetMap attribution, IDs, height tags, and map outlines are unchanged. In 3D, selecting a changed building displays **GAME FOOTPRINT ESTIMATE · NOT SURVEYED**. The 2D source map and the canonical coverage ledger remain based on the original mapped footprints.
+
+The replacement rings subtract displayed road/water geometry from the existing map, retaining a single supported piece with at least 80% of the original area and at least 0.10 m separation from the modeled pavement/water triangles. They do not describe surveyed building edges or real road widths. More destructive cuts and unclear cases remain untouched. No imagery or imagery-traced polygons are included. The estimate layer does not modify junctions: road generation continues to see the original footprint bounds.
+
+`node tests/game-footprint-estimates.mjs` checks each original fingerprint, unchanged road paths and junctions, exact source containment, clear modeled surfaces, restored original selection data, and executable wall overlays. The runtime fails closed if a source ring no longer matches.
