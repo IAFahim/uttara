@@ -176,7 +176,9 @@ function mountPainter(){
     if(asked)query.delete('painter-area');else query.set('painter-area','sector3-road-frame')
     link.href=query.size?'?'+query:'./index.html'
     link.textContent=asked?'Back to two-block draft':'Map (auto) · wider pilot'
+    $('scene').classList.toggle('road-framed-painter',framed)
     text('painterAreaLabel',framed?'ROAD-FRAMED PILOT':'SECTOR 3')
+    if(framed)text('painterHelp','Teal corners mark editable lots. Stack mapped roofs or grow sideways on joined plots.')
     text('styleModeCaption',framed?`Road-framed Sector 3 pilot, not an official boundary. ${ctl.painterMappedBuildings} mapped buildings have estimated heights. Stack or erase those buildings; grow sideways on joined plots. This workspace keeps a separate browser draft.`:asked?'The wider map source is unavailable. The two-block draft is unchanged.':'Painted Sector 3 on mapped roads. Outside the pilot, the existing map is unchanged.')
   }
 }

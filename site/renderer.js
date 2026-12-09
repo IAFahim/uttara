@@ -97,6 +97,23 @@ export async function createUttaraRenderer(canvas,options){
  function stage(mesh,layer,b,kind='main',key=''){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind,key};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
  function retire(s){if(!s)return;const i=surfaces.indexOf(s);if(i>=0)surfaces.splice(i,1);for(const q of s.gpu){stats.triangles-=q.count/3;stats.gpuBytes-=q.bytes}clearSurface(gl,s.gpu)}
  const ground=new Mesh(),pad=Math.max(650,span*.1);ground.face([[[x0-pad,n0-pad],[x1+pad,n0-pad],[x1+pad,n1+pad],[x0-pad,n1+pad]]],-.42,swatch('ground'));stage(ground,'ground',[x0-pad,n0-pad,x1+pad,n1+pad]);
+ if(mapDraft){
+  const lots=new Mesh(),mat=swatch('light')
+  for(const c of painterCells){
+   if(c.mappedId)continue
+   for(const i of [0,2]){
+    const p=c.corners[i],a=c.corners[(i+1)%4],b=c.corners[(i+3)%4]
+    const center=c.centroid,near=[p[0]+.07*(center[0]-p[0]),p[1]+.07*(center[1]-p[1])]
+    for(const q of [a,b]){
+     const line=[near[0]+.24*(q[0]-p[0]),near[1]+.24*(q[1]-p[1])]
+     const inset=v=>[v[0]+.08*(center[0]-v[0]),v[1]+.08*(center[1]-v[1])]
+     lots.face([[near,line,inset(line),inset(near)]],.13,mat)
+    }
+   }
+  }
+  const lotGuide=stage(lots,'buildings',painterBounds,'painter-overlay','painter-lot-guide')
+  if(lotGuide)lotGuide.tint=[.31,.88,.73,.56]
+ }
  const voxelKey=({cellId,level})=>JSON.stringify([cellId,level])
  const voxelY=level=>.2+VOXEL_HEIGHT*level
  function submesh(source,ranges){
@@ -114,7 +131,7 @@ export async function createUttaraRenderer(canvas,options){
   if(!painterBounds)return
   retire(painterSurface)
   if(changed){
-   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft}),all=[...parts,...occluders]
+   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft,widePalette:mapDraft}),all=[...parts,...occluders]
    picker=makeVoxelPicker(mesh,all,painterCells);painterSource=mesh;painterRanges=new Map();painterMeshBuilds++
    for(const p of all){if(p.cellId===undefined)continue;const k=voxelKey(p),arr=painterRanges.get(k)||[];arr.push(p);painterRanges.set(k,arr)}
   }
@@ -255,7 +272,7 @@ export async function createUttaraRenderer(canvas,options){
  fwd=[sh*ce,se,-ch*ce];right=[ch,0,sh];up=[-sh*se,ce,ch*se];eye=mode==='street'?[x,streetElevation,-n]:[x-fwd[0]*distance,5-fwd[1]*distance,-n-fwd[2]*distance];}
  function move(forward,side,amount){const s=Math.sin(heading),c=Math.cos(heading);x=clamp(x+(s*forward+c*side)*amount,x0-pad,x1+pad);n=clamp(n+(c*forward-s*side)*amount,n0-pad,n1+pad);if(mode==='street'){const cur=streetElevation-1.74,q=findRoad(model,x,n,{radius:24,elevation:cur});const target=1.74+(q&&q.dist<q.width*.5+1.4?q.y:0);streetElevation+=clamp(target-streetElevation,-Math.max(.15,amount*.18),Math.max(.15,amount*.18))}}
  function resize(){const client=canvas.getBoundingClientRect();viewportVisible=client.width>0&&client.height>0;const dpr=Math.min(window.devicePixelRatio||1,1.65,2300/Math.max(client.width,client.height,1));const w=Math.max(1,Math.round(client.width*dpr)),h=Math.max(1,Math.round(client.height*dpr));if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}aspect=w/h;invalidate()}
- const renderable=(s)=>{if(s.layer==='channels'&&!layers.water)return false;if(!layers[s.layer]&&s.layer!=='ground'&&!(painterEdit&&(s.key==='sector3-painter'||s.kind.startsWith('painter-'))))return false;if(s.layer==='shadows'&&(!layers.buildings||light==='night'))return false;if(s.kind==='shadow'&&mode==='orbit'&&distance>span*1.5)return false;if(s.kind==='street-actor'&&!s.streetPose)return false;const b=s.b,dx=(b[0]+b[2])*.5-eye[0],dz=-(b[1]+b[3])*.5-eye[2],dy=48-eye[1];const r=Math.hypot(b[2]-b[0],b[3]-b[1])*.5+190,z=dx*fwd[0]+dy*fwd[1]+dz*fwd[2];if(z+r<0)return false;if(mode==='street'&&z-r>2300)return false;return Math.abs(dx*right[0]+dz*right[2])<Math.max(0,z)*lens*aspect+r*1.7&&Math.abs(dx*up[0]+dy*up[1]+dz*up[2])<Math.max(0,z)*lens+r*1.7};
+ const renderable=(s)=>{if(s.key==='painter-lot-guide'&&!painterEdit)return false;if(s.layer==='channels'&&!layers.water)return false;if(!layers[s.layer]&&s.layer!=='ground'&&!(painterEdit&&(s.key==='sector3-painter'||s.kind.startsWith('painter-'))))return false;if(s.layer==='shadows'&&(!layers.buildings||light==='night'))return false;if(s.kind==='shadow'&&mode==='orbit'&&distance>span*1.5)return false;if(s.kind==='street-actor'&&!s.streetPose)return false;const b=s.b,dx=(b[0]+b[2])*.5-eye[0],dz=-(b[1]+b[3])*.5-eye[2],dy=48-eye[1];const r=Math.hypot(b[2]-b[0],b[3]-b[1])*.5+190,z=dx*fwd[0]+dy*fwd[1]+dz*fwd[2];if(z+r<0)return false;if(mode==='street'&&z-r>2300)return false;return Math.abs(dx*right[0]+dz*right[2])<Math.max(0,z)*lens*aspect+r*1.7&&Math.abs(dx*up[0]+dy*up[1]+dz*up[2])<Math.max(0,z)*lens+r*1.7};
  function render(now){frame=0;if(disposed||gl.isContextLost())return;for(const [k,fx] of motions)if(now-fx.started>=180){retire(fx.surface);motions.delete(k);if(!fx.remove)painterSurfaceDirty=true}if(painterDirty||painterSurfaceDirty)buildPainter();const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
  if(fw||sd){move(fw,sd,dt*(mode==='street'?(keys.has('shift')?13:4.8):Math.max(12,distance*.52))*(fw&&sd?inv:1));viewDirty=true}
  const trafficVisible=streetSurfaces.length>0&&showStreet()
@@ -290,7 +307,7 @@ export async function createUttaraRenderer(canvas,options){
   const fx=s.motion,f=fx?clamp((now-fx.started)/180,0,1):1
   const scale=fx?(fx.remove?Math.max(.015,(1-f)**2):1-.42*(1-f)**3):1
   gl.uniform2f(un.PainterTransform,fx?.base??0,scale)
-  gl.uniform4fv(un.PainterTint,s.tint??[0,0,0,0])
+  gl.uniform4fv(un.PainterTint,s.tint??(mapDraft&&fx&&!fx.remove?[.97,.73,.34,(1-f)*.53]:[0,0,0,0]))
   const actor=s.streetPose
   if(actor){gl.uniform3f(un.StreetOffset,actor.x,actor.y,-actor.n);gl.uniform2f(un.StreetTurn,Math.cos(actor.yaw),Math.sin(actor.yaw))}
   for(const q of s.gpu){gl.bindBuffer(gl.ARRAY_BUFFER,q.vb);for(const [name,size,offset,type,norm,def] of [['Position',3,0,gl.FLOAT,false,0],['Normal',3,12,gl.BYTE,true,0],['Mat',1,15,gl.UNSIGNED_BYTE,false,0],['Local',2,16,gl.FLOAT,false,0],['Kind',1,24,gl.UNSIGNED_BYTE,false,8],['Misc',1,26,gl.UNSIGNED_SHORT,false,0]]){const loc=at[name];if(loc<0)continue;if(q.shadow&&name!=='Position'){gl.disableVertexAttribArray(loc);gl.vertexAttrib1f(loc,def)}else{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,norm,q.shadow?12:28,offset)}}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,q.ib);gl.drawElements(gl.TRIANGLES,q.count,q.type,0);stats.drawCalls++}
