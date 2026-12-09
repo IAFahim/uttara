@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'tests/kit-browser'))
 from proof import free_port
 from run import matching_binaries
 
-BASELINE = '3d73389a9bf0d0dd11e4488cf6010f45c27f1cc2'
+BASELINE = 'daf45c260d3b5f1543d73a9f8683f4f5d882d099'
 FIND_HIT = r'''
 const probe=window.__voxelProof, request=arguments[0], s=probe.snapshot(), canvas=document.querySelector('#world canvas');
 const view=canvas.getBoundingClientRect();
@@ -349,6 +349,18 @@ def run(browser, root_url, output):
     browser.mouse(road, 'click', 'left')
     assert census(browser.snapshot())==n3, 'Clicking real asphalt edited the city'
     events['08-no-asphalt'] = {'anchor': road['world'], 'count': len(n3)}
+    browser.click('#painterArea')
+    wait(startup,'Map (auto) could not initialize')
+    auto=wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'The wider road frame did not open')
+    assert auto['scope']=='sector3-road-frame' and auto['faces']==38 and auto['editableBlocks']>2 and auto['cells']>72, auto
+    assert auto['coverage']['replaced']>=90 and auto['coverage']['retained']>0, auto
+    edit()
+    stable(browser)
+    take('09-map-auto-road-frame')
+    browser.click('#painterArea')
+    wait(startup,'Starter painter did not reopen')
+    wait(lambda: browser.snapshot() and census(browser.snapshot())==n3,'Wider workspace replaced the existing starter draft')
+    events['09-map-auto-scope']=auto
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}

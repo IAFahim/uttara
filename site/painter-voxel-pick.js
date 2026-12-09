@@ -100,3 +100,31 @@ export function makeVoxelPicker(mesh,parts,cells){
   return cell?{cellId:cell.id,level:0,face:'ground',edge:undefined,t:groundT,point:[p[0],groundY,p[2]]}:null
  }
 }
+
+export function makeVoxelOccluder(mesh,bounds){
+ const positions=new Float32Array(Math.floor(mesh.v.length/stride)*3)
+ for(let i=0,j=0;j<positions.length;i+=stride,j+=3){
+  positions[j]=mesh.v[i];positions[j+1]=mesh.v[i+1];positions[j+2]=mesh.v[i+2]
+ }
+ const indices=[],chunks=[]
+ for(let start=0;start<mesh.i.length;start+=72){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],begin=indices.length
+  for(let i=start;i+2<Math.min(start+72,mesh.i.length);i+=3){
+   const a=mesh.i[i]*3,b=mesh.i[i+1]*3,c=mesh.i[i+2]*3
+   if(Math.max(positions[a],positions[b],positions[c])<bounds[0]||Math.min(positions[a],positions[b],positions[c])>bounds[2]||
+    Math.max(positions[a+2],positions[b+2],positions[c+2])<bounds[1]||Math.min(positions[a+2],positions[b+2],positions[c+2])>bounds[3])continue
+   indices.push(mesh.i[i],mesh.i[i+1],mesh.i[i+2])
+   for(let d=0;d<3;d++){
+    lo[d]=Math.min(lo[d],positions[a+d],positions[b+d],positions[c+d])
+    hi[d]=Math.max(hi[d],positions[a+d],positions[b+d],positions[c+d])
+   }
+  }
+  if(indices.length>begin)chunks.push({lo,hi,begin,end:indices.length})
+ }
+ return (eye,ray,stop)=>{
+  for(const {lo,hi,begin,end} of chunks)if(rayBounds(eye,ray,lo,hi,stop)){
+   for(let i=begin;i<end;i+=3)if(triangle(positions,indices[i],indices[i+1],indices[i+2],eye,ray)<stop)return true
+  }
+  return false
+ }
+}

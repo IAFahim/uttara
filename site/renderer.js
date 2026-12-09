@@ -10,7 +10,7 @@ import {program,loadPalette} from './render-program.js';
 import {buildPainterGrid,PAINTER_AERIAL_CENTER,PAINTER_ROAD_ANCHOR} from './painter-grid.js'
 import {emitPainterVoxels} from './painter-voxel-mesh.js'
 import {createVoxelPainter,VOXEL_HEIGHT} from './painter-voxels.js'
-import {makeVoxelPicker} from './painter-voxel-pick.js'
+import {makeVoxelPicker,makeVoxelOccluder} from './painter-voxel-pick.js'
 import {painterMotionBounds,rayBlockedByMotion} from './painter-voxel-motion.js'
 import {emitPainterStreetFurniture} from './painter-street-furniture.js'
 import {createPilotTraffic,emitTrafficActor} from './painter-street-traffic.js'
@@ -33,7 +33,24 @@ export async function createUttaraRenderer(canvas,options){
  const mod=await import('./modules.js').catch(()=>null),cityStyle=options.cityStyle!==false,profile=(f,c)=>cityProfile(f,c,cityStyle);
  const model=makeFeatures(world,profile,gameFootprintFor),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
- const painterCells=cityStyle?buildPainterGrid(world,model):[]
+ const starterCells=cityStyle?buildPainterGrid(world,model):[]
+ const roadFrameRequested=new URLSearchParams(globalThis.location?.search??'').get('painter-area')==='sector3-road-frame'
+ let roadFrame=null,seedPlan=null,framedCells=null
+ if(cityStyle&&roadFrameRequested){
+  const [{buildSector3Topology},{buildSector3Cells,alignSector3Footprints},{planSector3MapSeed}]=await Promise.all([
+   import('./painter-sector3-topology.js'),import('./painter-sector3-cells.js'),import('./painter-sector3-seed.js')])
+  roadFrame=buildSector3Topology(world)
+  const widerCells=roadFrame?buildSector3Cells(model,roadFrame,starterCells):null
+  if(widerCells?.cells.length){
+   const eligibleCells=alignSector3Footprints(model,roadFrame,[...starterCells,...widerCells.cells],realShops)
+   seedPlan=planSector3MapSeed(model,eligibleCells)
+   framedCells=eligibleCells.filter(c=>!seedPlan.blockedCellIds.has(c.id)&&(c.mappedId==null||seedPlan.replacedIds.has(c.mappedId)))
+  }
+ }
+ const mapDraft=!!framedCells?.length&&!!seedPlan.entries.length
+ const painterCells=mapDraft?framedCells:starterCells
+ const painterHome=mapDraft?[(roadFrame.bounds[0]+roadFrame.bounds[2])*.5,(roadFrame.bounds[1]+roadFrame.bounds[3])*.5]:PAINTER_AERIAL_CENTER
+ const painterDistance=mapDraft?Math.max(340,(roadFrame.bounds[3]-roadFrame.bounds[1])*.75):148
  const isInPaint=(o)=>{
   if(!painterCells.length||o.art?.photoPlaced||matchesSmuct(o.f)||isIubatStudy(o.f))return false
   if(o.b[0]>PAINTER_AERIAL_CENTER[0]+85||o.b[2]<PAINTER_AERIAL_CENTER[0]-85||o.b[1]>PAINTER_AERIAL_CENTER[1]+45||o.b[3]<PAINTER_AERIAL_CENTER[1]-45)return false
@@ -48,13 +65,16 @@ export async function createUttaraRenderer(canvas,options){
  })
  let storage
  try{storage=window.localStorage}catch{}
- const painter=createVoxelPainter(painterCells,{storage:painterCells.length?storage:undefined,storageKey:'uttara-painter-m2',onChange:()=>{painterDirty=true;queueMicrotask(invalidate)}})
+ const painter=createVoxelPainter(painterCells,{storage:painterCells.length&&(!roadFrameRequested||mapDraft)?storage:undefined,
+  storageKey:mapDraft?'uttara-painter-sector3-road-frame-v1':'uttara-painter-m2',
+  seed:mapDraft?seedPlan.entries:undefined,onChange:()=>{painterDirty=true;queueMicrotask(invalidate)}})
  const replaced=new Set()
- if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!isInPaint(o))return true;replaced.add(o.id);return false})
+ if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})
  const painterBounds=painterCells.length?[
   Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[1]))),
   Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[1])))
  ]:null;
+ const pickWalls=new Map(),wallMargin=180
  const gameWallSelections=new Map();
  const insetWalls=cityInsetWalls(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
 
@@ -157,7 +177,13 @@ export async function createUttaraRenderer(canvas,options){
   }
   motions.set(key,fx);painterSurfaceDirty=true;invalidate()
  }
- function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null,appendSmuct,insetWalls),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
+ function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null,appendSmuct,insetWalls)
+  if(mapDraft&&g.layer==='buildings'&&g.b[2]>=painterBounds[0]-wallMargin&&g.b[0]<=painterBounds[2]+wallMargin&&
+   g.b[3]>=painterBounds[1]-wallMargin&&g.b[1]<=painterBounds[3]+wallMargin){
+   const [l,d,h,u]=painterBounds
+   pickWalls.set(g,makeVoxelOccluder(s.main,[l-wallMargin,-u-wallMargin,h+wallMargin,-d+wallMargin]))
+  }
+  const newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
  function makeProps(){if(!mod?.emitDetail)return;let clusters=new Map();
   const list=[...(world.props||[]),...(world.landmarks||[]),...(world.trees||[])];
   const allowed={street_lamp:'lamp',lamp:'lamp',tree:'tree',bus_stop:'bus-stop','bus-stop':'bus-stop',bench:'bench',railing:'railing',kerb:'curb',curb:'curb',median:'median'};
@@ -290,12 +316,14 @@ export async function createUttaraRenderer(canvas,options){
  add(window,'keydown',e=>{if(painterEdit||e.target?.matches?.('input,textarea,select,button')||e.altKey||e.ctrlKey||e.metaKey||!canvas.offsetParent)return;const k=e.key.toLowerCase();if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoom(.8);else if(k==='-')zoom(1.25);else keys.add(k);invalidate()});add(window,'keyup',e=>keys.delete(e.key.toLowerCase()));add(window,'blur',()=>keys.clear());add(canvas,'webglcontextlost',e=>{e.preventDefault();options.onError?.('Graphics context lost. Reload the 3D view or use the street atlas.')});
  const ro=new ResizeObserver(resize);ro.observe(canvas);resize();reset();
  const result={focus,street:streetStart,overview:reset,reset,resize,getPose,getView:getPose,stats,
-  painter,canvas,painterCells,painterCenter:PAINTER_AERIAL_CENTER,painterRoad:PAINTER_ROAD_ANCHOR,
-  setPainterEdit(value){painterEdit=!!value;painterMove=false;keys.clear();if(painterEdit){mode='orbit';focus(...PAINTER_AERIAL_CENTER,{distance:145,pitch:.88});canvas.style.cursor='crosshair'}else{preview=null;previewKey='';refreshPreview();canvas.style.cursor='grab';invalidate()}},
+  painter,canvas,painterCells,painterCenter:painterHome,painterDistance,painterScope:mapDraft?'sector3-road-frame':'starter',painterMappedBuildings:mapDraft?seedPlan.coverage.replaced:0,painterRoad:PAINTER_ROAD_ANCHOR,
+  setPainterEdit(value){painterEdit=!!value;painterMove=false;keys.clear();if(painterEdit){mode='orbit';focus(...painterHome,{distance:mapDraft?painterDistance:145,pitch:.88});canvas.style.cursor='crosshair'}else{preview=null;previewKey='';refreshPreview();canvas.style.cursor='grab';invalidate()}},
   setPainterNavigation(value){painterMove=!!value;if(painterMove)result.setPainterPreview(null,null,false);canvas.style.cursor=painterMove?'grab':'crosshair'},
   painterAt(e){
    const ray=viewRay(e),hit=picker?.(eye,ray,Infinity)??null
-   if(!hit||!motions.size)return hit
+   if(!hit)return null
+   if(mapDraft&&layers.buildings)for(const blocks of pickWalls.values())if(blocks(eye,ray,hit.t))return null
+   if(!motions.size)return hit
    for(const fx of motions.values())if(rayBlockedByMotion(eye,ray,fx,hit.t))return null
    return hit
   },
@@ -313,6 +341,8 @@ export async function createUttaraRenderer(canvas,options){
   dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();listeners.forEach(f=>f());surfaces.forEach(s=>clearSurface(gl,s.gpu));tex.forEach(t=>gl.deleteTexture(t));gl.deleteProgram(p.p)}};
  if(globalThis.window&&streetProof&&painterCells.length)window.__voxelProof=Object.freeze({
   streetLife(){return structuredClone(streetFrameProof)},
+  mapAuto(){return mapDraft?{scope:'sector3-road-frame',faces:roadFrame.faces.length,editableBlocks:new Set(painterCells.map(c=>c.blockId)).size,
+   cells:painterCells.length,seedVoxels:seedPlan.entries.length,replaced:seedPlan.replacedIds.size,coverage:{...seedPlan.coverage}}:null},
   snapshot(){return structuredClone({cells:painterCells,voxels:painter.entries(),preview,animation:motions.size>0,meshBuilds:painterMeshBuilds,pose:getPose()})},
   pick(clientX,clientY){const hit=result.painterAt({clientX,clientY});return hit?{...hit,neighborId:hit.face==='side'?painter.neighbor(hit.cellId,hit.edge)?.id??null:null}:null},
   project([x,y,n]){camera();const d=[x-eye[0],y-eye[1],-n-eye[2]],dot=u=>d.reduce((v,q,i)=>v+q*u[i],0),depth=dot(fwd),box=canvas.getBoundingClientRect();if(depth<=0)return null;return {x:box.left+box.width*(.5+.5*dot(right)/(depth*lens*aspect)),y:box.top+box.height*(.5-.5*dot(up)/(depth*lens)),depth}}
