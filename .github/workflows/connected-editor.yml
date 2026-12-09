@@ -66,6 +66,8 @@ jobs:
         with:
           name: uttara-painter-visual-review
           path: |
+            ${{ runner.temp }}/painter-visual-proof/before-sector3-matched.png
+            ${{ runner.temp }}/painter-visual-proof/after-sector3-matched.png
             ${{ runner.temp }}/painter-visual-proof/before-aerial-45.png
             ${{ runner.temp }}/painter-visual-proof/before-street.png
             ${{ runner.temp }}/painter-visual-proof/after-aerial-45.png

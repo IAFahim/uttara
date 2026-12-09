@@ -238,11 +238,34 @@ def run(browser, root_url, output):
             poses[label] = pose
         else:
             assert pose == poses[label], ('Mismatched camera or light', label, pose, poses[label])
-        take(f'{prefix}-{label}', None if prefix=='before' else f'before-{label}')
+        take(f'{prefix}-{label}')
 
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
     reduce_motion(True)
+    paired = []
+    for name, page in [('before', baseline), ('after', candidate+'&painter-area=sector3-road-frame')]:
+        browser.request('/url', {'url': page})
+        wait(startup, f'{name} could not initialize the matched Sector 3 view')
+        wait(lambda: browser.snapshot(), 'Missing opt-in read-only renderer witness')
+        if name == 'after':
+            wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'Map (auto) was not selected for the candidate frame')
+        browser.click('#reset')
+        panel(True)
+        search=browser.request('/element',{'using':'css selector','value':'#search'})['element-6066-11e4-a52e-4f735466cecf']
+        browser.request('/element/'+search+'/value',{'text':'South valley','value':list('South valley')})
+        index=wait(lambda: browser.js('''return [...document.querySelectorAll('#results button span')].findIndex(x=>x.textContent.trim().toLowerCase()==='south valley')+1'''), 'Mapped South valley search result missing')
+        browser.click(f'#results button:nth-child({index})')
+        lighting('day')
+        projected=browser.js('return window.__voxelProof.project([1750,8,150])')
+        canvas=browser.request('/element',{'using':'css selector','value':'#world canvas'})['element-6066-11e4-a52e-4f735466cecf']
+        rgba=base64.b64decode(browser.request('/element/'+canvas+'/screenshot'),validate=True)
+        assert rgba.startswith(b'\x89PNG\r\n\x1a\n') and len(rgba)>4000, 'No matched canvas screenshot'
+        paired.append({'pose':browser.snapshot()['pose'],'projected':projected,'canvas_sha256':hashlib.sha256(rgba).hexdigest()})
+        take(f'{name}-sector3-matched')
+    assert paired[0]['pose']==paired[1]['pose'] and paired[0]['projected']==paired[1]['projected'], ('Sector 3 camera does not match',paired)
+    assert paired[0]['projected'] is not None and paired[0]['canvas_sha256']!=paired[1]['canvas_sha256'], 'No visible geometry change in matched Sector 3 canvases'
+    events['matched-sector3']=paired
     for name, page in [('before', baseline), ('after', candidate)]:
         browser.request('/url', {'url': page})
         wait(startup, f'{name} could not initialize real WebGL')
