@@ -108,6 +108,7 @@ jobs:
           node tests/game-facade-closure-17-n7.mjs
           node tests/game-facade-closure-6n1.mjs
           node tests/renderer-street.mjs
+          node tests/renderer-zoom-stability.mjs
           node tests/smuct-map.mjs
           node tests/uu-framing.mjs
           node tests/landmark-glb.mjs
