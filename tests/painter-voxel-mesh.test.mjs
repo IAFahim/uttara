@@ -150,7 +150,7 @@ test('equal-height roofs notch a continuous shared passage without opening the s
  }
  const a=vertices('a'),b=vertices('b')
  assert.deepEqual(a.map(key),b.map(key),'opposite roof boundaries must meet at equal heights')
- assert.ok(a.length>=8)
+ assert.ok(a.length>=7)
  assert.ok(a.some(p=>Math.abs(p[1]-(BASE+W-.31))<1e-7))
  assert.ok(a.some(p=>Math.abs(p[1]-(BASE+W))<1e-7))
  const isolated=build([v('a',0)])

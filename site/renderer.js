@@ -116,7 +116,7 @@ export async function createUttaraRenderer(canvas,options){
    for(const [inner,outer,dy,tint,key] of [[.105,0,.015,[.045,.19,.17,.91],'outer'],[.070,.025,.027,[.72,1,.93,.96],'inner']]){
     const border=new Mesh(),make=(k,t)=>ring.map(([x,z])=>border.vert(x+(c.centroid[0]-x)*k,hi+dy,z+(c.centroid[1]-z)*k,0,1,0,mat,t,t,0,0)),a=make(outer,0),b=make(inner,1)
     for(let i=0;i<4;i++){const j=(i+1)%4;border.quad(a[i],a[j],b[j],b[i])}
-    const line=stage(border,'buildings',painterBounds,'painter-overlay','painter-rim-'+key)
+    const line=stage(border,'buildings',painterBounds,'painter-overlay','painter-rim-'+(key==='outer'?'a-':'b-')+key)
     if(line){line.tint=tint;overlays.push(line)}
    }
   }

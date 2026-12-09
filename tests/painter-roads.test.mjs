@@ -40,7 +40,19 @@ for(const g of model.groups){
   }
  }
 }
-const nearest=(r)=>roadTriangles.reduce((best,t)=>{const gap=painterGap(r,t.p);return gap<best.gap?{gap,t}:best},{gap:Infinity,t:null})
+const ext=p=>[Math.min(...p.map(x=>x[0])),Math.min(...p.map(x=>x[1])),Math.max(...p.map(x=>x[0])),Math.max(...p.map(x=>x[1]))]
+for(const road of roadTriangles)road.bounds=ext(road.p)
+function nearest(r){
+ const [x,z,a,b]=ext(r)
+ let gap=Infinity,t=null
+ for(const q of roadTriangles){
+  const [i,j,k,l]=q.bounds,dx=Math.max(i-a,x-k,0),dz=Math.max(j-b,z-l,0)
+  if(dx*dx+dz*dz>=gap*gap)continue
+  const exact=painterGap(r,q.p)
+  if(exact<gap){gap=exact;t=q;if(!gap)break}
+ }
+ return {gap,t}
+}
 assert.ok(roadTriangles.length>=8)
 let minimum=Infinity
 for(const c of cells){
