@@ -69,16 +69,19 @@ export async function createUttaraRenderer(canvas,options){
   const geometry=new Mesh()
   const marks=new Map(painterCells.map(c=>[c.id,painter.getMarks(c)]))
   const heights=new Map(painterCells.map(c=>[c.id,painterCellHeights(c,marks.get(c.id))]))
+  const guides=new Map(),focused=painter.focused()?.id
   for(const c of painterCells){
    const neighbors=painterNeighbors.get(c.id),frontEdges=neighbors.flatMap((v,i)=>v?[]:[i])
    emitPainterCell(geometry,c,marks.get(c.id),{frontEdges,neighbors:neighbors.map(v=>v?heights.get(v.id):null)})
-   if(painterEdit&&(!marks.get(c.id).some(Boolean)||painter.focused()?.id===c.id)){
-    const mat=swatch(painter.focused()?.id===c.id?'light':'stone')
-    for(let i=0;i<4;i++){
-     const [x,z]=c.corners[i],[a,b]=c.corners[(i+1)%4]
-     geometry.box({x:(x+a)*.5,z:(z+b)*.5,y:.30,w:Math.hypot(a-x,b-z),d:.14,h:.12,yaw:-Math.atan2(b-z,a-x),swatch:mat})
-    }
+   const highlighted=focused===c.id
+   if(!painterEdit||!highlighted&&marks.get(c.id).some(Boolean))continue
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4,a=c.cornerIds[i],b=c.cornerIds[j],key=a<b?a+'|'+b:b+'|'+a
+    if(highlighted||!guides.has(key))guides.set(key,{a:c.corners[i],b:c.corners[j],highlighted})
    }
+  }
+  for(const {a:[x,z],b:[a,b],highlighted} of guides.values()){
+   geometry.box({x:(x+a)*.5,z:(z+b)*.5,y:.30,w:Math.hypot(a-x,b-z),d:.14,h:.12,yaw:-Math.atan2(b-z,a-x),swatch:swatch(highlighted?'light':'stone')})
   }
   painterSurface=stage(geometry,'buildings',painterBounds,'main','sector3-painter')
  }
