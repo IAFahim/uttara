@@ -27,3 +27,5 @@ assert b['lots']==[] and b['protection']['retainedStructureCount']==43
 assert Counter(q['reason'] for q in b['blocked'])=={'region_boundary_touched':14,'preset_does_not_fit_measured_block_or_reservation':1}
 assert all(q['disposition']=='retain_unmodified_source_with_explicit_hold_no_clearance_claim' for q in b['blocked'])
 PY
+
+python -W error verify_mapped_reservations.py "$root/fixtures/reservations-mapped.json"
