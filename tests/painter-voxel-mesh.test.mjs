@@ -200,3 +200,26 @@ test('upper street balconies recess one bay without bending the entire floor',()
  assert.ok(depth.length>5)
  assert.ok(Math.max(...depth)-Math.min(...depth)>.25,'balcony has lost the local recess')
 })
+
+test('an exposed apartment return has framed glazing and a narrow vent instead of duplicate windows',()=>{
+ const set=[v('a',0,'apartment'),v('a',1,'apartment'),v('a',2,'apartment')]
+ const frontEdges=new Map([['a',[0]]])
+ const view=build(set,{facadeStreet:true,bangladesh:true,frontEdges})
+ structural(view,{closed:false})
+ const mat={glass:swatch('glass'),metal:swatch('metal'),stone:swatch('stone')}
+ const materialIn=p=>new Set(Array.from({length:p.end-p.start},(_,i)=>view.mesh.v[view.mesh.i[p.start+i]*11+6]))
+ for(let level=1;level<=2;level++){
+  const side=view.parts.find(p=>p.accessory&&p.face==='side'&&p.edge===3&&p.level===level)
+  assert.ok(side,'side elevation lost its framed openings')
+  const byMat=name=>Array.from({length:side.end-side.start},(_,i)=>side.start+i)
+   .filter(i=>view.mesh.v[view.mesh.i[i]*11+6]===swatch(name)).map(i=>coord(view.mesh,i))
+  assert.equal(byMat('glass').length,12,'the main window should have two framed panes')
+  const dark=byMat('dark')
+  assert.equal(dark.length,12,'main surround and separate air vent need their own panels')
+  const a=dark.slice(0,6).map(p=>p[1]),b=dark.slice(6).map(p=>p[1])
+  assert.ok(Math.abs(Math.min(...a)-Math.min(...b))>.35,'vent repeats the main window height')
+  for(const id of Object.values(mat))assert.ok(materialIn(side).has(id))
+ }
+ const legacy=build(set,{facadeStreet:false,bangladesh:true,frontEdges})
+ assert.equal(legacy.parts.some(p=>p.accessory&&p.face==='side'&&p.edge===3),false)
+})

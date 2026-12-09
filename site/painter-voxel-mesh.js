@@ -109,10 +109,41 @@ function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingS
  return {rim,tags}
 }
 
-function coherentFacade(style,level,slot,tag,seed,kind,above,front){
+function returnElevation(seed,edge){
+ const flip=balconyRight(seed,edge)
+ return {pier:flip?1:4,window:flip?2:3,vent:flip?4:1,
+  masonry:['brick','plaster','bluegray','terracotta'][(seed>>>5)%4]}
+}
+
+function returnOpenings(draw,a,b,c,d,center,vent){
+ const at=(u,v)=>[
+  a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v+(c[0]-b[0]-d[0]+a[0])*u*v,
+  a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v+(c[1]-b[1]-d[1]+a[1])*u*v,
+  a[2]+(b[2]-a[2])*u+(d[2]-a[2])*v+(c[2]-b[2]-d[2]+a[2])*u*v
+ ]
+ const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)
+ if(len<.3)return
+ const mark=(l,lo,r,hi,paint,depth)=>{
+  const f=(u,v)=>{const p=at(u,v);const x=p[0]-center[0],z=p[2]-center[1],r=Math.min(.03,depth/Math.max(.01,Math.hypot(x,z)));p[0]+=x*r;p[2]+=z*r;return p}
+  wall(draw,f(l,lo),f(r,lo),f(r,hi),f(l,hi),paint)
+ }
+ if(vent){
+  mark(.27,.53,.73,.9,'dark',.006)
+  for(const h of [.6,.7,.8])mark(.31,h,.69,h+.025,'metal',.009)
+  return
+ }
+ mark(.03,.04,.97,.98,'stone',.006)
+ mark(.095,.13,.905,.91,'dark',.010)
+ mark(.135,.18,.478,.86,'glass',.014)
+ mark(.522,.18,.865,.86,'glass',.014)
+ mark(.105,.62,.895,.655,'metal',.017)
+ mark(.025,.045,.975,.13,'concrete',.019)
+}
+
+function coherentFacade(style,level,slot,tag,seed,kind,above,front,side){
  const [tone,roof,trim]=style
  const commercial=kind==='shop'||kind==='mall'
- const pier=front&&tag.shops&&tag.bay===4 ? (seed&4?'brick':'stone') : null
+ const pier=side&&tag.bay===side.pier?side.masonry:front&&tag.shops&&tag.bay===4?(seed&4?'brick':'stone'):null
  if(slot.name==='base')return level?(pier??tone):'stone'
  if(slot.name==='eave')return above?(pier??tone):roof
  if(tag.corner)return tone
@@ -124,6 +155,7 @@ function coherentFacade(style,level,slot,tag,seed,kind,above,front){
  }
  if(pier)return pier
  const right=balconyRight(seed,tag.edge),pocket=tag.bay===(right?6:2),lining=tag.bay===(right?5:1)||tag.bay===(right?7:3)
+ if(side)return slot.name==='window'&&tag.bay===side.window?'glass':tone
  const window=tag.shops?portal(tag.bay):tag.bay===2||tag.bay===4
  if(slot.pocket&&front&&tag.shops&&lining)return 'dark'
  if(slot.name==='window'&&window)return front&&pocket?'dark':front?'glass':'bluegray'
@@ -263,6 +295,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
      const next=(e+(edge===(edgeIndex(c,d)+1)%4?3:1))%4
      return !on(d.near[next],level)
     })
+    const side=coherentUpper&&!local[edge]&&!fronts.has(edge)&&!c.near[edge]?returnElevation(buildingSeed,edge):null
+    const openings=side&&decorated?[]:null
     append(parts,{...group,face:'side',edge},()=>{
      for(let k=1;k<rings.length;k++){
       const lo=rings[k-1].rim,high=rings[k].rim
@@ -270,11 +304,17 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
        const tag=tags[i]
        if(tag.edge!==edge||local[edge]&&!tag.corner)continue
        const j=(i+1)%tags.length
-       const material=facadeStreet?coherentFacade([tone,roof,trim],level,surfaceRows[k],tag,buildingSeed,kind,above,fronts.has(edge)):
+       const slot=surfaceRows[k]
+       const opening=side&&slot.name==='window'&&!tag.corner&&(tag.bay===side.window||tag.bay===side.vent)
+       const material=opening&&decorated?tone:facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
         facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed)
        wall(draw,lo[i],lo[j],high[j],high[i],material)
+       if(opening&&openings)openings.push([lo[i],lo[j],high[j],high[i],tag.bay===side.vent])
       }
      }
+    })
+    if(openings?.length)append(parts,{...group,face:'side',edge,accessory:true},()=>{
+     for(const [a,b,c1,d,vent] of openings)returnOpenings(draw,a,b,c1,d,c.center,vent)
     })
     if(decorated&&!local[edge])append(parts,{...group,face:'side',edge,accessory:true},()=>
      emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed:facadeStreet&&level?buildingSeed:seed,facadeStreet}))
