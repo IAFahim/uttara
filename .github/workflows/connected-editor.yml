@@ -21,6 +21,11 @@ jobs:
           ref: daf45c260d3b5f1543d73a9f8683f4f5d882d099
           path: baseline
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4ae1042d99fb837abbbd8ddfb613bd34d7981ec1
+          path: main-reference
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -80,8 +85,14 @@ jobs:
             ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
             ${{ runner.temp }}/painter-visual-proof/09-map-auto-road-frame.png
             ${{ runner.temp }}/painter-visual-proof/10-map-auto-stack.png
+            ${{ runner.temp }}/painter-visual-proof/11a-civic-live-baseline.png
+            ${{ runner.temp }}/painter-visual-proof/11b-civic-candidate.png
             ${{ runner.temp }}/painter-visual-proof/11-civic-card-before-opening.png
             ${{ runner.temp }}/painter-visual-proof/12-civic-east-bank.png
             ${{ runner.temp }}/painter-visual-proof/13-civic-shoreline.png
             ${{ runner.temp }}/painter-visual-proof/14-civic-footway-map.png
+            ${{ runner.temp }}/painter-visual-proof/architecture-starter-street-legacy.png
+            ${{ runner.temp }}/painter-visual-proof/architecture-starter-street-street-style.png
+            ${{ runner.temp }}/painter-visual-proof/architecture-wider-aerial-legacy.png
+            ${{ runner.temp }}/painter-visual-proof/architecture-wider-aerial-street-style.png
           if-no-files-found: warn

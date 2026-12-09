@@ -242,6 +242,16 @@ def run(browser, root_url, output):
 
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
+    browser.request('/url', {'url':root_url + '/main-reference/site/index.html?voxel-proof=1'})
+    wait(startup, 'Current live baseline did not load')
+    panel(True)
+    assert not browser.js("return !!document.querySelector('#lakeWalk')")
+    take('11a-civic-live-baseline')
+    browser.request('/url', {'url':candidate})
+    wait(startup, 'Lake candidate did not load')
+    panel(True)
+    wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
+    take('11b-civic-candidate','11a-civic-live-baseline')
     reduce_motion(True)
     paired = []
     for name, page in [('before', baseline), ('after', candidate+'&painter-area=sector3-road-frame')]:
@@ -458,6 +468,28 @@ def run(browser, root_url, output):
     take('14-civic-footway-map','13-civic-shoreline','#map')
     assert census(browser.snapshot())==n3, 'Civic view changed the starter draft'
     events['civic-walk']={'street':pose,'aerial':pose45,'unchangedDraft':len(n3),'guide':guide}
+    architecture = {}
+    for scope, extra, label in [('starter','', 'street'),('wider','&painter-area=sector3-road-frame','aerial')]:
+        paired = []
+        for mode, param in [('legacy','&facade=legacy'),('street-style','')]:
+            browser.request('/url', {'url': candidate+extra+param})
+            wait(startup, 'Building comparison failed to boot')
+            wait(lambda: browser.snapshot(), 'Building comparison is missing its render proof')
+            if scope=='wider':
+                wait(lambda: browser.js('return window.__voxelProof.mapAuto()'), 'Building comparison is not using wider scope')
+            else:
+                street()
+            lighting('day')
+            pose = browser.snapshot()['pose']
+            canvas = browser.request('/element', {'using':'css selector','value':'#world canvas'})['element-6066-11e4-a52e-4f735466cecf']
+            pixels = base64.b64decode(browser.request('/element/'+canvas+'/screenshot'),validate=True)
+            assert pixels.startswith(b'\x89PNG\r\n\x1a\n') and len(pixels)>4000
+            take(f'architecture-{scope}-{label}-{mode}')
+            paired.append({'pose':pose,'canvas_sha256':hashlib.sha256(pixels).hexdigest()})
+        assert paired[0]['pose']==paired[1]['pose'], (scope,paired)
+        assert paired[0]['canvas_sha256']!=paired[1]['canvas_sha256'], ('No visible architecture change',scope)
+        architecture[scope] = paired
+    events['architecture-matched']=architecture
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}
@@ -467,6 +499,7 @@ def main():
     output = Path(sys.argv[1])
     output.mkdir(parents=True)
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
+    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'main-reference',text=True).strip()=='4ae1042d99fb837abbbd8ddfb613bd34d7981ec1'
     chrome, driver = matching_binaries()
     http = ThreadingHTTPServer(('127.0.0.1',0), partial(SimpleHTTPRequestHandler,directory=ROOT))
     threading.Thread(target=http.serve_forever,daemon=True).start()
