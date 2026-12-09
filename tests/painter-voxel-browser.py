@@ -285,7 +285,13 @@ def run(browser, root_url, output):
     later = wait(moved, 'No observed actor movement on Road 6', 8)
     second = browser.snapshot()
     assert census(first)==census(second) and first['meshBuilds']==second['meshBuilds'], 'Street animation changed the painter'
-    events['street-life']={'furniture':frozen['props'],'reduced':stationary,'from':initial,'to':later,'matchedViews':poses}
+    browser.click('[data-mode="map"]')
+    wait(lambda: browser.js('return document.querySelector("#world canvas").getBoundingClientRect().width===0')
+         and street_life() and not street_life()['actors'], 'Hidden 3D viewport retained moving actors')
+    street()
+    wait(ready_motion, 'Street traffic did not resume after leaving the 2D map')
+    assert census(browser.snapshot())==census(second), 'Map round-trip changed the painted cells'
+    events['street-life']={'furniture':frozen['props'],'reduced':stationary,'from':initial,'to':later,'matchedViews':poses,'pausedInMap':True}
     edit()
     browser.click('[data-painter-brush="residence"]')
     before = census(browser.snapshot())

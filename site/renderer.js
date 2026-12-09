@@ -61,7 +61,7 @@ export async function createUttaraRenderer(canvas,options){
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;
  let eye=[0,0,0],fwd=[0,0,-1],right=[1,0,0],up=[0,1,0],aspect=1;
- const listeners=[],keys=new Set(),pointers=new Map();let pinch=null,drag=false,streetFrame=-1;
+ const listeners=[],keys=new Set(),pointers=new Map();let pinch=null,drag=false,streetFrame=-1,viewportVisible=false;
  const streetMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')
  const traffic=createPilotTraffic(model,painterCells)
  const streetSurfaces=[]
@@ -215,7 +215,7 @@ export async function createUttaraRenderer(canvas,options){
  }
  if(typeof document.addEventListener==='function')add(document,'visibilitychange',()=>{if(!document.hidden)invalidate()})
  if(streetMotion?.addEventListener)add(streetMotion,'change',invalidate)
- const showStreet=()=>layers.props&&!painterEdit&&(mode==='street'||distance<200)&&
+ const showStreet=()=>viewportVisible&&layers.props&&!painterEdit&&(mode==='street'||distance<200)&&
   Math.hypot(x-PAINTER_ROAD_ANCHOR[0],n-PAINTER_ROAD_ANCHOR[1])<140
  let t=performance.now();for(const g of model.groups){build(g);if(performance.now()-t>18){await pause();t=performance.now()}}makeProps();
  canvas.style.cssText+=';display:block;width:100%;height:100%;outline:0;touch-action:none;cursor:grab';canvas.tabIndex=0;canvas.setAttribute('aria-label','3D Uttara map. Drag to look, scroll to zoom. Arrow keys or WASD to move.');
@@ -224,7 +224,7 @@ export async function createUttaraRenderer(canvas,options){
  function camera(){lens=mode==='street'?Math.tan(31*radians):tan;let elev=mode==='street'?streetPitch:-pitch;const sh=Math.sin(heading),ch=Math.cos(heading),se=Math.sin(elev),ce=Math.cos(elev);
  fwd=[sh*ce,se,-ch*ce];right=[ch,0,sh];up=[-sh*se,ce,ch*se];eye=mode==='street'?[x,streetElevation,-n]:[x-fwd[0]*distance,5-fwd[1]*distance,-n-fwd[2]*distance];}
  function move(forward,side,amount){const s=Math.sin(heading),c=Math.cos(heading);x=clamp(x+(s*forward+c*side)*amount,x0-pad,x1+pad);n=clamp(n+(c*forward-s*side)*amount,n0-pad,n1+pad);if(mode==='street'){const cur=streetElevation-1.74,q=findRoad(model,x,n,{radius:24,elevation:cur});const target=1.74+(q&&q.dist<q.width*.5+1.4?q.y:0);streetElevation+=clamp(target-streetElevation,-Math.max(.15,amount*.18),Math.max(.15,amount*.18))}}
- function resize(){const client=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.65,2300/Math.max(client.width,client.height,1));const w=Math.max(1,Math.round(client.width*dpr)),h=Math.max(1,Math.round(client.height*dpr));if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}aspect=w/h;invalidate()}
+ function resize(){const client=canvas.getBoundingClientRect();viewportVisible=client.width>0&&client.height>0;const dpr=Math.min(window.devicePixelRatio||1,1.65,2300/Math.max(client.width,client.height,1));const w=Math.max(1,Math.round(client.width*dpr)),h=Math.max(1,Math.round(client.height*dpr));if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}aspect=w/h;invalidate()}
  const renderable=(s)=>{if(s.layer==='channels'&&!layers.water)return false;if(!layers[s.layer]&&s.layer!=='ground'&&!(painterEdit&&(s.key==='sector3-painter'||s.kind.startsWith('painter-'))))return false;if(s.layer==='shadows'&&(!layers.buildings||light==='night'))return false;if(s.kind==='shadow'&&mode==='orbit'&&distance>span*1.5)return false;if(s.kind==='street-actor'&&!s.streetPose)return false;const b=s.b,dx=(b[0]+b[2])*.5-eye[0],dz=-(b[1]+b[3])*.5-eye[2],dy=48-eye[1];const r=Math.hypot(b[2]-b[0],b[3]-b[1])*.5+190,z=dx*fwd[0]+dy*fwd[1]+dz*fwd[2];if(z+r<0)return false;if(mode==='street'&&z-r>2300)return false;return Math.abs(dx*right[0]+dz*right[2])<Math.max(0,z)*lens*aspect+r*1.7&&Math.abs(dx*up[0]+dy*up[1]+dz*up[2])<Math.max(0,z)*lens+r*1.7};
  function render(now){frame=0;if(disposed||gl.isContextLost())return;for(const [k,fx] of motions)if(now-fx.started>=180){retire(fx.surface);motions.delete(k);if(!fx.remove)painterSurfaceDirty=true}if(painterDirty||painterSurfaceDirty)buildPainter();const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
  if(fw||sd){move(fw,sd,dt*(mode==='street'?(keys.has('shift')?13:4.8):Math.max(12,distance*.52))*(fw&&sd?inv:1));viewDirty=true}
