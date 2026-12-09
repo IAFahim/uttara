@@ -107,9 +107,9 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true,
       const projected=(q,put)=>{for(const detailed of [false,true])neighborParts(q,put,detailed)}
       return inlandWallMesh(mesh,eastNotchedPlan(model,o,{context,shops:evidence,priorParts,projected}),onApplied)
     }
-    if(context&&targeted&&hasDenseBlockEstimate(o.id)&&(typeof targeted!=='function'||targeted(o.id))){
+    if(context&&targeted&&hasDenseBlockEstimate(o.id,gameOnly)&&(typeof targeted!=='function'||targeted(o.id))){
       const priorParts=neighborParts(o,()=>{},true).parts
-      return denseBlockWalls(mesh,model,o,{context,shops:evidence,priorParts,neighborParts},onApplied)
+      return denseBlockWalls(mesh,model,o,{context,shops:evidence,priorParts,neighborParts,gameOnly,streetEvidence},onApplied)
     }
     if(context&&targeted&&o.id===concaveNorthId&&(typeof targeted!=='function'||targeted(o.id))){
       const priorParts=neighborParts(o,()=>{},true).parts

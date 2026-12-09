@@ -9,3 +9,5 @@ The replacement rings subtract displayed road/water geometry from the existing m
 See the [game-only estimate ledger](../site/data/game-footprint-status.txt) for per-block cut and wall counts. Regenerate it with `node tools/game-footprint-status.mjs --write` after changing the estimate manifest.
 
 Game façade coverage is audited separately through the real mesh path with the game overlays enabled. Its READY count does not rewrite the source ledger. The same mapped building membership must remain present under both modes.
+
+Block `[6,-3]` has one mapped outline: `w502035277`. An airtight opaque recess in its original edge finishes the game façade without cutting the footprint. This is an estimate, not a building identification or evidence of a public approach. Its unchanged footprint crosses into `[6,-2]`, which remains incomplete.
