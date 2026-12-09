@@ -43,6 +43,14 @@ function pinView(mode){
  flush();
  return {mode,pose:controller.getPose(),triangles:controller.stats.triangles,drawCalls:controller.stats.drawCalls,calls:calls.splice(0)};
 }
+function zoomProbe(){
+ return [419.999,419.999,420.001,419.999].map(distance=>{
+  controller.focus(...aim,{distance});
+  flush();
+  const frame=calls.splice(0);
+  return {pose:controller.getPose(),triangles:controller.stats.triangles,drawCalls:controller.stats.drawCalls,gpuBytes:controller.stats.gpuBytes,rebuild:frame.some(c=>c[0]==='deleteBuffer'||c[0]==='bufferData')};
+ });
+}
 function probe(){
  let retained=[],buffers=[];
  return [['before',-.009],['repeat-before',-.009],['same-cell-pan',-.003],['cross-cell-pan',.003],['repeat-cross-cell',.003],['return-before',-.009],['wide-pan-a',70],['wide-pan-b',116],['wide-return',-.009]].map(([mode,dx])=>{
@@ -54,5 +62,5 @@ function probe(){
   return {mode,pose:controller.getPose(),triangles:controller.stats.triangles,drawCalls:controller.stats.drawCalls,rebuild,facades:[...new Set(retained.filter(e=>e[1]==='uttara-facade').map(e=>e[0]))].sort(),parts:retained.length,partAnchors:Object.fromEntries(retained.map(e=>[e[0]+' / '+e[1]+' / '+e[2],e.slice(3)])),detailSha256:createHash('sha256').update(JSON.stringify(retained.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest('hex'),buffers,calls:frame}
  });
 }
-const views=poseProbe?probe():[pinView('street'),pinView('roof')];
-console.log(JSON.stringify({init,views}));
+const views=poseProbe?.zoomThreshold?zoomProbe():poseProbe?probe():[pinView('street'),pinView('roof')];
+console.log(JSON.stringify({init:poseProbe?.zoomThreshold?[]:init,views}));

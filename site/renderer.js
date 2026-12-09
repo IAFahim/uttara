@@ -51,7 +51,7 @@ export async function createUttaraRenderer(canvas,options){
   }
  }
  let facadeMesh=null,facadeCell='',detailAnchor=null;
- function updateCloseDetail(){const enabled=layers.props&&layers.buildings&&(mode==='street'||distance<420);
+ function updateCloseDetail(){const enabled=layers.props&&layers.buildings;
   if(enabled&&detailAnchor?.mode===mode&&Math.hypot(x-detailAnchor.x,n-detailAnchor.n)<44)return;
   const key=enabled?mode+','+Math.floor(x/35)+','+Math.floor(n/35):'-';if(key===facadeCell)return;facadeCell=key;retire(facadeMesh);facadeMesh=null;if(!enabled||!mod?.emitDetail){detailAnchor=null;return}
   const candidates=new Set(),inStreet=mode==='street',radius=inStreet?118:145,px0=(Math.floor(x/35)+.5)*35,pz0=(Math.floor(n/35)+.5)*35;
