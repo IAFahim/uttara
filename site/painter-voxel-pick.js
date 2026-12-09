@@ -56,7 +56,8 @@ export function makeVoxelPicker(mesh,parts,cells){
  }
  const entries=[],baseOccupied=new Set()
  for(const {cellId,level,face,edge,start,end} of parts){
-  if(!lots.has(cellId)||!Number.isSafeInteger(level)||level<0||(face!=='side'&&face!=='top')
+  const blocking=face===undefined||face==='occluder'
+  if(!lots.has(cellId)||!Number.isSafeInteger(level)||level<0||(!blocking&&face!=='side'&&face!=='top')
    ||edge!==undefined&&(face!=='side'||!Number.isInteger(edge)||edge<0||edge>3)
    ||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<start||end>indices.length||start%3||end%3)continue
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
@@ -72,10 +73,10 @@ export function makeVoxelPicker(mesh,parts,cells){
    if(!valid)break
   }
   if(!valid)continue
-  if(level===0)baseOccupied.add(cellId)
-  if(end>start)entries.push({cellId,level,face,edge,start,end,lo,hi})
+  if(level===0&&(!blocking||end>start))baseOccupied.add(cellId)
+  if(end>start)entries.push({cellId,level,face,edge,start,end,lo,hi,blocking})
  }
- entries.sort((a,b)=>order(b.face,a.face)||order(a.cellId,b.cellId)||a.level-b.level||(a.edge??4)-(b.edge??4)||a.start-b.start)
+ entries.sort((a,b)=>Number(b.blocking)-Number(a.blocking)||order(b.face,a.face)||order(a.cellId,b.cellId)||a.level-b.level||(a.edge??4)-(b.edge??4)||a.start-b.start)
  return (eye,ray,stop=Infinity)=>{
   if(!valid3(eye)||!valid3(ray)||!(stop>0)||typeof stop!=='number')return null
   const raySize=Math.max(Math.abs(ray[0]),Math.abs(ray[1]),Math.abs(ray[2]))
@@ -91,6 +92,7 @@ export function makeVoxelPicker(mesh,parts,cells){
     if(t<stop&&t<=groundT&&(!best||t<bestT-tie)){best=p;bestT=t}
    }
   }
+  if(best?.blocking)return null
   if(best){const {cellId,level,face,edge}=best;return {cellId,level,face,edge,t:bestT,point:point(bestT)}}
   if(ray[1]>=0||!(groundT<stop))return null
   const p=point(groundT)

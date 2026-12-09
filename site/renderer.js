@@ -11,6 +11,7 @@ import {buildPainterGrid,PAINTER_AERIAL_CENTER,PAINTER_ROAD_ANCHOR} from './pain
 import {emitPainterVoxels} from './painter-voxel-mesh.js'
 import {createVoxelPainter,VOXEL_HEIGHT} from './painter-voxels.js'
 import {makeVoxelPicker} from './painter-voxel-pick.js'
+import {painterMotionBounds,rayBlockedByMotion} from './painter-voxel-motion.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
 const LIGHTS={
  day:{fog:[.78,.83,.80],sun:[-.54,.76,.36],sunColor:[1,.98,.89],sky:'linear-gradient(#72a4bb,#bee1e2 56%,#e3d4b5 80%,#bdc0a2)',night:0,haze:.000083,shade:.17},
@@ -87,6 +88,7 @@ export async function createUttaraRenderer(canvas,options){
    retire(fx.surface)
    const ranges=painterRanges.get(key)
    if(!ranges?.length){motions.delete(key);continue}
+   Object.assign(fx,painterMotionBounds(mesh,ranges,fx.base))
    fx.surface=stage(submesh(mesh,ranges),'buildings',painterBounds,'painter-motion','painter-'+key)
    if(fx.surface){fx.surface.motion=fx;for(const p of ranges)hidden.fill(1,p.start,p.end)}
   }
@@ -119,10 +121,11 @@ export async function createUttaraRenderer(canvas,options){
   if(old)retire(old.surface)
   const c=cellById.get(target.cellId);if(!c)return
   const xs=c.corners.map(p=>p[0]),zs=c.corners.map(p=>-p[1]),y=voxelY(target.level)
-  const fx={started:performance.now(),base:y,remove:!!remove,surface:null,lo:[Math.min(...xs),y-.05,Math.min(...zs)],hi:[Math.max(...xs),y+VOXEL_HEIGHT+2.5,Math.max(...zs)]}
+  const fx={started:performance.now(),base:y,remove:!!remove,surface:null,lo:[Math.min(...xs),Math.max(.15,y-VOXEL_HEIGHT-.05),Math.min(...zs)],hi:[Math.max(...xs),y+VOXEL_HEIGHT+2.5,Math.max(...zs)]}
   if(remove){
    const range=painterRanges.get(key)
    if(!range?.length||!painterSource){motions.delete(key);return}
+   Object.assign(fx,painterMotionBounds(painterSource,range,fx.base))
    fx.surface=stage(submesh(painterSource,range),'buildings',painterBounds,'painter-motion','painter-remove-'+key)
    if(!fx.surface){motions.delete(key);return}
    fx.surface.motion=fx
@@ -218,15 +221,7 @@ export async function createUttaraRenderer(canvas,options){
   painterAt(e){
    const ray=viewRay(e),hit=picker?.(eye,ray,Infinity)??null
    if(!hit||!motions.size)return hit
-   for(const fx of motions.values()){
-    let near=0,far=hit.t
-    for(let d=0;d<3&&near<=far;d++){
-     if(Math.abs(ray[d])<1e-9){if(eye[d]<fx.lo[d]||eye[d]>fx.hi[d])near=Infinity;continue}
-     const a=(fx.lo[d]-eye[d])/ray[d],b=(fx.hi[d]-eye[d])/ray[d]
-     near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b))
-    }
-    if(near<=far)return null
-   }
+   for(const fx of motions.values())if(rayBlockedByMotion(eye,ray,fx,hit.t))return null
    return hit
   },
   setPainterPreview(hit,target,remove=false){
@@ -241,7 +236,7 @@ export async function createUttaraRenderer(canvas,options){
   setSurface(id,value){return result.setSurfaces({[id]:value})>0},
   setSurfaces(values){const dirty=new Set;let count=0;for(const [raw,val] of Object.entries(values||{})){const id=String(raw);if(!['mud','asphalt','concrete',undefined,null,''].includes(val))continue;const a=model.registry.get('roads:'+id);if(!a)continue;count++;if(val===(overrides.get(id)??null))continue;if(val)overrides.set(id,val);else overrides.delete(id);dirty.add(a)}if(dirty.size)for(const g of model.groups)if(g.layer==='roads'&&g.features.some(f=>dirty.has(f)))build(g);if(dirty.size)invalidate();return count},
   dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();listeners.forEach(f=>f());surfaces.forEach(s=>clearSurface(gl,s.gpu));tex.forEach(t=>gl.deleteTexture(t));gl.deleteProgram(p.p)}};
- if(new URLSearchParams(location.search).get('voxel-proof')==='1'&&painterCells.length)window.__voxelProof=Object.freeze({
+ if(globalThis.window&&new URLSearchParams(globalThis.location?.search??'').get('voxel-proof')==='1'&&painterCells.length)window.__voxelProof=Object.freeze({
   snapshot(){return structuredClone({cells:painterCells,voxels:painter.entries(),preview,animation:motions.size>0,pose:getPose()})},
   pick(clientX,clientY){const hit=result.painterAt({clientX,clientY});return hit?{...hit,neighborId:hit.face==='side'?painter.neighbor(hit.cellId,hit.edge)?.id??null:null}:null},
   project([x,y,n]){camera();const d=[x-eye[0],y-eye[1],-n-eye[2]],dot=u=>d.reduce((v,q,i)=>v+q*u[i],0),depth=dot(fwd),box=canvas.getBoundingClientRect();if(depth<=0)return null;return {x:box.left+box.width*(.5+.5*dot(right)/(depth*lens*aspect)),y:box.top+box.height*(.5-.5*dot(up)/(depth*lens)),depth}}

@@ -28,7 +28,7 @@ jobs:
         run: |
           cmp baseline/site/data/world.json site/data/world.json
           node tests/painter-roads.test.mjs
-          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs
+          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
           receipt="$RUNNER_TEMP/painter-ledgers"
@@ -60,4 +60,14 @@ jobs:
         with:
           name: uttara-painter-voxel-clickthrough
           path: ${{ runner.temp }}/painter-visual-proof/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: uttara-painter-visual-review
+          path: |
+            ${{ runner.temp }}/painter-visual-proof/before-m1-aerial.png
+            ${{ runner.temp }}/painter-visual-proof/after-m2-aerial-45.png
+            ${{ runner.temp }}/painter-visual-proof/after-m2-street.png
+            ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
           if-no-files-found: warn

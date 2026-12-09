@@ -115,3 +115,33 @@ test('deterministic rays match an independent six-plane box oracle and strict st
   assert.equal(pick(eye,ray,receipt.t-1e-9),null,i)
  }
 })
+
+test('production-shaped untagged soffit stops a ray before a target, including exact depth ties',()=>{
+ for(const encoding of [{},{face:'occluder'}]){
+  for(const [visibleY,expected] of [[2,'top'],[3,null],[4,null]]){
+   const {mesh,parts,add}=shape()
+   add({cellId:'a',level:1,face:'top'},roof(0,visibleY,0))
+   add({cellId:'a',level:1,...encoding},roof(0,3,0),[2,1,0,3,2,0])
+   for(const ordered of [parts,[...parts].reverse()]){
+    const pick=makeVoxelPicker(mesh,ordered,[quad('a')])
+    const hit=pick([1,1,-1],[0,1,0])
+    assert.equal(hit?.face??null,expected)
+    assert.equal(pick([1,1,-1],[0,1,0],1),null)
+   }
+  }
+ }
+})
+
+test('an untagged surface blocks both background ground and side without inventing occupancy from invalid ranges',()=>{
+ const {mesh,parts,add}=shape()
+ add({cellId:'a',level:1},roof(0,3,0))
+ add({cellId:'empty',level:0},[],[])
+ add({cellId:'empty',level:1},roof(3,3,0),[-400,1,2])
+ add({cellId:'a',level:1},wall(0,1,0))
+ add({cellId:'a',level:1,face:'side',edge:3},wall(1,1,0))
+ const pick=makeVoxelPicker(mesh,parts,[quad('a'),quad('empty',3)])
+ assert.equal(pick([1,8,-1],[0,-1,0]),null)
+ assert.equal(pick([-5,2,-1],[1,0,0]),null)
+ assert.equal(pick([4,8,-1],[0,-1,0]).face,'ground')
+ assert.equal(pick([.5,2,-1],[1,0,0]).face,'side')
+})
