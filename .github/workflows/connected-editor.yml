@@ -1,33 +1,60 @@
-name: Connected Uttara main-map checks
+name: Uttara Painter M1 visual proof
 on:
   pull_request:
     branches: [main]
-    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', 'tests/connected-asphalt.test.mjs', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-browser.py', '.github/workflows/connected-editor.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', 'tests/connected-asphalt.test.mjs', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-browser.py', '.github/workflows/connected-editor.yml']
 permissions:
   contents: read
 jobs:
-  live-editor:
+  painter:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Verify geometry and command controls
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e2c3835996451e4c60be7a76cb1c1dde601eb4db
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Reject painted cells on actual asphalt
+        run: node --experimental-default-type=module tests/painter-roads.test.mjs
+      - name: Preserve audited source and regenerate renderer fingerprints
         run: |
-          node --experimental-default-type=module --check site/app.js
-          node --experimental-default-type=module --check site/renderer.js
-          node --experimental-default-type=module --test tests/connected-kit.test.mjs tests/build-draft.test.mjs tests/connected-asphalt.test.mjs
-      - name: Exercise the actual editor and retain screenshots
+          receipt="$RUNNER_TEMP/painter-ledgers"
+          mkdir -p "$receipt"
+          node tools/check-city-buildings.mjs --out "$receipt/city-building-coverage.json"
+          node tools/check-city-buildings.mjs --game --out "$receipt/game-building-coverage.json"
+          python3 - "$receipt" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          for name in ("city-building-coverage.json", "game-building-coverage.json"):
+              before = json.loads((Path("baseline/site/data") / name).read_text())
+              after = json.loads((Path(sys.argv[1]) / name).read_text())
+              before["inputHashes"].pop("renderer.js")
+              after["inputHashes"].pop("renderer.js")
+              assert before == after, name + ": source coverage or baseline statistics changed"
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: painter-coverage-receipt
+          path: ${{ runner.temp }}/painter-ledgers/
+          if-no-files-found: error
+      - name: Capture actual before and after views
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python3 tests/connected-editor.py "$RUNNER_TEMP/connected-editor"
+        run: python3 tests/painter-browser.py "$RUNNER_TEMP/painter-visual-proof"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: connected-main-map-proof
-          path: ${{ runner.temp }}/connected-editor/
+          name: uttara-painter-before-after
+          path: ${{ runner.temp }}/painter-visual-proof/
           if-no-files-found: warn

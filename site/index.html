@@ -11,7 +11,7 @@
 <body>
   <main id="scene" aria-label="Uttara open-world viewer">
     <div id="world" aria-label="3D map of Uttara"></div>
-    <canvas id="map" aria-label="2D street map of Uttara" hidden tabindex="0" aria-describedby="draftStatus"></canvas>
+    <canvas id="map" aria-label="2D street map of Uttara" hidden></canvas>
     <div class="atmosphere"></div>
     <header class="mast">
       <div class="identity">
@@ -22,7 +22,8 @@
       <nav class="modes" aria-label="View mode">
         <button type="button" data-mode="orbit" aria-pressed="true">Aerial</button>
         <button type="button" data-mode="street" aria-pressed="false">Street</button>
-        <button type="button" data-mode="map" aria-pressed="false">Plan</button>
+        <button type="button" data-mode="map" aria-pressed="false">Map</button>
+        <button type="button" data-mode="edit" aria-pressed="false" disabled>Edit</button>
         <a class="quiet" href="./models/">Models</a>
       </nav>
       <button id="panelToggle" class="quiet tool" type="button" aria-expanded="true" aria-controls="panel">Explore</button>
@@ -41,7 +42,7 @@
         </div>
         <button id="streetTour" class="quiet tool street-tour" type="button" hidden>Explore near Zam Zam Tower</button>
         <button id="flyoverTour" class="quiet tool street-tour" type="button" hidden>Under Kalshi Flyover</button>
-        <a class="quiet tool street-tour" href="./landmark-study/">Landmark study 1</a>
+        <a class="quiet tool street-tour" href="./landmark-study/">Landmark study · Shanto-Mariam</a>
         <a class="quiet tool street-tour" href="./uu-study/">Landmark study 2</a>
         <a class="quiet tool street-tour" href="./tropical-study/">Landmark study 3 · storefront</a>
         <a class="quiet tool street-tour" href="./bait-study/">Bait Ur Rouf Mosque · detached study</a>
@@ -116,23 +117,15 @@
         <select id="surface"><option value="">Original</option><option value="asphalt">Asphalt</option><option value="mud">Mud</option><option value="concrete">Concrete</option></select>
       </div>
     </div>
-    <section id="buildDraft" class="card build-draft" aria-label="Local draft editor" hidden>
-      <div class="eyebrow">Local draft · not mapped</div>
-      <div class="build-draft-tools" aria-label="Brushes">
-        <button type="button" class="quiet" data-brush="home" aria-pressed="false">Residence</button>
-        <button type="button" class="quiet" data-brush="shop" aria-pressed="false">Shop</button>
-        <button type="button" class="quiet" data-brush="mall" aria-pressed="false">Mall</button>
-        <button type="button" class="quiet" data-brush="road" aria-pressed="false">Road</button>
-        <button type="button" class="quiet" data-brush="park" aria-pressed="false">Park</button>
-        <button type="button" class="quiet" data-brush="clear" aria-pressed="false">Clear</button>
+    <section id="painterTools" class="card painter-tools" aria-label="Sector 3 paint brushes" hidden>
+      <div class="eyebrow">UTTARA PAINTER <span class="right">SECTOR 3</span></div>
+      <div class="painter-swatches" aria-label="Brushes">
+        <button type="button" class="quiet" data-painter-brush="residence" aria-pressed="true"><i class="paint-house"></i>Residence</button>
+        <button type="button" class="quiet" data-painter-brush="shop" aria-pressed="false"><i class="paint-shop"></i>Shop row</button>
+        <button type="button" class="quiet" data-painter-brush="apartment" aria-pressed="false"><i class="paint-apartment"></i>Apartment</button>
+        <button type="button" class="quiet" data-painter-brush="clear" aria-pressed="false"><i class="paint-clear"></i>Clear</button>
       </div>
-      <div class="build-draft-tools">
-        <button id="draftLocate" class="quiet" type="button">Go to checked plot</button>
-        <button id="draftUndo" class="quiet" type="button" disabled>Undo</button>
-        <button id="draftRedo" class="quiet" type="button" disabled>Redo</button>
-        <button id="draftReset" class="quiet" type="button" disabled>Reset draft</button>
-      </div>
-      <p id="draftStatus" class="muted" role="status"></p>
+      <p id="painterStatus" class="muted" role="status">Sector 3 pilot</p>
     </section>
     <div class="navtray">
       <div class="mini-card"><canvas id="mini" aria-label="Overview map, click to jump"></canvas><div class="north">N</div></div>
