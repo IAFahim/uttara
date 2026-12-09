@@ -122,7 +122,7 @@ function select(f,type=null) {
     if(shops)facts.push(shops===1?'1 mapped shop':shops+' mapped shops')
   }
   if (id) facts.push('ID '+id)
-  if (f===state.civicLake?.lake) facts.unshift('Two paved footways on the mapped banks')
+  if (f===state.civicLake?.lake) facts.unshift(state.mode==='map'?'Gold lines: footways. Dot: east-bank start.':'Two paved footways on the mapped banks')
   text('selSummary',facts.join(' · ') || 'Named point in the map dataset')
   show($('surfaceControls'),Boolean(isRoad&&id))
   $('surface').value=state.edits[id]??''
@@ -297,7 +297,7 @@ function drawMain() {
     const dim=rectCanvas(mainCanvas);if(!dim)return
     mapTransform=getTransform(...dim,false)
     const c=mainCanvas.getContext('2d');painter(c,mapTransform,false);paintAudit(c,mapTransform)
-    marker(c,mapTransform,state.civicLake && state.focus===state.civicLake.lake ? state.civicLake.target : coordinate(state.focus??{}),'#ffd099',6)
+    marker(c,mapTransform,state.civicLake && state.focus===state.civicLake.lake ? state.civicLake.entrance : coordinate(state.focus??{}),'#ffd099',6)
   })
 }
 function drawMini() {
@@ -310,7 +310,7 @@ function drawMini() {
   const ctx=miniCanvas.getContext('2d');ctx.drawImage(miniLayer,0,0);paintAudit(ctx,miniTransform)
   const p=state.ctl?.getPose?.()||state.pose
   if(p) marker(ctx,miniTransform,[p.x,p.z??p.north],'#bdf4af',4)
-  marker(ctx,miniTransform,state.civicLake && state.focus===state.civicLake.lake ? state.civicLake.target : coordinate(state.focus??{}),'#ffd099',3)
+  marker(ctx,miniTransform,state.civicLake && state.focus===state.civicLake.lake ? state.civicLake.entrance : coordinate(state.focus??{}),'#ffd099',3)
 }
 function fromEvent(canvas,e,t) {
   const r=canvas.getBoundingClientRect()
@@ -466,7 +466,7 @@ try{
       setMode(mode)
       if(mode!=='map'){
         const at=mode==='street'?walk.entrance:walk.target
-        state.ctl.focus(...at,mode==='street'?{street:true,walkway:true,lookAt:walk.target}:{distance:420,pitch:Math.PI/4})
+        state.ctl.focus(...at,mode==='street'?{street:true,walkway:true,lookAt:[1441,410]}:{distance:420,pitch:Math.PI/4,heading:4.7852})
         state.pose={x:at[0],z:at[1]}
       }else{
         const [a,b,c,d]=walk.bounds,[x,z,X,Z]=world.bounds

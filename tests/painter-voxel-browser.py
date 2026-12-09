@@ -410,15 +410,22 @@ def run(browser, root_url, output):
     events['09-map-auto-scope']=auto
     reduce_motion(True)
     panel(True)
+    opener = browser.js("""
+        const p=document.querySelector('#panel'), r=document.querySelector('#lakeWalk').getBoundingClientRect(), b=p.getBoundingClientRect();
+        return r.height>0 && r.top>=b.top && r.bottom<=Math.min(b.bottom,innerHeight);
+    """)
+    assert opener, 'The lake entry is below the unopened Explore fold'
     take('11-civic-card-before-opening')
     before_civic = browser.snapshot()
     browser.click('#lakeWalk')
     wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Lake walk did not enter Street')
     pose = browser.snapshot()['pose']
     assert [pose['x'],pose['north']]==[1455.5,345.9], pose
-    lake_target = browser.js("return window.__voxelProof.project([1413,0,349])")
-    mid = browser.js("const r=document.querySelector('#world canvas').getBoundingClientRect();return r.left+r.width/2")
-    assert lake_target and abs(lake_target['x']-mid)<1, (pose, lake_target, mid)
+    footway = browser.js("""
+        const r=document.querySelector('#world canvas').getBoundingClientRect(), p=window.__voxelProof.project([1453.5,.11,364.3]);
+        return p && p.x>r.left+r.width*.28 && p.x<r.right-r.width*.28 && p.y>r.top+r.height*.48 && p.y<r.bottom-r.height*.05;
+    """)
+    assert footway, (pose, 'Mapped footway is not in the useful street frame')
     assert browser.js("return document.querySelector('#osmFeature').href.endsWith('/way/40212199') && document.querySelector('#surfaceControls').hidden"), 'Lake was not a read-only mapped feature'
     assert census(browser.snapshot())==census(before_civic) and browser.snapshot()['meshBuilds']==before_civic['meshBuilds'], 'The civic visit rebuilt or changed painter geometry'
     take('12-civic-east-bank','11-civic-card-before-opening')
