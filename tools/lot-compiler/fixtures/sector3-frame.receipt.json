@@ -1,0 +1,103 @@
+{
+  "officialDisplay": "https://wplrs.rajuk.gov.bd/wplrs/MapViewer.aspx?mapcode=5_3",
+  "officialDisplaySha256": "8aa98f7592b5b17c5e5d4d1f74e40527f0e1eb7194c86a58817df4328c1ca5f4",
+  "officialDisplayScope": "Visual locality/orientation only; neither drawn into the OSM figure nor digitized.",
+  "observedDisplayFeatures": [
+    "water and bridge on west",
+    "broad highway at east",
+    "parallel northerly and southerly arterial connections",
+    "north-south residential lanes around one east-west middle road"
+  ],
+  "publicNamedRoadCorroboration": "https://btibd.com/wp-content/uploads/2024/08/pacifica-475137.pdf#page=6",
+  "pinnedGroundFrame": [
+    {
+      "nodeId": 266684839,
+      "framingRole": "Northwest",
+      "mappedNames": [
+        "Lake Drive Road",
+        "Rabindra Sarani"
+      ],
+      "pointMetres": [
+        1520.1,
+        464.4
+      ],
+      "exactAdjacentIds": [
+        "w1061582319:9753401450:266684839",
+        "w1061585920:266684839:9753401431",
+        "w1357928449:267191052:266684839",
+        "w24546322:266684838:266684839",
+        "w24565996:266684839:266884318"
+      ]
+    },
+    {
+      "nodeId": 3485895976,
+      "framingRole": "Northeast",
+      "mappedNames": [
+        "Dhaka - Mymensigh Highway",
+        "Rabindra Sarani"
+      ],
+      "pointMetres": [
+        2162.9,
+        528.8
+      ],
+      "exactAdjacentIds": [
+        "w1061582319:3485895976:9753401449",
+        "w341391961:3485895976:3572433365",
+        "w341393971:3572375994:3485895976"
+      ]
+    },
+    {
+      "nodeId": 266848135,
+      "framingRole": "Southeast",
+      "mappedNames": [
+        "Dhaka - Mymensigh Highway",
+        "Jasimuddin Avenue"
+      ],
+      "pointMetres": [
+        2151.4,
+        -252.2
+      ],
+      "exactAdjacentIds": [
+        "w24565736:12168261861:266848135",
+        "w341393971:1551032703:266848135",
+        "w341393971:266848135:12918041881"
+      ]
+    },
+    {
+      "nodeId": 266658995,
+      "framingRole": "Southwest",
+      "mappedNames": [
+        "Jasimuddin Avenue",
+        "Road 18"
+      ],
+      "pointMetres": [
+        1536.8,
+        -170.0
+      ],
+      "exactAdjacentIds": [
+        "w1391322270:7027819231:266658995",
+        "w24545005:1683090844:266658995",
+        "w24565736:266658995:266878689",
+        "w24565736:266680750:266658995"
+      ]
+    },
+    {
+      "nodeId": 266878866,
+      "framingRole": "Central lake approach",
+      "mappedNames": [
+        "Road 18",
+        "Road 5 Sector 3"
+      ],
+      "pointMetres": [
+        1526.1,
+        115.8
+      ],
+      "exactAdjacentIds": [
+        "w1357935129:3789430616:266878866",
+        "w24545005:266659001:266878866",
+        "w24545005:266878866:266658999",
+        "w24545085:266878866:4349579112"
+      ]
+    }
+  ]
+}

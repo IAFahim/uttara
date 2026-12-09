@@ -5,13 +5,15 @@ tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
 cp "$root/"*.py "$root/fixtures/"*.preregistration.json .
-cases=(road10 unrelated-populated)
+cases=(road10 unrelated-populated sector3-closed sector3-open)
 for c in "${cases[@]}"; do gzip -dc "$root/fixtures/$c.fixture.json.gz" > "$c.fixture.json"; done
 sha256sum --check "$root/fixtures/fixtures.sha256"
+sha256sum --check "$root/fixtures/sector3-fixtures.sha256"
 export PYTHONDONTWRITEBYTECODE=1
 python -W error test_lot_compiler.py
 for c in "${cases[@]}"; do python -W error lot_compiler.py "$c.fixture.json" --output "$c.receipt.json"; done
-python -W error verify_fixture_outputs.py "${cases[@]}"
+python -W error verify_fixture_outputs.py road10 unrelated-populated
+python -W error verify_sector_pair.py --fixture-dir "$tmp"
 python - <<'PY'
 import json
 from collections import Counter
