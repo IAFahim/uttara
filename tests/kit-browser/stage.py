@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from proof import ATLAS,check
+from proof import SCENES,atlas,check
 
 BASE='c0b8c1097c548704ac3cfc1333cf5331a578364b'
 REPLACE={'site/renderer.js','site/road10-lots.js','site/data/road10-lot-plots.js'}
@@ -44,19 +44,20 @@ def patch_scope(directory,overlay=OVERLAY):
     paths=[row.split(b'\t',2)[2].decode() for row in rows if row]
     check(len(paths)==len(REPLACE) and set(paths)==REPLACE,'Fixture overlay is not limited to the three V3 scene assets')
 
-def verify(directory,baseline_files):
+def verify(directory,baseline_files,scene='road10'):
     contents=set(p.relative_to(directory).as_posix() for p in directory.rglob('*') if p.is_file() or p.is_symlink())
     check(contents==set(baseline_files)|REPLACE,'Unexpected files in staged fixture')
     for name,identity in baseline_files.items():
         if name not in REPLACE:check(blob(directory/name)==identity,'Unexpected change to baseline asset: '+name)
     for name in REPLACE:
         p=directory/name
-        check(p.is_file() and not p.is_symlink() and sha256(p.read_bytes()).hexdigest()==ATLAS[name.removeprefix('site/')],'Staged V3 byte hash mismatch: '+name)
+        check(p.is_file() and not p.is_symlink() and sha256(p.read_bytes()).hexdigest()==atlas(scene)[name.removeprefix('site/')],'Staged V3 byte hash mismatch: '+name)
 
-def stage(baseline,directory):
+def stage(baseline,directory,scene='road10'):
     files=inventory(baseline)
     directory.mkdir()
-    patch_scope(directory)
+    overlay=OVERLAY.with_name('sector3.overlay') if SCENES[scene]['sameRing'] else OVERLAY
+    patch_scope(directory,overlay)
     for name in files:
         src,dst=baseline/name,directory/name
         dst.parent.mkdir(parents=True,exist_ok=True)
@@ -67,15 +68,16 @@ def stage(baseline,directory):
             except OSError as e:
                 if e.errno not in (errno.EXDEV,errno.EPERM,errno.ENOTSUP):raise
                 shutil.copyfile(src,dst)
-    git(directory,'apply','--check','--unidiff-zero',str(OVERLAY))
-    git(directory,'apply','--unidiff-zero',str(OVERLAY))
-    verify(directory,files)
+    git(directory,'apply','--check','--unidiff-zero',str(overlay))
+    git(directory,'apply','--unidiff-zero',str(overlay))
+    verify(directory,files,scene)
     check(blob(baseline/'site/renderer.js')==files['site/renderer.js'],'Baseline renderer was modified')
-    print('Staged exact V3 overlay: three kit assets, 154 unchanged baseline assets')
+    print(f'Staged exact {scene} overlay: three kit assets, 154 unchanged baseline assets')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('baseline',type=Path)
     parser.add_argument('directory',type=Path)
+    parser.add_argument('--scene',choices=SCENES,default='road10')
     a=parser.parse_args()
-    stage(a.baseline.resolve(),a.directory.resolve())
+    stage(a.baseline.resolve(),a.directory.resolve(),a.scene)

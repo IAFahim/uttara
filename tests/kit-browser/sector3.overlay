@@ -1,0 +1,258 @@
+diff --git a/site/data/road10-lot-plots.js b/site/data/road10-lot-plots.js
+new file mode 100644
+--- /dev/null
++++ b/site/data/road10-lot-plots.js
+@@ -0,0 +1,2 @@
++export const road10Source="2364513b2d9f5ed33619e19666d1b5d0c11191a649ad945b8d420009ccc31df0"
++export const road10Plots=[["w351315313",[[1883.2,135.6],[1906.4,135.4],[1907.5,125.8],[1883.0,126.5]],[[1882.308133175457,124.0179965160065],[1882.0424952188278,137.01528225095893],[1907.8063456401833,137.54184269753168],[1908.0719835968125,124.54455696257926]],[[1883.2,135.6],[1906.4,135.4],[1907.5,125.8],[1883.0,126.5]],3,5,335.0,222.79500000000027,3867,"canonical-right",[[1883.5325462945214,135.25712058806437],[1906.0964352140509,135.0626043042753],[1907.1175489873647,126.1510659189898],[1883.3473395730123,126.83021475939988]],[[1883.1021922663172,135.70084688586343],[1906.4892837605735,135.49923402815435],[1907.6124855919516,125.69674531794418],[1882.8978413020552,126.40287801194121]]]]
+diff --git a/site/renderer.js b/site/renderer.js
+--- a/site/renderer.js
++++ b/site/renderer.js
+@@ -0,0 +1 @@
++import {road10LotFor,emitRoad10Building} from './road10-lots.js'
+@@ -27 +28,3 @@
+- const model=makeFeatures(world,profile,gameFootprintFor),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
++ const demoLots=new Set(),activeLots=options.road10Prototype===true
++ const lotSource=f=>{const lot=activeLots?road10LotFor(f,world.metadata?.regionalInputSha256):null;if(lot)demoLots.add(f.id);return gameFootprintFor(f)}
++ const model=makeFeatures(world,profile,lotSource),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
+@@ -40 +43 @@
+- function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null,appendSmuct,insetWalls),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
++ function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null,(m,f)=>demoLots.has(f.id)&&emitRoad10Building(m,f)||appendSmuct(m,f),insetWalls),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
+@@ -65 +68 @@
+-   const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
++   const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>{if(!demoLots.has(o.id)){m.box(q);globalThis.sector3ProofContext?.(o.id,q)}})
+diff --git a/site/road10-lots.js b/site/road10-lots.js
+new file mode 100644
+--- /dev/null
++++ b/site/road10-lots.js
+@@ -0,0 +1,230 @@
++import {hash,polygonArea,swatch} from './render-geometry.js'
++import {road10Plots,road10Source} from './data/road10-lot-plots.js'
++
++export const road10Lots=new Map(road10Plots.map(([id,original,lot,result,front,katha,lotArea,massArea,station,side,deck,course])=>[id,{id,original,lot,result,front,katha,lotArea,massArea,station,side,deck,course,basis:'frontage-and-katha-estimate'}]))
++const same=(a,b)=>Array.isArray(a)&&a.flat().join(',')===b.flat().join(',')
++export function road10LotFor(f,source){
++ const r=road10Lots.get(f?.id)
++ return source===road10Source&&r&&f.id===f.osmId&&same(f.pts,r.original)?r:null
++}
++const fabrics=[
++ ['cream','terracotta','metal','brick'],
++ ['aqua','brick','grille','plaster'],
++ ['sand','oxide','grille','terracotta'],
++ ['rose','bluegray','metal','plaster'],
++ ['stone','brick','grille','gold']
++]
++function frame(a,b,sign){
++ const l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uz=(b[1]-a[1])/l,nx=sign*uz,nz=-sign*ux
++ return {l,sign,yaw:-Math.atan2(uz,ux),at:(u,d)=>[a[0]+u*ux+d*nx,a[1]+u*uz+d*nz]}
++}
++function part(m,f,u,d,w,depth,y,h,swatch){
++ if(w<=.02||depth<=.009||h<=.012)return
++ const [x,z]=f.at(u,d)
++ m.box({x,z,y,w,d:depth,h,yaw:f.yaw,swatch,solidBottom:true})
++}
++function edgeWall(m,a,b,y0,y1,mat,sign){
++ const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
++ if(l>=.03){m.wall(a,b,y0,y1,mat,0,0,sign);return}
++ if(l<.00001)return
++ const nx=sign*dz/l,nz=-sign*dx/l
++ m.quad(m.vert(a[0],y0,a[1],nx,0,nz,mat,0,y0,0,0),m.vert(b[0],y0,b[1],nx,0,nz,mat,l,y0,0,0),m.vert(b[0],y1,b[1],nx,0,nz,mat,l,y1,0,0),m.vert(a[0],y1,a[1],nx,0,nz,mat,0,y1,0,0))
++}
++function walls(m,r,y0,y1,mat,inward=false,raised=-1,min=y0){
++ const sign=Math.sign(polygonArea(r))*(inward?-1:1)
++ for(let j=0;j<r.length;j++)edgeWall(m,r[j],r[(j+1)%r.length],j===raised?min:y0,y1,mat,sign)
++}
++function under(m,rings,y,mat){
++ const v=m.v.length,i=m.i.length
++ m.face(rings,y,mat)
++ for(let j=v+4;j<m.v.length;j+=11)m.v[j]=-1
++ for(let j=i;j<m.i.length;j+=3)[m.i[j],m.i[j+1]]=[m.i[j+1],m.i[j]]
++}
++const finiteRing=r=>r.map(q=>q.map(Math.fround))
++const fenceCuts=[.4705,.4895,.5015,.5445,.5755,.5805], glassCuts=[.0625], none=[]
++function section(m,f,a,b,d0,d1,y0,y1,name,open=0,left=none,right=none,caps=3,parallelSide=false){
++ if(b-a<=.02)return
++ const split=ds=>ds.filter(d=>d>d0&&d<d1),rightEdge=split(right),leftEdge=split(left).reverse()
++ const q=finiteRing([f.at(a,d0),f.at(b,d0),...rightEdge.map(d=>f.at(b,d)),f.at(b,d1),f.at(a,d1),...leftEdge.map(d=>f.at(a,d))]),sign=Math.sign(polygonArea(q)),mat=swatch(name)
++ const rightDepth=[d0,...rightEdge,d1],leftDepth=[d1,...leftEdge,d0]
++ for(let j=0;j<q.length;j++){
++  const right=j>0&&j<=rightEdge.length+1,left=j>=rightEdge.length+3
++  if(j===0&&(open&4)||right&&(open&2||parallelSide&&rightDepth[j]<=0)||left&&(open&1||parallelSide&&leftDepth[j-rightEdge.length-3]<=0))continue
++  edgeWall(m,q[j],q[(j+1)%q.length],y0,y1,mat,sign)
++ }
++ if(caps&1)m.face([q],y1,mat)
++ if(caps&2)under(m,[q],y0,mat)
++}
++function band(m,outer,inner,y0,y1,mat){
++ walls(m,outer,y0,y1,mat)
++ m.face([outer,inner],y1,mat)
++ under(m,[outer,inner],y0,mat)
++}
++const marketHeader=2.98
++function arcade(m,f,edge,bay,cells,gate,fabric){
++ const [wall,post,metal,back]=fabric,r=f.l,backline=-1.14,front=.548,floor=.043,head=2.74
++ section(m,f,0,r,backline,front,.012,floor,'concrete',0,[0],[0],3,true)
++ section(m,f,0,r,backline,front,head,marketHeader,post,0,[0],[0],3,true)
++ const a=f.at(0,backline).map(Math.fround),b=f.at(r,backline).map(Math.fround)
++ edgeWall(m,a,b,floor,head,swatch(back),f.sign)
++ section(m,f,0,edge+.13,backline,0,floor,head,wall,5,none,none,0)
++ section(m,f,r-edge-.13,r,backline,0,floor,head,wall,6,none,none,0)
++ for(let k=1;k<cells;k++)section(m,f,edge+k*bay-.145,edge+k*bay+.145,backline,.155,floor,head,post,4,none,none,0)
++ for(let j=0;j<cells;j++){
++  const lo=edge+j*bay+.185,hi=lo+bay-.37,u=(lo+hi)/2
++  section(m,f,lo,hi,-1.104,-1.025,.079,2.56,j===gate?metal:'shutter')
++  if(j===gate){
++   const mid=Math.min(.85,(hi-lo)*.33)
++   section(m,f,u-mid,u+mid,-1.035,-1.003,.16,2.45,'glass')
++   part(m,f,u,-1.005,.068,.036,1.32,2.21,'grille')
++  }else for(let k=0;k<9;k++)part(m,f,u,-1.019,hi-lo-.06,.022,.245+k*.245,.026,'grille')
++ }
++}
++function profile(m,f,levels,height,fabric,kind,seed,preset){
++ const [wall,post,metal,back]=fabric,pitch=height/levels,edge=.43,r=f.l
++ const cells=Math.max(1,Math.min(preset?6:5,Math.floor((r-2*edge)/(preset?.bay??2.6)))),bay=(r-2*edge)/cells
++ const gate=seed%cells,entry=edge+(gate+.5)*bay,market=preset?.front==='market',shop=!preset&&kind===3&&levels<=3
++ const entryGap=shop?.98:.78,left=entry-entryGap-.105,right=entry+entryGap+.105
++ if(!market&&!shop)for(const [a,b,open] of [[.28,left-.085,2],[right+.085,r-.28,1]]){
++  if(b-a<.39)continue
++  const j0=open===1?fenceCuts:none,j1=open===2?fenceCuts:none
++  section(m,f,a,b,.4705,.5755,0,.42,post,open,j0,j1)
++  section(m,f,a,b,.4895,.5805,.421,.495,'concrete',open,j0,j1)
++  section(m,f,a,b,.5015,.5445,1.0275,1.0725,metal,open,j0,j1)
++  for(let p=a+.10;p<b-.02;p+=.29)part(m,f,p,.523,.022,.027,.76,.58,metal)
++ }
++ if(market)arcade(m,f,edge,bay,cells,gate,fabric)
++ else{
++  part(m,f,entry,.282,Math.min(1.26,bay-.32),.54,.047,.072,kind%2?'stone':'concrete')
++  section(m,f,left-.085,left+.085,.4155,.6105,0,1.08,post,0,fenceCuts)
++  section(m,f,right-.085,right+.085,.4155,.6105,0,1.08,post,0,none,fenceCuts)
++  part(m,f,r/2,.13,r-.08,.32,.17,.27,'concrete')
++ }
++ for(let k=0;k<=cells;k++)if(market){
++  const y=marketHeader+.03,end=height-.22
++  part(m,f,edge+k*bay,.033,.21,.106,(y+end)*.5,end-y,post)
++ }else part(m,f,edge+k*bay,.033,.21,.106,height*.5,height-.44,post)
++ for(let row=market?1:0;row<levels;row++){
++  const bottom=row*pitch,upper=row>0
++  for(let j=0;j<cells;j++){
++   const u=edge+(j+.5)*bay,w=bay-.4,vary=(j+row+kind)%3
++   if(!upper){
++    const shutter=shop&&j%2===0
++    if(shutter){
++     part(m,f,u,.046,w,.068,1.38,2.22,'shutter')
++     for(let i=0;i<8;i++)part(m,f,u,.088,w-.08,.018,.39+i*.245,.021,'grille')
++     part(m,f,u,.116,w+.14,.19,2.63,.15,post)
++    }else if(j===gate){
++     const dw=Math.min(1.62,w-.06)
++     part(m,f,u,.037,dw,.052,1.34,2.18,metal)
++     part(m,f,u,.078,.075,.026,1.35,2.08,'dark')
++     for(let k=1;k<Math.floor(dw/.24);k++)part(m,f,u-dw/2+k*.24,.070,.025,.028,1.35,1.94,'dark')
++     part(m,f,u,.106,dw+.18,.17,2.55,.18,'concrete')
++    }else{
++     const ww=Math.min(1.6,w),h=kind%2?1.02:.89,upper=kind%2?1.72:1.84
++     part(m,f,u,.022,ww+.17,.046,upper,h+.15,back)
++     part(m,f,u,.049,ww,.020,upper,h,'glass')
++     for(let k=0;k<4;k++)part(m,f,u+(k-1.5)*ww/4,.077,.027,.028,upper,h-.04,metal)
++     for(const y of [upper-.25,upper+.29])part(m,f,u,.089,ww,.027,y,.039,metal)
++     part(m,f,u,.148,ww+.23,.31,upper+h/2+.16,.10,'concrete')
++    }
++    continue
++   }
++   const drop=bottom+pitch*.54,open=Math.min((preset?.window??.61)*w+.3,2.28),h=Math.min(preset?.glassHeight??1.34,pitch*.48)
++   part(m,f,u,.019,open+.17,.048,drop,h+.16,back)
++   section(m,f,u-open/2,u-.03,.0395,.0625,drop-h/2,drop+h/2,'glass',2)
++   section(m,f,u-.03,u+.03,.0395,.0855,drop-h/2,drop+h/2,'dark',0,glassCuts,glassCuts)
++   section(m,f,u+.03,u+open/2,.0395,.0625,drop-h/2,drop+h/2,'glass',1)
++   if(preset?.front==='modern'?j%3!==1:preset?.front==='market'?(j+row)%3===0: vary!==2&&(row+kind)%4!==2){
++    const platform=Math.min(w+.08,open+.48), sill=bottom+pitch*.32
++    part(m,f,u,.14,platform,.4,sill-.085,.11,'concrete')
++    part(m,f,u,.318,platform-.06,.046,sill+.10,.19,post)
++    part(m,f,u,.322,platform-.08,.038,sill+.72,.058,metal)
++    for(let b=0;b<Math.floor(platform/.225);b++)part(m,f,u-platform/2+.11+b*.225,.322,.022,.032,sill+.46,.49,metal)
++    for(const side of [-1,1])part(m,f,u+side*(platform/2-.035),.195,.048,.31,sill+.43,.6,metal)
++   }else{
++    part(m,f,u,.14,open+.22,.30,drop+h/2+.155,.11,'concrete')
++    for(let j=0;j<4;j++)part(m,f,u+(j-1.5)*open/4,.082,.024,.023,drop,h-.09,metal)
++   }
++  }
++ }
++}
++const style=(minimum,maximum,pitch,front,parapet,bay,window,glassHeight,colors)=>Object.freeze({minimum,maximum,pitch,front,parapet,bay,window,glassHeight,colors:Object.freeze(colors)})
++export const typologyPresets=Object.freeze({
++ 'plaster-residence':style(3,5,3.04,'plaster',.87,3.5,.52,1.16,['plaster','terracotta','grille','sand']),
++ 'modern-apartment':style(6,10,3.21,'modern',.60,2.5,.78,1.48,['bluegray','cream','metal','aqua']),
++ 'semi-pucca':style(1,1,2.74,'tin',0,3.25,.52,1.16,['aqua','brick','grille','terracotta']),
++ 'main-road-market':style(2,4,3.46,'market',.97,3.02,.66,1.29,['sand','oxide','metal','gold'])
++})
++const shape=n=>Array.isArray(n)&&n.length>=4&&n.length<=128&&n.every(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=4096))
++const precision=r=>r.map(q=>q.map(x=>Math.round(x*1024)/1024))
++const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
++function alignedRect(r){
++ if(r.length!==4)return false
++ const lengths=r.map((a,i)=>dist(a,r[(i+1)%4]))
++ if(lengths.some(x=>x<4)||Math.abs(lengths[0]-lengths[2])>.003||Math.abs(lengths[1]-lengths[3])>.003)return false
++ return r.every((a,i)=>{const b=r[(i+1)%4],c=r[(i+2)%4];return Math.abs((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))<=lengths[i]*lengths[(i+1)%4]*.001})
++}
++function gable(m,r,front,height,wall,sign){
++ const [a,b,c,d]=r.map((_,i)=>r[(front+i)%4]),mid=(q,p)=>[(q[0]+p[0])*.5,(q[1]+p[1])*.5],u=mid(a,d),v=mid(b,c),ridge=height+dist(b,c)*.146
++ walls(m,r,0,height,wall)
++ const vertex=(p,y,n,mat,kind)=>m.vert(p[0],y,p[1],...n,mat,p[0],p[1],kind,0)
++ const ends=[[b,c,v],[d,a,u]],slopes=[[a,b,v,u],[c,d,u,v]]
++ for(const [a,b,t] of ends){
++  const l=dist(a,b),n=[sign*(b[1]-a[1])/l,0,-sign*(b[0]-a[0])/l]
++  m.i.push(vertex(a,height,n,wall,0),vertex(b,height,n,wall,0),vertex(t,ridge,n,wall,0))
++ }
++ const mat=swatch('metal')
++ for(const [a,b,c,d] of slopes){
++  const x=b[0]-a[0],z=b[1]-a[1],dx=c[0]-a[0],dz=c[1]-a[1],h=ridge-height,normal=[-z*h,z*dx-x*dz,x*h]
++  const s=Math.sign(normal[1])/Math.hypot(...normal),n=normal.map(v=>v*s)
++  m.quad(vertex(a,height,n,mat,0),vertex(b,height,n,mat,0),vertex(c,ridge,n,mat,0),vertex(d,ridge,n,mat,0))
++ }
++}
++export function emitTypologySpecimen(m,data,spec){
++ const {type,floors}=spec??{}
++ const preset=typeof type==='string'&&Object.hasOwn(typologyPresets,type)?typologyPresets[type]:null
++ if(!preset||!Number.isInteger(floors)||floors<preset.minimum||floors>preset.maximum||data?.basis!=='synthetic-typology-fixture'||typeof data.id!=='string'||!shape(data.result)||!shape(data.lot)||!shape(data.course)||!shape(data.deck))return false
++ if(!Number.isInteger(data.front)||data.front<0||data.front>=data.result.length||dist(data.result[data.front],data.result[(data.front+1)%data.result.length])<5)return false
++ if((preset.front==='tin'||preset.front==='market')&&!alignedRect(precision(data.result)))return false
++ return emitKit(m,data,floors*preset.pitch,floors,hash(data.id),preset)
++}
++export function emitRoad10Building(m,f){
++ const data=road10Lots.get(f?.id)
++ if(!data||!same(f.pts,data.result))return false
++ const height=f.height,levels=Math.max(2,Math.min(12,Math.round(f.levels||height/3.1)))
++ if(!Number.isFinite(height)||height<5)return false
++ return emitKit(m,data,height,levels,hash(f.id),typologyPresets['plaster-residence'])
++}
++function emitKit(m,data,height,levels,seed,preset){
++ const {lot,front}=data,tin=preset?.front==='tin',r=tin?precision(data.result):finiteRing(data.result),deck=finiteRing(data.deck),course=finiteRing(data.course),sign=Math.sign(polygonArea(r)),kind=seed%fabrics.length,fabric=preset?.colors??fabrics[kind]
++ if(!sign)return false
++ if(data.id!=='w351315313')m.face([lot],-.02,swatch('stone'))
++ const trim=swatch('concrete'),wall=swatch(fabric[0]),top=height+(preset?.parapet??.75)
++ if(tin)gable(m,r,front,height,wall,sign)
++ else{
++  m.face([deck],height,swatch('roof'),6)
++  walls(m,r,0,top,wall,false,preset?.front==='market'?front:-1,marketHeader)
++  walls(m,deck,height,top,trim,true)
++  m.face([r,deck],top,trim,6)
++ }
++ for(let floor=1;floor<levels;floor++){
++  const y=height*floor/levels
++  band(m,course,r,y-.025,y+.115,trim)
++ }
++ for(let i=0;i<r.length;i++){
++  const a=r[i],b=r[(i+1)%r.length],f=frame(a,b,sign)
++  if(i===front)profile(m,f,levels,height,fabric,kind,seed,preset)
++  else if(f.l>.8){
++   for(let y=1;y<levels;y++){
++    const h=height*y/levels-.02
++    if(f.l>3)for(let k=1;k<4;k++){
++     const u=k*f.l/4
++     part(m,f,u,.032,Math.min(1.07,f.l/6),.051,h+.97,1.06,'glass')
++     part(m,f,u,.071,.039,.025,h+.97,1.05,'grille')
++    }
++   }
++  }
++ }
++ return true
++}

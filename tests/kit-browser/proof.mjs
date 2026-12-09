@@ -5,21 +5,26 @@ import {indexStreetEvidence} from '/site/street-evidence.js'
 const fail=why=>{throw Error(why)}
 const require=(ok,why)=>{if(!ok)fail(why)}
 const fetchJSON=async url=>{const r=await fetch(url);require(r.ok,'GET '+url+' '+r.status);return await r.json()}
-const aim=[-1451.85,-2795.55], anchor={x:-1439.5,z:-2797.343588417787,heading:278.26328401320575}
-const [world, evidence]=await Promise.all(['/world.json','/evidence.json'].map(fetchJSON))
-const source=world.buildings.find(x=>x.id==='w904367954')
+const [world,evidence,scene]=await Promise.all(['/world.json','/evidence.json','/scene.json'].map(fetchJSON))
+const {aim,anchor,sameRing}=scene
+const source=world.buildings.find(x=>x.id===scene.target)
 const lot=road10LotFor(source,world.metadata.regionalInputSha256)
-require(lot&&JSON.stringify(lot.result)!==JSON.stringify(source.pts),'Missing target plot replacement')
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+require(lot&&same(lot.result,source.pts)===sameRing,'Missing expected fixture lot binding')
+if(sameRing)require(same(source.pts,scene.sourceRing)&&source.height===scene.height&&source.heightSource==='type-estimate','Source footprint or estimated height changed')
+const sha=async data=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(x=>x.toString(16).padStart(2,'0')).join('')
 const streetEvidence=indexStreetEvidence(evidence,world)
 require(streetEvidence,'Invalid pinned street evidence')
 const stable=(a,b,d=1e-8)=>Math.abs(a-b)<d
-let canvas,controller,pending,error
+let canvas,controller,pending,error,parts=[]
+if(sameRing)globalThis.sector3ProofContext=(id,q)=>{if(pending&&id!==source.id)parts.push([id,q])}
 const origin=()=>canvas.getBoundingClientRect()
 const wait=(action)=>new Promise((resolve,reject)=>{
  require(controller,'Renderer not initialized')
  require(!error,error)
  require(!pending,'Another capture is active')
  const timer=setTimeout(()=>{pending=null;reject(Error('Missing V3 draw callback after 12 s'))},12000)
+ parts=[]
  pending={resolve,reject,timer}
  try{action()}catch(e){clearTimeout(timer);pending=null;reject(e)}
 })
@@ -43,7 +48,9 @@ function appeared(pose){
   for(let i=0;i<rgba.length;i+=4){if(!rgba[i+3])continue;covered++;if(colors.size<=50)colors.add((rgba[i]<<16)|(rgba[i+1]<<8)|rgba[i+2])}
   require(covered>w*h*.15&&colors.size>50,'Blank or uniform WebGL frame')
   const result={pose,eye,coverage:covered/(w*h),stats:{...controller.stats},version:gl.getParameter(gl.VERSION),renderer:gl.getParameter(gl.RENDERER)}
-  crypto.subtle.digest('SHA-256',rgba).then(d=>resolve({...result,rgbaSHA256:[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}),reject)
+  if(sameRing)result.contextParts=parts.length
+  const context=sameRing?sha(new TextEncoder().encode(JSON.stringify(parts))):null
+  Promise.all([sha(rgba),context]).then(([rgbaSHA256,contextSHA256])=>resolve({...result,rgbaSHA256,contextSHA256}),reject)
  }catch(e){reject(e)}
 }
 async function start(active){
@@ -58,7 +65,8 @@ async function start(active){
   textures:Object.fromEntries(['base','emission','attributes'].map(k=>[k,'/site/textures/'+k+'.png']))
  })
  const selected=controller.select('buildings:'+source.id)
- require(selected&&JSON.stringify(selected.pts)===JSON.stringify(active?lot.result:source.pts),'Target footprint did not select expected '+(active?'kit':'source'))
+ require(selected&&same(selected.pts,active?lot.result:source.pts),'Target footprint did not select the expected ring')
+ if(sameRing)require(selected.height===source.height&&selected.heightSource===source.heightSource,'Selected footprint height input changed')
 }
 function drag(button,dx,dy){
  const {left,top}=origin(), init={pointerId:701,pointerType:'mouse',button,clientX:left+400,clientY:top+225}

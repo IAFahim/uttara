@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
-from proof import ATLAS, CLIENT, check, digest, http, png, prepare, require_distinct_views, same
+from proof import CLIENT, SCENES, atlas, check, digest, http, png, prepare, require_distinct_views, require_retained_context, same
 from stage import OVERLAY, inventory, patch_scope, verify
 
 def fails(action,what):
@@ -14,14 +14,16 @@ def fails(action,what):
     raise RuntimeError('Expected strict rejection at '+what)
 
 site=Path(sys.argv[1])
-world,evidence=prepare(site)
-server,hits=http(site,world,evidence)
+scene=sys.argv[3] if len(sys.argv)>3 else 'road10'
+pins=atlas(scene)
+world,evidence=prepare(site,scene)
+server,hits=http(site,world,evidence,scene)
 u=f'http://127.0.0.1:{server.server_port}'
 try:
-    for route in ('/','/proof.mjs','/world.json','/evidence.json','/site/renderer.js','/site/textures/emission.png'):
+    for route in ('/','/proof.mjs','/world.json','/evidence.json','/scene.json','/site/renderer.js','/site/textures/emission.png'):
         with CLIENT.open(u+route,timeout=2) as response:
             check(response.status==200 and bool(response.read()),route)
-    check(hits['/site/renderer.js']==ATLAS['renderer.js'] and hits['/site/textures/emission.png']==ATLAS['textures/emission.png'],'Served byte identity changed')
+    check(hits['/site/renderer.js']==pins['renderer.js'] and hits['/site/textures/emission.png']==pins['textures/emission.png'],'Served byte identity changed')
     try:CLIENT.open(u+'/site/../proof.py',timeout=2)
     except HTTPError as error:check(error.code==404,'Unexpected denial status')
     else:raise RuntimeError('Server exposed a nonfixture path')
@@ -49,19 +51,26 @@ for left,right in [('kit-street','street-repeat'),('kit-street','street-return')
     same(stale,left,right)
 check(len({stale[name]['rgbaSHA256'] for name in orbit})==3,'Stale compositor control also froze the WebGL hashes')
 fails(lambda:require_distinct_views(stale),'Compositor did not capture four distinct')
-if len(sys.argv)==3:
+if SCENES[scene]['sameRing']:
+    context={'stats':{'drawCalls':26},'contextParts':100,'contextSHA256':'keep'}
+    require_retained_context(scene,context,dict(context))
+    for k,v in [('stats',{'drawCalls':25}),('contextParts',0),('contextSHA256','other')]:
+        fails(lambda:require_retained_context(scene,context,{**context,k:v}),'draw count changed' if k=='stats' else 'Non-target procedural context changed')
+    fails(lambda:require_retained_context(scene,{**context,'contextParts':0},{**context,'contextParts':0}),'was not observed')
+if len(sys.argv)>=3:
     originals=inventory(Path(sys.argv[2]).resolve())
     staged=site.parent
-    verify(staged,originals)
+    verify(staged,originals,scene)
     module=site/'road10-lots.js'
     original=module.read_bytes()
     try:
         module.write_bytes(original+b'\n')
-        fails(lambda:verify(staged,originals),'Staged V3 byte hash mismatch')
+        fails(lambda:verify(staged,originals,scene),'Staged V3 byte hash mismatch')
     finally:module.write_bytes(original)
-    verify(staged,originals)
+    verify(staged,originals,scene)
     with TemporaryDirectory() as folder:
         wrong=Path(folder)/'out-of-scope.overlay'
-        wrong.write_bytes(OVERLAY.read_bytes().replace(b'site/road10-lots.js',b'site/unexpected.js'))
+        overlay=OVERLAY.with_name('sector3.overlay') if SCENES[scene]['sameRing'] else OVERLAY
+        wrong.write_bytes(overlay.read_bytes().replace(b'site/road10-lots.js',b'site/unexpected.js'))
         fails(lambda:patch_scope(staged,wrong),'Fixture overlay is not limited')
 print('LOCAL NONBROWSER PREFLIGHT: pins, crawl scope, static responses, rejection controls, comparison checks passed')

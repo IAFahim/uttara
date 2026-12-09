@@ -8,7 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from proof import check
+from proof import SCENES,check
 from stage import stage
 
 ROOT=Path(__file__).resolve().parent
@@ -36,18 +36,18 @@ def call(*args):
 
 def main(a):
     home=str(a.scratch.resolve()) if a.scratch else None
-    with TemporaryDirectory(prefix='road10-kit-',dir=home) as folder:
+    with TemporaryDirectory(prefix=a.scene+'-kit-',dir=home) as folder:
         tmp=Path(folder)
-        stage(a.baseline.resolve(),tmp/'snapshot')
+        stage(a.baseline.resolve(),tmp/'snapshot',a.scene)
         site=tmp/'snapshot'/'site'
         subprocess.run(['node','--check',str(ROOT/'proof.mjs')],check=True)
-        call(ROOT/'proof.py','--site',site,'--fixture-only')
-        call(ROOT/'test_nonbrowser.py',site,a.baseline.resolve())
+        call(ROOT/'proof.py','--site',site,'--scene',a.scene,'--fixture-only')
+        call(ROOT/'test_nonbrowser.py',site,a.baseline.resolve(),a.scene)
         if a.preflight:return
         chrome,driver=matching_binaries()
         check(a.artifacts,'Browser mode requires a new artifact directory')
         a.artifacts.mkdir(parents=True)
-        req=[ROOT/'proof.py','--site',site,'--chrome',chrome,'--driver',driver]
+        req=[ROOT/'proof.py','--site',site,'--scene',a.scene,'--chrome',chrome,'--driver',driver]
         try:
             call(*req,'--out',tmp/'enabled')
             call(*req,'--negative-webgl','--out',tmp/'disabled')
@@ -63,6 +63,7 @@ def main(a):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--baseline',type=Path,required=True)
+    p.add_argument('--scene',choices=SCENES,default='road10')
     p.add_argument('--artifacts',type=Path)
     p.add_argument('--scratch',type=Path)
     p.add_argument('--preflight',action='store_true')

@@ -14,7 +14,12 @@ on:
 permissions:
   contents: read
 jobs:
-  road10-pilot:
+  pilot:
+    name: ${{ matrix.scene }}-pilot
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [road10, sector3-front, sector3-approach]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -29,11 +34,12 @@ jobs:
       - name: Require real WebGL, repeat the pilot and reject disabled WebGL
         env:
           PYTHONDONTWRITEBYTECODE: '1'
+          PILOT_SCENE: ${{ matrix.scene }}
         run: |
-          python3 tests/kit-browser/run.py --baseline kit-baseline --scratch "$RUNNER_TEMP" --artifacts "$RUNNER_TEMP/road10-browser"
+          python3 tests/kit-browser/run.py --baseline kit-baseline --scene "$PILOT_SCENE" --scratch "$RUNNER_TEMP" --artifacts "$RUNNER_TEMP/road10-browser"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: road10-browser-pilot
+          name: ${{ matrix.scene }}-browser-pilot
           path: ${{ runner.temp }}/road10-browser/
           if-no-files-found: error
