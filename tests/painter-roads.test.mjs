@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {cityProfile} from '../site/city-building.js'
 import {gameFootprintFor} from '../site/game-footprints.js'
-import {geometry,makeFeatures,swatch} from '../site/render-geometry.js'
+import {Mesh,geometry,makeFeatures,swatch} from '../site/render-geometry.js'
 import {buildPainterGrid,PAINTER_CENTER,PAINTER_ROAD_ANCHOR,PAINTER_SETBACK,painterGap} from '../site/painter-grid.js'
+
+import {createVoxelPainter} from '../site/painter-voxels.js'
+import {emitPainterVoxels} from '../site/painter-voxel-mesh.js'
 
 const world=JSON.parse(readFileSync(new URL('../site/data/world.json',import.meta.url),'utf8'))
 const model=makeFeatures(world,(f,c)=>cityProfile(f,c,true),gameFootprintFor)
@@ -52,3 +55,25 @@ const centre=k=>t.p.reduce((sum,p)=>sum+p[k]/3,0)
 const planted=cells[0].corners.map((p)=>p.map((v,k)=>v+centre(k)-cells[0].centroid[k]))
 assert.equal(nearest(planted).gap,0,'Moving the cell onto real asphalt did not trigger the same checker')
 console.log(`Sector 3 [${PAINTER_CENTER}]: ${cells.length} stable cells, ${roadTriangles.length} real asphalt triangles, minimum ${minimum.toFixed(3)} m, planted contact rejected`)
+
+const mesh=new Mesh(),voxels=createVoxelPainter(cells).entries()
+emitPainterVoxels(mesh,cells,voxels)
+const unique=new Map()
+for(let i=0;i<mesh.i.length;i+=3){
+ const p=mesh.i.slice(i,i+3).map(k=>[Math.fround(mesh.v[k*11]),-Math.fround(mesh.v[k*11+2])])
+ const key=p.map(q=>q.join(',')).sort().join('|')
+ if(!unique.has(key))unique.set(key,p)
+}
+assert.ok(mesh.i.length>0&&unique.size>100,'No actual rendered voxel mesh')
+let voxelClearance=Infinity
+const checkGeometry=triangles=>{
+ let gap=Infinity
+ for(const p of triangles)gap=Math.min(gap,nearest(p).gap)
+ return gap
+}
+voxelClearance=checkGeometry(unique.values())
+assert.ok(voxelClearance>=PAINTER_SETBACK-.001,'Painted voxel geometry touches mapped asphalt: '+voxelClearance)
+const sample=[...unique.values()].find(p=>new Set(p.map(q=>q.join(','))).size===3)
+const middle=[0,1].map(k=>sample.reduce((sum,p)=>sum+p[k]/3,0))
+assert.equal(checkGeometry([sample.map(p=>p.map((v,k)=>v+centre(k)-middle[k]))]),0,'The rendered-geometry guard accepted a planted asphalt overlap')
+console.log(`Painter M2: ${voxels.length} voxels, ${mesh.i.length/3} triangles (${unique.size} distinct ground projections), ${voxelClearance.toFixed(3)} m minimum clearance`)

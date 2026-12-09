@@ -4,6 +4,7 @@ import { isIubatStudy, iubatStudy } from './iubat-study.js'
 import { readOverrides } from './world-contract.js'
 import { makeAudit } from './audit.js'
 import { indexStreetEvidence, describeMappedHeight } from './street-evidence.js'
+import { mountPainterVoxelControls } from './painter-voxel-controls.js'
 const cityStyle = new URLSearchParams(globalThis.location?.search??'').get('style')!=='reference'
 const $ = (id) => document.getElementById(id)
 const text = (id, value) => { $(id).textContent = value }
@@ -19,7 +20,7 @@ const classify = (f) => f.highway ?? f.kind ?? f.class ?? 'road'
 const keyOf = (f) => String(f?.id ?? f?.osmId ?? '')
 const norm = (s) => String(s).toLocaleLowerCase().replace(/[\s\-_]+/g,' ').trim()
 const allModes = () => [...document.querySelectorAll('[data-mode]')]
-const modeTips = {orbit:'Drag to orbit · scroll to zoom',street:'Drag to look · WASD to move',map:'Drag to pan · scroll to zoom',edit:'Drag to paint · Shift-drag to change floors · Arrow keys and Enter to paint'}
+const modeTips = {orbit:'Drag to orbit · scroll to zoom',street:'Drag to look · WASD to move',map:'Drag to pan · scroll to zoom',edit:'Aim at a side to extend or a roof to stack · right-click to erase'}
 const textureUrls = { base:'./textures/base.png', emission:'./textures/emission.png', attributes:'./textures/attributes.png' }
 const mainCanvas = $('map'), miniCanvas = $('mini')
 const upper = new Set(['motorway','trunk','primary','secondary','primary_link','trunk_link','motorway_link','secondary_link'])
@@ -125,17 +126,18 @@ function select(f,type=null) {
   $('surface').value=state.edits[id]??''
   drawMini()
 }
-function fitPainterEdit(){
+function fitPainterEdit(center,block=false){
   const ctl=state.ctl,rect=ctl.canvas.getBoundingClientRect()
   if(rect.width<1||rect.height<1)return
   const aspect=rect.width/rect.height
-  ctl.focus?.(...ctl.painterCenter,{distance:Math.max(145,168/Math.max(.25,aspect)),pitch:1.22})
+  ctl.focus?.(...(center??ctl.painterCenter),{distance:block?Math.max(72,90/Math.max(.4,aspect)):Math.max(140,157/Math.max(.3,aspect)),pitch:.88})
 }
 function setMode(mode) {
   if (!state.world || !['orbit','street','map','edit'].includes(mode)) return
   if (mode!=='map'&&!state.ctl) mode='map'
   if(mode==='edit'&&!state.ctl?.painterCells.length)return
   const from=state.mode
+  if(from==='edit'&&mode!=='edit')state.painterControls?.setEditing(false)
   if(mode==='map'&&state.pose&&Number.isFinite(state.pose.x)&&Number.isFinite(state.pose.z))state.map={...state.map,x:state.pose.x,z:state.pose.z}
   state.mode=mode
   for (const b of allModes()) b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
@@ -143,12 +145,16 @@ function setMode(mode) {
   show($('mapZoom'),mode==='map')
   show($('world'),mode!=='map')
   show($('painterTools'),mode==='edit')
+  $('scene').classList.toggle('is-painting',mode==='edit')
   text('tip',modeTips[mode])
   if (mode==='map') {state.ctl?.setPainterEdit?.(false);drawMain()}
   else {
     state.ctl.resize?.()
-    state.ctl.setPainterEdit?.(mode==='edit')
-    if(mode==='edit'){fitPainterEdit();state.ctl.canvas.focus({preventScroll:true});return}
+    if(mode!==from)state.ctl.setPainterEdit?.(mode==='edit')
+    if(mode==='edit'){
+      if(from!==mode){togglePanel(false);select(null);fitPainterEdit();state.painterControls?.setEditing(true);state.ctl.canvas.focus({preventScroll:true})}
+      return
+    }
     state.ctl.setMode?.(mode)
     if(from==='map'&&mode!=='map')state.ctl.focus?.(state.map.x,state.map.z,{street:mode==='street'})
     if(from==='edit'&&mode==='orbit')state.ctl.focus?.(...state.ctl.painterCenter,{distance:148,pitch:Math.PI/4})
@@ -157,61 +163,12 @@ function setMode(mode) {
 function mountPainter(){
   const ctl=state.ctl
   if(!ctl?.painterCells.length)return
-  const status=$('painterStatus')
-  const summary=(action)=>{status.textContent=action+' · '+ctl.painterCells.length+' road-bounded cells'}
-  const buttons=[...document.querySelectorAll('[data-painter-brush]')]
-  for(const button of buttons)button.addEventListener('click',()=>{
-    ctl.painter.select(button.dataset.painterBrush)
-    for(const q of buttons)q.setAttribute('aria-pressed',String(q===button))
-    summary(button.textContent+' selected')
-  })
-  $('painterNextBlock').addEventListener('click',()=>{
-    const view=ctl.painter.nextBlock()
-    if(!view)return
-    ctl.redrawPainter();ctl.canvas.focus({preventScroll:true})
-    summary('Block '+view.index+' of '+view.total+' focused')
-  })
-  let active=null
-  const paint=e=>{
-    const cell=ctl.painterAt(e)
-    if(!cell)return false
-    if(active?.last===cell.id)return true
-    active.last=cell.id
-    if(ctl.painter.paint(cell.id))summary('Painted '+ctl.painter.brush())
-    return true
-  }
-  const stroke=e=>{
-    const a=active.point,b=[e.clientX,e.clientY],dx=b[0]-a[0],dy=b[1]-a[1],steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4))
-    for(let i=1;i<=steps;i++)paint({clientX:a[0]+dx*i/steps,clientY:a[1]+dy*i/steps})
-    active.point=b
-  }
-  ctl.canvas.addEventListener('pointerdown',e=>{
-    if(state.mode!=='edit'||e.button!==0||e.altKey)return
-    if(active){active.cancelled=true;return}
-    ctl.canvas.focus({preventScroll:true});ctl.canvas.setPointerCapture(e.pointerId)
-    active={pointer:e.pointerId,y:e.clientY,point:[e.clientX,e.clientY],cell:ctl.painterAt(e),shift:e.shiftKey,last:null,cancelled:false}
-    if(!active.shift&&e.pointerType!=='touch'&&!paint(e))summary('Outside the paintable block')
-  })
-  ctl.canvas.addEventListener('pointermove',e=>{if(state.mode==='edit'&&active?.pointer===e.pointerId&&!active.shift&&!active.cancelled)stroke(e)})
-  const finish=(e,allow)=>{if(active?.pointer!==e.pointerId)return;if(allow&&state.mode==='edit'&&!active.cancelled&&active.shift&&active.cell){
-    const steps=Math.trunc((active.y-e.clientY)/24)
-    if(steps&&ctl.painter.paint(active.cell.id,steps))summary('Changed floor count')
-  }else if(allow&&state.mode==='edit'&&!active.cancelled&&e.pointerType==='touch')stroke(e)
-  active=null}
-  ctl.canvas.addEventListener('pointerup',e=>finish(e,true))
-  ctl.canvas.addEventListener('pointercancel',e=>finish(e,false))
-  ctl.canvas.addEventListener('keydown',e=>{
-    if(state.mode!=='edit')return
-    const movement={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key]
-    if(movement){e.preventDefault();ctl.painter.step(...movement);ctl.redrawPainter()}
-    if(e.key==='Enter'){e.preventDefault();const cell=ctl.painter.focused();if(cell&&ctl.painter.paint(cell.id))summary('Painted '+ctl.painter.brush())}
-  })
+  state.painterControls=mountPainterVoxelControls(ctl,{tools:$('painterTools'),reticle:$('painterReticle'),focusBlock:center=>fitPainterEdit(center,true)})
   show($('painterStreet'),true)
   $('painterStreet').addEventListener('click',()=>{
     setMode('street');ctl.focus?.(...ctl.painterRoad,{street:true,lookAt:[1878.8,160.3]})
     togglePanel(false)
   })
-  summary('Sector 3 pilot')
   if(cityStyle){ctl.focus(...ctl.painterCenter,{distance:148,pitch:Math.PI/4});text('styleModeCaption','Painted Sector 3 on mapped roads. Outside the pilot, the existing map is unchanged.')}
 }
 function togglePanel(next) {
@@ -220,7 +177,7 @@ function togglePanel(next) {
 }
 function reset() {
   if (!state.world) return
-  if(state.mode==='edit'){state.ctl?.setPainterEdit?.(true);fitPainterEdit();return}
+  if(state.mode==='edit'){fitPainterEdit();return}
   let [x,z,X,Z]=state.world.bounds
   state.map={x:(x+X)/2,z:(z+Z)/2,zoom:1}
   state.pose=null

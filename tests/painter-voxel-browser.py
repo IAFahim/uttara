@@ -1,0 +1,308 @@
+import base64
+from functools import partial
+import hashlib
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import threading
+import time
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tests/kit-browser'))
+from proof import free_port
+from run import matching_binaries
+
+BASELINE = 'c08517f0798a3b8446002a62c765d171e68cd88d'
+FIND_HIT = r'''
+const probe=window.__voxelProof, request=arguments[0], s=probe.snapshot(), canvas=document.querySelector('#world canvas');
+const view=canvas.getBoundingClientRect();
+const used=new Set(s.voxels.map(v=>v.cellId+':'+v.level));
+const clip=([x,y])=>x>view.left+4&&x<view.right-4&&y>view.top+4&&y<view.bottom-4;
+function verify(x,y){
+    if(!clip([x,y])||document.elementFromPoint(x,y)!==canvas)return null;
+    const h=probe.pick(x,y);
+    if(!h||h.face!==request.face||(request.cellId&&h.cellId!==request.cellId)||(request.level!=null&&h.level!==request.level))return null;
+    if(request.face==='side'&&(!h.neighborId||used.has(h.neighborId+':'+h.level)))return null;
+    if(request.face==='top'&&!request.removing&&used.has(h.cellId+':'+(h.level+1)))return null;
+    return {x,y,hit:h};
+}
+if(request.face==='ground'){
+    const candidates=s.cells.filter(c=>!used.has(c.id+':0')).map(c=>({
+        c,free:s.cells.filter(n=>n.id!==c.id&&!used.has(n.id+':0')&&n.cornerIds.filter(id=>c.cornerIds.includes(id)).length===2).length
+    })).filter(v=>v.free>=2).sort((a,b)=>b.free-a.free||a.c.id.localeCompare(b.c.id));
+    for(const {c} of candidates)for(const [x,z] of [c.centroid,...c.corners.map(p=>p.map((v,i)=>(v+c.centroid[i]*3)*.25))]){
+        const p=probe.project([x,0,z]); if(!p)continue;
+        const found=verify(p.x,p.y);
+        if(found?.hit.cellId===c.id)return found;
+    }
+    return null;
+}
+const cell=s.cells.find(c=>c.id===request.cellId);
+if(!cell)return null;
+const bound=cell.corners.flatMap(([x,z])=>[0,2,4,6,9,12].map(y=>probe.project([x,y,z]))).filter(p=>p&&Number.isFinite(p.x+p.y));
+if(!bound.length)return null;
+const a=Math.max(view.left+5,Math.floor(Math.min(...bound.map(p=>p.x))-5)), b=Math.min(view.right-5,Math.ceil(Math.max(...bound.map(p=>p.x))+5));
+const c=Math.max(view.top+5,Math.floor(Math.min(...bound.map(p=>p.y))-5)), d=Math.min(view.bottom-5,Math.ceil(Math.max(...bound.map(p=>p.y))+5));
+for(let y=c;y<=d;y+=2)for(let x=a;x<=b;x+=2){
+    const found=verify(x,y);
+    if(found)return found;
+}
+return null;
+'''
+
+class Browser:
+    def __init__(self, endpoint, sid):
+        self.endpoint = endpoint
+        self.sid = sid
+
+    def request(self, route, payload=None, method=None):
+        data = None if payload is None else json.dumps(payload).encode()
+        req = urllib.request.Request(self.endpoint + self.sid + route, data, {'Content-Type': 'application/json'}, method=method)
+        with urllib.request.urlopen(req, timeout=45) as response:
+            result = json.load(response)['value']
+        if isinstance(result, dict) and 'error' in result:
+            raise AssertionError(result)
+        return result
+
+    def js(self, script, *args):
+        return self.request('/execute/sync', {'script': script, 'args': args})
+
+    def click(self, selector):
+        element = self.request('/element', {'using': 'css selector', 'value': selector})['element-6066-11e4-a52e-4f735466cecf']
+        self.request('/element/' + element + '/click', {})
+
+    def mouse(self, p, action, button='none'):
+        flag = {'none': 0, 'left': 1, 'right': 2}[button]
+        events = {
+            'hover': [('mouseMoved','none',0,0)],
+            'click': [('mouseMoved','none',0,0),('mousePressed',button,flag,1),('mouseReleased',button,0,1)],
+        }
+        for phase, key, buttons, clicks in events[action]:
+            params = {'type': phase, 'x': p['x'], 'y': p['y'], 'button': key, 'buttons': buttons, 'clickCount': clicks}
+            self.request('/goog/cdp/execute', {'cmd': 'Input.dispatchMouseEvent', 'params': params})
+
+    def snapshot(self):
+        return self.js('return window.__voxelProof?.snapshot()??null')
+
+    def pick(self, p):
+        return self.js('return window.__voxelProof.pick(arguments[0],arguments[1])', p['x'], p['y'])
+
+    def pick_point(self, **request):
+        result = self.js(FIND_HIT, request)
+        assert result, f'No visible actual {request} face'
+        return result
+
+    def undo(self):
+        self.request('/actions', {'actions': [{'type': 'key', 'id': 'judge-keyboard', 'actions': [
+            {'type': 'keyDown', 'value': '\ue009'}, {'type':'keyDown', 'value':'z'},
+            {'type': 'keyUp', 'value':'z'}, {'type': 'keyUp', 'value': '\ue009'}
+        ]}]})
+
+    def arm_frames(self):
+        self.js('''
+            const sample={animated:false,frames:0};window.__uttaraJudgeFrames=sample;
+            const measure=()=>{if(window.__uttaraJudgeFrames!==sample||sample.frames>=150)return;
+                sample.frames++;sample.animated||=!!window.__voxelProof.snapshot().animation;requestAnimationFrame(measure)};
+            requestAnimationFrame(measure);
+        ''')
+
+    def frame_report(self):
+        return self.js('return window.__uttaraJudgeFrames')
+
+def wait(probe, description, timeout=45):
+    limit = time.monotonic() + timeout
+    while time.monotonic() < limit:
+        result = probe()
+        if result:
+            return result
+        time.sleep(.07)
+    raise AssertionError(description)
+
+def census(snapshot):
+    assert snapshot and isinstance(snapshot['voxels'], list)
+    voxels = {(v['cellId'], v['level']): v['swatch'] for v in snapshot['voxels']}
+    assert len(voxels) == len(snapshot['voxels'])
+    assert all(isinstance(cell,str) and isinstance(level,int) and level>=0 and isinstance(k,str)
+               for (cell,level),k in voxels.items())
+    return voxels
+
+def target(record):
+    assert isinstance(record['cellId'], str) and isinstance(record['level'], int)
+    return (record['cellId'], record['level'])
+
+def stable(browser):
+    browser.js('return 1')
+    wait(lambda: (s:=browser.snapshot()) and not s['animation'], 'The edit animation did not settle', 10)
+
+def check_change(browser, before, added=None, removed=None):
+    after = census(browser.snapshot())
+    additions = set(after) - set(before)
+    deletions = set(before) - set(after)
+    assert additions == ({added} if added else set()), (added, additions)
+    assert deletions == ({removed} if removed else set()), (removed, deletions)
+    assert all(before[k]==after[k] for k in set(before)&set(after)), 'A click unexpectedly repainted an existing voxel'
+    if added is not None:
+        assert after[added]=='residence', 'The real selected swatch was not retained'
+    return after
+
+def run(browser, root_url, output):
+    shots = {}
+    events = {}
+    def take(label, previous=None):
+        wait(lambda: browser.js("return document.querySelector('#world canvas')?.width>100"), 'No actual WebGL view')
+        png = base64.b64decode(browser.request('/screenshot'), validate=True)
+        assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png)>4000, label
+        sha = hashlib.sha256(png).hexdigest()
+        if previous is not None:
+            assert sha!=shots[previous], f'No rendered change: {label} vs {previous}'
+        (output / (label + '.png')).write_bytes(png)
+        shots[label] = sha
+
+    def startup():
+        return browser.js("return document.querySelector('#startup')?.hidden&&!!document.querySelector('#world canvas')")
+
+    def panel(open_):
+        if browser.js("return !document.querySelector('#panel').hidden") != open_:
+            browser.click('#panelToggle')
+
+    def street():
+        panel(True)
+        browser.click('#painterStreet')
+        wait(lambda: browser.js("return document.querySelector('[data-mode=street]').getAttribute('aria-pressed')==='true'"), 'Street mode did not open')
+
+    def edit():
+        browser.click('[data-mode=edit]')
+        wait(lambda: browser.js("return !document.querySelector('#painterTools').hidden"), 'Edit toolbar did not open')
+        wait(lambda: browser.snapshot() is not None, 'Real read-only voxel witness unavailable')
+
+    def push(step, point, before, add=None, remove=None):
+        actual = browser.pick(point)
+        assert actual and actual['face']==point['hit']['face'] and target(actual)==target(point['hit']), (step, actual)
+        browser.arm_frames()
+        browser.mouse(point, 'click', 'right' if remove else 'left')
+        wait(lambda: census(browser.snapshot()) != before, f'{step}: pointer did not change the rendered editor state')
+        after = check_change(browser, before, add, remove)
+        frames = wait(lambda: f if (f:=browser.frame_report()) and f['animated'] else None, f'{step}: no real animation sampled', 5)
+        events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'count': len(after)}
+        stable(browser)
+        take(step,next(reversed(shots)))
+        return after
+
+    m1 = root_url + '/baseline/site/index.html'
+    m2 = root_url + '/site/index.html?voxel-proof=1'
+    browser.request('/url', {'url': m1})
+    wait(startup, 'Pinned M1 could not initialize real WebGL')
+    panel(False)
+    time.sleep(.2)
+    take('before-m1-aerial')
+    street()
+    time.sleep(.2)
+    take('before-m1-street')
+    browser.request('/url', {'url': m2})
+    wait(startup, 'M2 could not initialize real WebGL')
+    panel(False)
+    wait(lambda: browser.snapshot(), 'M2 read-only proof adapter missing')
+    take('after-m2-aerial-45')
+    street()
+    time.sleep(.2)
+    take('after-m2-street')
+    edit()
+    browser.click('[data-painter-brush="residence"]')
+    before = census(browser.snapshot())
+    assert before, 'The real default scene is empty'
+    take('00-edit-before')
+    ground = browser.pick_point(face='ground', level=0)
+    cell = target(ground['hit'])
+    assert cell not in before
+    browser.mouse(ground, 'hover')
+    def ghost():
+        result = browser.snapshot()['preview']
+        if result and result['hit']['face']=='ground' and result['target'] and target(result['target'])==cell and not result['remove']:
+            return result
+        return None
+    result = wait(ghost, 'Hover over an empty cell did not reveal its actual ghost')
+    assert census(browser.snapshot())==before, 'Hover unexpectedly changed the canvas state'
+    events['01-hover-ghost'] = {'hit': result['hit'], 'target': result['target'], 'count': len(before)}
+    take('01-hover-ghost','00-edit-before')
+    n1 = push('02-ground-pop', ground, before, add=cell)
+    side = browser.pick_point(face='side', cellId=cell[0], level=cell[1])
+    neighbor = (side['hit']['neighborId'], side['hit']['level'])
+    assert neighbor != cell and neighbor not in n1
+    n2 = push('03-side-extend', side, n1, add=neighbor)
+    top = browser.pick_point(face='top', cellId=neighbor[0], level=neighbor[1])
+    stack = (top['hit']['cellId'], top['hit']['level']+1)
+    assert stack not in n2
+    n3 = push('04-top-stack', top, n2, add=stack)
+    right = browser.pick_point(face='top', cellId=stack[0], level=stack[1], removing=True)
+    n4 = push('05-right-remove', right, n3, remove=stack)
+    assert n4==n2
+    browser.undo()
+    wait(lambda: census(browser.snapshot())==n3, 'Ctrl+Z did not restore the exact removed voxel')
+    stable(browser)
+    events['06-undo'] = {'restored': stack, 'count': len(n3)}
+    take('06-undo','05-right-remove')
+    browser.request('/refresh', {})
+    wait(startup, 'Reload failed to reinitialize real WebGL')
+    wait(lambda: browser.snapshot() and census(browser.snapshot())==n3, 'Browser reload did not restore the exact edited city')
+    edit()
+    stable(browser)
+    events['07-reload'] = {'restored': stack, 'count': len(n3)}
+    take('07-reload')
+    road = browser.js('''
+        const proof=window.__voxelProof,canvas=document.querySelector('#world canvas');
+        for(const t of [.5,.4,.6,.3,.7,.2,.8]){
+            const world=[1880.2-1.4*t,0,91.8+68.5*t],p=proof.project(world);
+            if(p&&document.elementFromPoint(p.x,p.y)===canvas&&!proof.pick(p.x,p.y))return {...p,world};
+        }
+        return null;
+    ''')
+    assert road and browser.pick(road) is None, 'Real asphalt produced a paintable hit'
+    browser.mouse(road, 'hover')
+    wait(lambda: not browser.snapshot()['preview'] or not browser.snapshot()['preview']['target'], 'The road acquired a ghost')
+    browser.mouse(road, 'click', 'left')
+    assert census(browser.snapshot())==n3, 'Clicking real asphalt edited the city'
+    events['08-no-asphalt'] = {'anchor': road['world'], 'count': len(n3)}
+    receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
+               'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
+               'events': events, 'screenshot_sha256': shots}
+    (output/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+
+def main():
+    output = Path(sys.argv[1])
+    output.mkdir(parents=True)
+    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
+    chrome, driver = matching_binaries()
+    http = ThreadingHTTPServer(('127.0.0.1',0), partial(SimpleHTTPRequestHandler,directory=ROOT))
+    threading.Thread(target=http.serve_forever,daemon=True).start()
+    port = free_port()
+    driver_url = f'http://127.0.0.1:{port}'
+    with TemporaryDirectory(prefix='uttara-voxel-') as tmp, (output/'driver.log').open('w') as log:
+        with subprocess.Popen([str(driver),'--port='+str(port),'--allowed-ips=127.0.0.1'],stdout=log,stderr=subprocess.STDOUT) as proc:
+            try:
+                remote = Browser(driver_url,'')
+                def driver_ready():
+                    try:
+                        return remote.request('/status').get('ready')
+                    except urllib.error.URLError:
+                        return False
+                wait(driver_ready,'ChromeDriver did not start',10)
+                args=['--headless=new','--no-first-run','--disable-background-networking','--window-size=1280,820',
+                      '--force-device-scale-factor=1','--use-gl=angle','--use-angle=swiftshader','--user-data-dir='+tmp]
+                options={'browserName':'chrome','goog:chromeOptions':{'binary':str(chrome),'args':args}}
+                session=remote.request('/session',{'capabilities':{'alwaysMatch':options}})
+                browser=Browser(driver_url,'/session/'+session['sessionId'])
+                try:
+                    run(browser,f'http://127.0.0.1:{http.server_port}',output)
+                finally:
+                    browser.request('',method='DELETE')
+            finally:
+                proc.terminate()
+                http.shutdown()
+
+if __name__=='__main__':
+    main()
