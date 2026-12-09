@@ -18,7 +18,7 @@ const cross=(a,b,p)=>(b[0]-a[0])*(p[2]-a[1])-(b[1]-a[1])*(p[0]-a[0])
 const key=p=>p.map(a=>Math.round(a*1e6)).join(',')
 const coord=(mesh,i)=>{const j=mesh.i[i]*11;return [mesh.v[j],mesh.v[j+1],-mesh.v[j+2]]}
 const build=(entries,opt={},layout=cells)=>{
- const mesh=new Mesh(), result=emitPainterVoxels(mesh,layout,entries,opt)
+ const mesh=new Mesh(), result=emitPainterVoxels(mesh,layout,entries,{bangladesh:false,...opt})
  return {mesh,...result}
 }
 const morton=Array.from({length:8},(_,i)=>v('abcd'[i%4],i>>2))

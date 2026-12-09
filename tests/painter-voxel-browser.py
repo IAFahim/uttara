@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'tests/kit-browser'))
 from proof import free_port
 from run import matching_binaries
 
-BASELINE = 'c08517f0798a3b8446002a62c765d171e68cd88d'
+BASELINE = 'f5865546eb28ffd15e923bafd0da1f649dfdcf55'
 FIND_HIT = r'''
 const probe=window.__voxelProof, request=arguments[0], s=probe.snapshot(), canvas=document.querySelector('#world canvas');
 const view=canvas.getBoundingClientRect();
@@ -183,6 +183,7 @@ def run(browser, root_url, output):
     def push(step, point, before, add=None, remove=None):
         actual = browser.pick(point)
         assert actual and actual['face']==point['hit']['face'] and target(actual)==target(point['hit']), (step, actual)
+        mesh_builds = browser.snapshot()['meshBuilds']
         browser.arm_frames()
         browser.mouse(point, 'click', 'right' if remove else 'left')
         wait(lambda: census(browser.snapshot()) != before, f'{step}: pointer did not change the rendered editor state')
@@ -190,6 +191,9 @@ def run(browser, root_url, output):
         frames = wait(lambda: f if (f:=browser.frame_report()) and f['animated'] else None, f'{step}: no real animation sampled', 5)
         events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'count': len(after)}
         stable(browser)
+        builds = browser.snapshot()['meshBuilds'] - mesh_builds
+        assert builds == 1, (step, 'Clicked paint should rebuild once, not again when the animation settles', builds)
+        events[step]['meshBuilds'] = builds
         if add:
             settled = browser.pick(point)
             if settled:
@@ -205,24 +209,24 @@ def run(browser, root_url, output):
         take(step,next(reversed(shots)))
         return after
 
-    m1 = root_url + '/baseline/site/index.html'
-    m2 = root_url + '/site/index.html?voxel-proof=1'
-    browser.request('/url', {'url': m1})
-    wait(startup, 'Pinned M1 could not initialize real WebGL')
+    baseline = root_url + '/baseline/site/index.html'
+    candidate = root_url + '/site/index.html?voxel-proof=1'
+    browser.request('/url', {'url': baseline})
+    wait(startup, 'Pinned M2 could not initialize real WebGL')
     panel(False)
     time.sleep(.2)
-    take('before-m1-aerial')
+    take('before-aerial-45')
     street()
     time.sleep(.2)
-    take('before-m1-street')
-    browser.request('/url', {'url': m2})
-    wait(startup, 'M2 could not initialize real WebGL')
+    take('before-street')
+    browser.request('/url', {'url': candidate})
+    wait(startup, 'M3 could not initialize real WebGL')
     panel(False)
-    wait(lambda: browser.snapshot(), 'M2 read-only proof adapter missing')
-    take('after-m2-aerial-45')
+    wait(lambda: browser.snapshot(), 'M3 read-only proof adapter missing')
+    take('after-aerial-45','before-aerial-45')
     street()
     time.sleep(.2)
-    take('after-m2-street')
+    take('after-street','before-street')
     edit()
     browser.click('[data-painter-brush="residence"]')
     before = census(browser.snapshot())

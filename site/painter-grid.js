@@ -114,7 +114,8 @@ export function buildPainterGrid(world,model){
    if(!corners.every(p=>contains(loop,p)))continue
    if(guards.some(({p,b})=>nearby(box,b,PAINTER_SETBACK+.001)&&painterGap(corners,p)<=PAINTER_SETBACK+.001))continue
    const centroid=corners.reduce(([x,z],p)=>[x+p[0]*.25,z+p[1]*.25],[0,0])
-   cells.push(Object.freeze({id:blockId+':'+row+':'+col,blockId,row,col,corners:Object.freeze(corners),cornerIds:Object.freeze(vertices.map(([x,z])=>blockId+':corner:'+z+':'+x)),centroid:Object.freeze(centroid)}))
+   const frontEdges=Object.freeze([row===0,col===5,row===5,col===0].flatMap((front,i)=>front?[i]:[]))
+   cells.push(Object.freeze({id:blockId+':'+row+':'+col,blockId,row,col,frontEdges,corners:Object.freeze(corners),cornerIds:Object.freeze(vertices.map(([x,z])=>blockId+':corner:'+z+':'+x)),centroid:Object.freeze(centroid)}))
   }
  }
  return cells
