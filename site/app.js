@@ -443,7 +443,7 @@ try{
   text('startupText','Building the 3D world…')
   try {
     const r=await import('./renderer.js')
-    const options={textures:textureUrls,cityStyle,streetEvidence:state.streetEvidence,onSelect:(f,e)=>select(featureFrom(f),e?.mode==='modeled-facade-estimate'?'MODELED FAÇADE ESTIMATE · NOT SURVEYED':e?.mode==='game-only-facade-estimate'?'GAME FACADE ESTIMATE · NOT SURVEYED':e?'GAME FOOTPRINT ESTIMATE · NOT SURVEYED':null),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
+    const options={textures:textureUrls,cityStyle,streetEvidence:state.streetEvidence,onSelect:(f,e)=>select(featureFrom(f),e?.mode==='modeled-facade-estimate'?'MODELED FAÇADE ESTIMATE · NOT SURVEYED':e?.mode==='game-only-facade-estimate'?'GAME FACADE ESTIMATE · NOT SURVEYED':e?'GAME FOOTPRINT ESTIMATE · NOT SURVEYED':null),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;show($('lakeWalk'),false);show($('lakeOverview'),false);for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
     state.ctl=await r.mount($('world'),world,options)
     if(!state.ctl)throw new Error('Renderer is unavailable')
     mountPainter()
@@ -480,6 +480,7 @@ try{
       togglePanel(false)
     }
     show($('lakeCard'),true)
+    show(stop,!!state.ctl);show(overview,!!state.ctl)
     stop.addEventListener('click',()=>visit('street'))
     overview.addEventListener('click',()=>visit('orbit'))
     guide.addEventListener('click',()=>visit('map'))
