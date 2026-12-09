@@ -7,3 +7,5 @@ The replacement rings subtract displayed road/water geometry from the existing m
 `node tests/game-footprint-estimates.mjs` checks each original fingerprint, unchanged road paths and junctions, exact source containment, clear modeled surfaces, restored original selection data, and executable wall overlays. The runtime fails closed if a source ring no longer matches.
 
 See the [game-only estimate ledger](../site/data/game-footprint-status.txt) for per-block cut and wall counts. Regenerate it with `node tools/game-footprint-status.mjs --write` after changing the estimate manifest.
+
+Game façade coverage is audited separately through the real mesh path with the game overlays enabled. Its READY count does not rewrite the source ledger. The same mapped building membership must remain present under both modes.

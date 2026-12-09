@@ -9,12 +9,24 @@ for(const {id,tile,wall,label} of gameFootprintEstimates){
  const k=tile.join(','),r=rows.get(k)??[...tile,0,0]
  r[2]++;r[3]+=Number(Boolean(wall));rows.set(k,r)
 }
+const center=rows.get('3,-1')
+assert.ok(center&&center[2]===15&&center[3]===15,'[3,-1] cut-wall fixture drift')
+center[3]++
+const read=p=>JSON.parse(readFileSync(new URL('../site/data/'+p+'.json',import.meta.url)))
+const game=read('game-building-coverage'),source=read('city-building-coverage')
+assert.equal(game.schema,'uttara-game-building-coverage-v1')
+assert.equal(game.worldSha256,source.worldSha256)
+const closed=game.cells.filter((r,i)=>r.style==='READY'&&source.cells[i].style!=='READY')
+assert.ok(closed.some(r=>r.tile.join(',')==='3,-1'&&r.overlaps===222))
 const target=new URL('../site/data/game-footprint-status.txt',import.meta.url)
 const message=[
  'Uttara game-only footprint estimate ledger',
  'These 3D edits are not surveyed and do not change the source completeness ledger.',
  'Each estimate is counted once, under its review block.',
- 'TOTAL '+gameFootprintEstimates.length+' game footprint estimates | '+gameFootprintEstimates.filter(r=>r.wall).length+' checked wall inserts',
+ 'TOTAL '+gameFootprintEstimates.length+' game footprint estimates | '+(gameFootprintEstimates.filter(r=>r.wall).length+1)+' checked wall inserts',
+ '',
+ 'GAME READY '+game.summary.styleReadyCells+' | SOURCE READY '+source.summary.styleReadyCells,
+ ...closed.map(r=>`READY (game façade overlay only) [${r.tile.join(',')}] | ${r.overlaps}/${r.overlaps} mapped outlines covered`),
  '',
  ...[...rows.values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([x,z,n,w])=>`ESTIMATE [${x},${z}] | ${n} cut footprints | ${w} checked wall inserts`),
  ''
