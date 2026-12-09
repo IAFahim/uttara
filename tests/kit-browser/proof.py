@@ -25,6 +25,26 @@ ATLAS={
  'textures/emission.png':'ad1cc9093eb8c4a65cdfa9054e3e854ba3cb0df5dd71fe8a2139536d1f7c4dda',
  'textures/attributes.png':'0e0a343e8d40354fcb89f3c46e873cf22366376627b9a61e19c7b5bad1a205fa'
 }
+SECTOR3_ATLAS={
+ **ATLAS,
+ 'renderer.js':'568e9651db271586a0c2b96afe6ed7f9d58f20659d2c13ab9f67f3e21cc25dde',
+ 'road10-lots.js':'416b04d8284932f4bd0eae9b063fcca5cf82f6d6741d26969c070d20ab4ef8d0',
+ 'data/road10-lot-plots.js':'5785b6271d285bf8d61c17fbe4795ebd55087c240f89237fda3f22a20e786378'
+}
+SECTOR3={'target':'w351315313','sameRing':True,'height':9.3,
+    'sourceRing':[[1883.2,135.6],[1906.4,135.4],[1907.5,125.8],[1883.0,126.5]]}
+SCENES={
+ 'road10':{'anchor':{'x':-1439.5,'z':-2797.343588417787,'heading':278.26328401320575},
+    'aim':[-1451.85,-2795.55],'target':'w904367954','sameRing':False,'census':[80,324]},
+ 'sector3-front':{**SECTOR3,'anchor':{'x':1877.1,'z':131.05,'heading':90},
+    'aim':[1883.1,131.05],'census':[69,354]},
+ 'sector3-approach':{**SECTOR3,'anchor':{'x':1877.1,'z':121.25,'heading':35.737911852784556},
+    'aim':[1883.9,130.7],'census':[70,358]}
+}
+
+def atlas(scene):
+    return SECTOR3_ATLAS if SCENES[scene]['sameRing'] else ATLAS
+
 PAGE=b'<!doctype html><meta charset=utf-8><link rel=icon href=data:,><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111}</style><script type=module src=/proof.mjs></script>'
 CLIENT=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -34,12 +54,13 @@ def check(ok,msg):
 def digest(data):
     return sha256(data).hexdigest()
 
-def prepare(site):
-    for name,want in ATLAS.items():
+def prepare(site,scene='road10'):
+    for name,want in atlas(scene).items():
         check(digest((site/name).read_bytes())==want,'Pinned source changed: '+name)
     world=json.loads((site/'data/world.json').read_bytes())
     evidence=json.loads((site/'data/street-evidence.json').read_bytes())
-    x,z,r=-1439.5,-2797.343588417787,240
+    config=SCENES[scene]
+    x,z,r=config['anchor']['x'],config['anchor']['z'],240
     xl,zl,xh,zh=world['bounds']=[x-r,z-r,x+r,z+r]
     def relevant(f):
         p=f.get('pts',[])
@@ -54,15 +75,19 @@ def prepare(site):
         poles=[s for s in evidence['poles'] if inside(s['pt'])],
         lines=[s for s in evidence['lines'] if all(inside(p) for p in s['pts'])],
         junctions=[s for s in evidence['junctions'] if all(inside(p) for p in s.get('pts',[s.get('center')]))])
-    check(len(world['roads'])==80 and len(present)==len(world['buildings'])==324 and 'w904367954' in present,'Pinned crop census changed')
+    check([len(world['roads']),len(present)]==config['census'] and len(present)==len(world['buildings']) and config['target'] in present,'Pinned crop census changed')
+    if config['sameRing']:
+        source=next(f for f in world['buildings'] if f['id']==config['target'])
+        check(source['pts']==config['sourceRing'] and source['height']==config['height'] and source['heightSource']=='type-estimate','Source footprint or estimated height changed')
     return world,evidence
 
-def http(site,world,evidence):
+def http(site,world,evidence,scene='road10'):
     blob=lambda o:json.dumps(o,separators=(',',':')).encode()
     files={'/':('text/html',PAGE),'/favicon.ico':('image/x-icon',b''),
         '/proof.mjs':('text/javascript',(ROOT/'proof.mjs').read_bytes()),
         '/world.json':('application/json',blob(world)),
-        '/evidence.json':('application/json',blob(evidence))}
+        '/evidence.json':('application/json',blob(evidence)),
+        '/scene.json':('application/json',blob(SCENES[scene]))}
     for p in site.rglob('*'):
         if p.is_file() and p.suffix in {'.js','.png'}:
             files['/site/'+p.relative_to(site).as_posix()]=('text/javascript' if p.suffix=='.js' else 'image/png',p)
@@ -112,9 +137,15 @@ def require_distinct_views(frames):
     composed=('kit-street',*orbit)
     check(len({frames[n]['pngSHA256'] for n in composed})==len(composed),'Compositor did not capture four distinct street and orbit screenshots')
 
+def require_retained_context(scene,base,kit):
+    if not SCENES[scene]['sameRing']:return
+    check(base['stats']['drawCalls']==kit['stats']['drawCalls'],'Sector 3 draw count changed')
+    check(base['contextParts']>0 and base['contextParts']==kit['contextParts']
+          and base['contextSHA256']==kit['contextSHA256'],'Non-target procedural context changed or was not observed')
+
 def run(a,world,evidence):
     a.out.mkdir(parents=True)
-    site,served=http(a.site,world,evidence)
+    site,served=http(a.site,world,evidence,a.scene)
     port=free_port()
     def wd(url,value=None,method=None):
         raw=None if value is None else json.dumps(value).encode()
@@ -180,11 +211,13 @@ def run(a,world,evidence):
                 require_distinct_views(frames)
                 base,kit=frames['base-street'],frames['kit-street']
                 check(base['rgbaSHA256']!=kit['rgbaSHA256'] and base['pngSHA256']!=kit['pngSHA256'] and base['stats']['triangles']<kit['stats']['triangles'],'Kit had no rendered footprint/geometry effect')
-                check(all(served.get('/site/'+k)==v for k,v in ATLAS.items() if not k.endswith('.json')),'Tracked V3 asset identity mismatch')
+                require_retained_context(a.scene,base,kit)
+                pins=atlas(a.scene)
+                check(all(served.get('/site/'+k)==v for k,v in pins.items() if not k.endswith('.json')),'Tracked V3 asset identity mismatch')
                 logs=wd(sid+'/log',{'type':'browser'})
                 check(not any(c['level']=='SEVERE' for c in logs),'Browser errors: '+json.dumps(logs)[:3000])
-                result={'scope':'one pinned 480 m crop; recorded Road 10 street and one sampled orbit round trip','browserVersion':session['capabilities']['browserVersion'],
-                    'sourceSHA256':ATLAS,'servedSHA256':served,'worldCount':{'roads':len(world['roads']),'buildings':len(world['buildings'])},'frames':frames}
+                result={'scope':'one pinned 480 m crop; one recorded street camera and one sampled orbit round trip','scene':a.scene,
+                    'browserVersion':session['capabilities']['browserVersion'],'sourceSHA256':pins,'servedSHA256':served,'worldCount':{'roads':len(world['roads']),'buildings':len(world['buildings'])},'frames':frames}
                 (a.out/'receipt.json').write_text(json.dumps(result,indent=2)+'\n')
                 print('PASS: real browser V3 proof, 10 captured WebGL and composed frames, 5 exact repeated-frame pairs')
             finally:
@@ -200,6 +233,7 @@ def run(a,world,evidence):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--site',type=Path,required=True)
+    p.add_argument('--scene',choices=SCENES,default='road10')
     p.add_argument('--chrome',type=Path)
     p.add_argument('--driver',type=Path)
     p.add_argument('--out',type=Path)
@@ -207,7 +241,7 @@ if __name__=='__main__':
     modes.add_argument('--fixture-only',action='store_true')
     modes.add_argument('--negative-webgl',action='store_true')
     a=p.parse_args()
-    world,evidence=prepare(a.site)
+    world,evidence=prepare(a.site,a.scene)
     if a.fixture_only:
         print('Fixture preflight only, NOT browser evidence:',len(world['roads']),'roads',len(world['buildings']),'footprints')
     else:
