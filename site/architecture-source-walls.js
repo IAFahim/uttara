@@ -1,0 +1,34 @@
+import {buildingMeasures,polygonArea} from './render-geometry.js'
+import {denseWallCorridorClear} from './architecture-dense-block.js'
+import {localNotchStripAreas,matchingNotchOutline} from './architecture-central-11-notch.js'
+import {game6N3UtilitiesClear} from './architecture-game-6-n3.js'
+import earcut from './vendor/earcut.js'
+
+const pins=new Map([
+ ['w1127330917',[1,.5,5,'-2633.4,-1137.3,-2607.7,-1108.9,-2573.1,-1131.2,-2579.5,-1135.5,-2630.5,-1142.3']]
+])
+export const hasSourceWall=id=>pins.has(id)
+export const sourceWallBasis='source-mapped-opaque-relief'
+export function sourceWallPlan(model,o,{context=false,shops,priorParts,neighborParts,streetEvidence}={}){
+ const id=o?.id,pin=pins.get(id),f=o?.f
+ if(!pin||!context||priorParts!==0||!model?.grid||!Array.isArray(model.groups)||typeof neighborParts!=='function'||
+  f?.id!==id||f.osmId!==id||f.type!=='yes'||f.height!==9.3||f.heightSource!=='type-estimate'||f.levels!=null||
+  Object.keys(f).some(k=>!['id','osmId','type','height','heightSource','levels','pts'].includes(k))||
+  o.source||shops?.length||o.gameFootprintEstimate||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding||
+  !matchingNotchOutline(o.rr,pin[2],pin[3])||!matchingNotchOutline([f.pts],pin[2],pin[3]))return null
+ const r=o.rr[0],[edge,t]=pin,a=r[edge],b=r[(edge+1)%r.length],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz),u=width*t
+ const {min,h}=buildingMeasures(o),half=Math.min(1.48,width*.24,u-.38,width-u-.38),depth=.16
+ if(min!==0||h!==9.3||half<.58||!localNotchStripAreas(r,edge,t,half+.28,depth+.045,5.6)?.safe)return null
+ const ux=dx/width,uz=dz/width,sign=Math.sign(polygonArea(r)),nx=uz*sign,nz=-ux*sign,x=a[0]+ux*u,z=a[1]+uz*u
+ const at=(u,d)=>[x+u*ux+d*nx,z+u*uz+d*nz],k=half+.28,strip=[at(-k,-.205),at(k,-.205),at(k,5.6),at(-k,5.6)]
+ if(!denseWallCorridorClear(model,o,strip.slice(),neighborParts)||!game6N3UtilitiesClear(streetEvidence,strip))return null
+ const ix=earcut(r.flat()),area=p=>Math.abs(polygonArea(p))
+ let covered=0
+ for(let i=0;i<ix.length;i+=3){
+   const q=ix.slice(i,i+3).map(j=>r[j])
+   covered+=area(q)
+   if(!denseWallCorridorClear(model,o,[...q,q[0]],neighborParts))return null
+ }
+ if(Math.abs(covered-area(r))>1e-7)return null
+ return {id,a,b,min,h,x,z,ux,uz,nx,nz,width,u,half,depth,edge,t,window:null,mode:'style-estimate',basis:sourceWallBasis}
+}

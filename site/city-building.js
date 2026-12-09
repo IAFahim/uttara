@@ -1,3 +1,4 @@
+import {hasSourceWall,sourceWallPlan} from './architecture-source-walls.js'
 import {hasGame6N2Cladding,game6N2CladdingPlan} from './architecture-game-6-n2.js'
 import {riversEdgeId,riversEdgePlan} from './architecture-rivers-edge-estimate.js'
 import {gameSingleId,singleGameWallPlan} from './architecture-game-w499025852.js'
@@ -111,6 +112,11 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true,
     if(context&&targeted&&o.id===riversEdgeId&&(typeof targeted!=='function'||targeted(o.id))){
       const priorParts=neighborParts(o,()=>{},true).parts
       const wall=riversEdgePlan(model,o,{context,shops:evidence,priorParts,neighborParts,streetEvidence})
+      if(wall)return denseBlockWallWithPlan(mesh,wall,onApplied)
+    }
+    if(context&&targeted&&hasSourceWall(o.id)&&(typeof targeted!=='function'||targeted(o.id))){
+      const priorParts=neighborParts(o,()=>{},true).parts
+      const wall=sourceWallPlan(model,o,{context,shops:evidence,priorParts,neighborParts,streetEvidence})
       if(wall)return denseBlockWallWithPlan(mesh,wall,onApplied)
     }
     const generic=prepareCityInset(model,o,{context,shops:evidence})
