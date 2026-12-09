@@ -24,6 +24,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pinned geospatial dependencies
-        run: python -m pip install --only-binary=:all: numpy==2.3.5 shapely==2.1.2
+        run: |
+          python -m pip install --only-binary=:all: numpy==2.3.5 shapely==2.1.2
       - name: Check pinned inputs, live overlap guards, and hold dispositions
         run: bash tools/lot-compiler/verify.sh
