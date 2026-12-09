@@ -41,3 +41,11 @@ test('a retained footprint inside one candidate rejects that candidate and neigh
  assert.deepEqual([...r.replacedIds],[])
  assert.deepEqual([...r.blockedCellIds],['a','b'])
 })
+
+test('a verified shop stays original even if the ordinary grid fits it exactly',()=>{
+ const shop=building(7,0,0,{type:'shop',height:3.1,levels:1,heightSource:'height'})
+ const r=planSector3MapSeed(makeFeatures({buildings:[shop]}),[cell('fit',0,0)],new Set([shop.id]))
+ assert.deepEqual(r.entries,[])
+ assert.deepEqual([...r.blockedCellIds],['fit'])
+ assert.equal(r.coverage.retained,1)
+})

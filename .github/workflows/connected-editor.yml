@@ -76,4 +76,5 @@ jobs:
             ${{ runner.temp }}/painter-visual-proof/after-street-night.png
             ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
             ${{ runner.temp }}/painter-visual-proof/09-map-auto-road-frame.png
+            ${{ runner.temp }}/painter-visual-proof/10-map-auto-stack.png
           if-no-files-found: warn

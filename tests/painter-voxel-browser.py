@@ -185,11 +185,12 @@ def run(browser, root_url, output):
         assert actual and actual['face']==point['hit']['face'] and target(actual)==target(point['hit']), (step, actual)
         mesh_builds = browser.snapshot()['meshBuilds']
         browser.arm_frames()
+        started=time.monotonic()
         browser.mouse(point, 'click', 'right' if remove else 'left')
         wait(lambda: census(browser.snapshot()) != before, f'{step}: pointer did not change the rendered editor state')
         after = check_change(browser, before, add, remove)
         frames = wait(lambda: f if (f:=browser.frame_report()) and f['animated'] else None, f'{step}: no real animation sampled', 5)
-        events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'count': len(after)}
+        events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'pointerToObservedAnimationMs': round(1000*(time.monotonic()-started),1), 'count': len(after)}
         stable(browser)
         builds = browser.snapshot()['meshBuilds'] - mesh_builds
         assert builds == 1, (step, 'Clicked paint should rebuild once, not again when the animation settles', builds)
@@ -357,6 +358,29 @@ def run(browser, root_url, output):
     edit()
     stable(browser)
     take('09-map-auto-road-frame')
+    browser.click('[data-painter-brush="residence"]')
+    wide_before = census(browser.snapshot())
+    roof = browser.js('''
+        const proof=window.__voxelProof,s=proof.snapshot(),canvas=document.querySelector('#world canvas');
+        const cells=new Map(s.cells.map(c=>[c.id,c])),heights=new Map();
+        for(const v of s.voxels)heights.set(v.cellId,Math.max(v.level,heights.get(v.cellId)??-1));
+        for(const [id,level] of heights){
+            const cell=cells.get(id);if(!cell?.mappedId||level>=9)continue;
+            const [x,z]=cell.centroid,p=proof.project([x,.15+3.1*(level+1),z]);
+            if(p&&document.elementFromPoint(p.x,p.y)===canvas){
+                const hit=proof.pick(p.x,p.y);
+                if(hit?.face==='top'&&hit.cellId===id&&hit.level===level)return {...p,hit};
+            }
+        }
+        return null;
+    ''')
+    assert roof, 'No visible source-aligned roof is editable in the wider workspace'
+    wide_added=(roof['hit']['cellId'],roof['hit']['level']+1)
+    wide_after=push('10-map-auto-stack',roof,wide_before,add=wide_added)
+    browser.request('/refresh', {})
+    wait(startup, 'Wider draft reload did not initialize')
+    wait(lambda: browser.snapshot() and census(browser.snapshot())==wide_after, 'Wider draft was not restored')
+    edit()
     browser.click('#painterArea')
     wait(startup,'Starter painter did not reopen')
     wait(lambda: browser.snapshot() and census(browser.snapshot())==n3,'Wider workspace replaced the existing starter draft')

@@ -177,7 +177,7 @@ function mountPainter(){
     link.href=query.size?'?'+query:'./index.html'
     link.textContent=asked?'Back to two-block draft':'Map (auto) · wider pilot'
     text('painterAreaLabel',framed?'ROAD-FRAMED PILOT':'SECTOR 3')
-    text('styleModeCaption',framed?`Road-framed Sector 3 pilot, not an official boundary. ${ctl.painterMappedBuildings} mapped buildings are editable with estimated heights. This workspace keeps a separate browser draft.`:asked?'The wider map source is unavailable. The two-block draft is unchanged.':'Painted Sector 3 on mapped roads. Outside the pilot, the existing map is unchanged.')
+    text('styleModeCaption',framed?`Road-framed Sector 3 pilot, not an official boundary. ${ctl.painterMappedBuildings} mapped buildings have estimated heights. Stack or erase those buildings; grow sideways on joined plots. This workspace keeps a separate browser draft.`:asked?'The wider map source is unavailable. The two-block draft is unchanged.':'Painted Sector 3 on mapped roads. Outside the pilot, the existing map is unchanged.')
   }
 }
 function togglePanel(next) {

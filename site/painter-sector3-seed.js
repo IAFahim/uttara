@@ -69,7 +69,7 @@ function across(p,row,d=CLEARANCE){
  return row.shapes.some(s=>near(p.b,s.b,d)&&painterGap(p.r,s.r)<=d)
 }
 
-export function planSector3MapSeed(model,cells){
+export function planSector3MapSeed(model,cells,protectedBuildings=new Set()){
  const entries=[],replacedIds=new Set(),blockedCellIds=new Set(),sources=[]
  const coverage={mapped:0,eligible:0,replaced:0,retained:0,seedCells:0,blockedCells:0,capExceeded:false}
  if(!Array.isArray(cells)||!cells.length)return {entries,replacedIds,blockedCellIds,sources,coverage}
@@ -101,7 +101,7 @@ export function planSector3MapSeed(model,cells){
     return {entries,replacedIds,blockedCellIds,sources,coverage}
    }
    seen.add(o.id)
-   rows.push({id:o.id,source,shapes,hit,fit:classify(o,hit.some(c=>c.mappedId===o.id)),o})
+   rows.push({id:o.id,source,shapes,hit,fit:protectedBuildings.has(o.id)?null:classify(o,hit.some(c=>c.mappedId===o.id)),o})
   }
  }
  rows.sort((a,b)=>cmp(a.id,b.id))

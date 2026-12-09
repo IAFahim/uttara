@@ -43,7 +43,7 @@ export async function createUttaraRenderer(canvas,options){
   const widerCells=roadFrame?buildSector3Cells(model,roadFrame,starterCells):null
   if(widerCells?.cells.length){
    const eligibleCells=alignSector3Footprints(model,roadFrame,[...starterCells,...widerCells.cells],realShops)
-   seedPlan=planSector3MapSeed(model,eligibleCells)
+   seedPlan=planSector3MapSeed(model,eligibleCells,realShops)
    framedCells=eligibleCells.filter(c=>!seedPlan.blockedCellIds.has(c.id)&&(c.mappedId==null||seedPlan.replacedIds.has(c.mappedId)))
   }
  }
@@ -114,7 +114,7 @@ export async function createUttaraRenderer(canvas,options){
   if(!painterBounds)return
   retire(painterSurface)
   if(changed){
-   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries()),all=[...parts,...occluders]
+   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft}),all=[...parts,...occluders]
    picker=makeVoxelPicker(mesh,all,painterCells);painterSource=mesh;painterRanges=new Map();painterMeshBuilds++
    for(const p of all){if(p.cellId===undefined)continue;const k=voxelKey(p),arr=painterRanges.get(k)||[];arr.push(p);painterRanges.set(k,arr)}
   }
@@ -129,7 +129,7 @@ export async function createUttaraRenderer(canvas,options){
     Object.assign(fx,painterMotionBounds(mesh,ranges,fx.base))
     fx.surface=stage(submesh(mesh,ranges),'buildings',painterBounds,'painter-motion','painter-'+key)
    }
-   if(fx.surface){fx.surface.motion=fx;for(const p of ranges)hidden.fill(1,p.start,p.end)}
+   if(fx.surface){if(!Number.isFinite(fx.started))fx.started=performance.now();fx.surface.motion=fx;for(const p of ranges)hidden.fill(1,p.start,p.end)}
   }
   painterSurface=stage({v:mesh.v,i:motions.size?mesh.i.filter((_,i)=>!hidden[i]):mesh.i},'buildings',painterBounds,'main','sector3-painter')
   refreshPreview()
@@ -166,7 +166,7 @@ export async function createUttaraRenderer(canvas,options){
   if(old)retire(old.surface)
   const c=cellById.get(target.cellId);if(!c)return
   const xs=c.corners.map(p=>p[0]),zs=c.corners.map(p=>-p[1]),y=voxelY(target.level)
-  const fx={started:performance.now(),base:y,remove:!!remove,surface:null,lo:[Math.min(...xs),Math.max(.15,y-VOXEL_HEIGHT-.05),Math.min(...zs)],hi:[Math.max(...xs),y+VOXEL_HEIGHT+2.5,Math.max(...zs)]}
+  const fx={started:mapDraft&&!remove?Infinity:performance.now(),base:y,remove:!!remove,surface:null,lo:[Math.min(...xs),Math.max(.15,y-VOXEL_HEIGHT-.05),Math.min(...zs)],hi:[Math.max(...xs),y+VOXEL_HEIGHT+2.5,Math.max(...zs)]}
   if(remove){
    const range=painterRanges.get(key)
    if(!range?.length||!painterSource){motions.delete(key);return}

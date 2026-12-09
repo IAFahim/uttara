@@ -57,14 +57,15 @@ test('Map auto seeds the shipped map without painting over retained footprints o
  const starter=buildPainterGrid(w,m),saved=JSON.stringify(starter),wide=buildSector3Cells(m,t,starter)
  const evidence=JSON.parse(fs.readFileSync(new URL('../site/data/street-evidence.json',import.meta.url),'utf8'))
  const shops=indexStreetEvidence(evidence,w)?.byBuilding??new Map()
- const cells=alignSector3Footprints(m,t,[...starter,...wide.cells],shops),p=planSector3MapSeed(m,cells)
+ const cells=alignSector3Footprints(m,t,[...starter,...wide.cells],shops),p=planSector3MapSeed(m,cells,shops)
  assert.equal(JSON.stringify(starter),saved)
  assert.ok(!p.coverage.capExceeded&&p.coverage.replaced >=90&&p.coverage.retained>0)
  assert.ok(p.entries.length>p.coverage.replaced)
  const byId=new Map(cells.map(c=>[c.id,c]))
  for(const source of p.sources){
+  assert.ok(!shops.has(source.buildingId))
   assert.ok(source.sourceCoverage>=.998)
   assert.ok(source.cellIds.every(id=>!p.blockedCellIds.has(id)&&byId.get(id)?.mappedId===source.buildingId))
  }
- assert.deepEqual(planSector3MapSeed(m,[...cells].reverse()),p)
+ assert.deepEqual(planSector3MapSeed(m,[...cells].reverse(),shops),p)
 })
