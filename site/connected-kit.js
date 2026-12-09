@@ -23,7 +23,7 @@ function inset(r,margin,sign){
   return [a[0]+u[0]*t,a[1]+u[1]*t]
  })
 }
-function facade(m,f,sign,height,floors,front,seed){
+function facade(m,f,sign,height,floors,front,seed,paletteWall){
  const corner=.46,apron=.10,pitch=height/floors,length=f.len
  const panel=(a,b,y0,y1,material,depth=0)=>m.wall(f.at(a,depth),f.at(b,depth),y0,y1,swatch(material),0,0,sign)
  const block=(u,d,y,w,deep,h,material)=>{const [x,z]=f.at(u,d);m.box({x,z,y,w,d:deep,h,yaw:f.yaw,swatch:material,solidBottom:true})}
@@ -34,10 +34,10 @@ function facade(m,f,sign,height,floors,front,seed){
   const a=corner+i*bay,b=a+bay,mid=(a+b)*.5,lo=level*pitch,hi=(level+1)*pitch,door=front&&level===0&&i===entry
   const wide=door?.50:front?.65:.58,w=bay*wide,l=mid-w*.5,r=mid+w*.5,from=lo+(door?.14:.94),to=hi-(door?.48:.65)
   panel(a,b,lo,lo+apron,level===0?'stone':'concrete')
-  panel(a,b,lo+apron,from,'plaster')
-  panel(a,b,to,hi,'plaster')
-  panel(a,l,from,to,'plaster')
-  panel(r,b,from,to,'plaster')
+  panel(a,b,lo+apron,from,paletteWall)
+  panel(a,b,to,hi,paletteWall)
+  panel(a,l,from,to,paletteWall)
+  panel(r,b,from,to,paletteWall)
   panel(l,r,from,to,door?'metal':'glass',-.11)
   m.wall(f.at(l,-.11),f.at(l),from,to,swatch('concrete'),0,0,sign)
   m.wall(f.at(r),f.at(r,-.11),from,to,swatch('concrete'),0,0,sign)
@@ -53,12 +53,12 @@ function facade(m,f,sign,height,floors,front,seed){
  }
 }
 
-export function emitConnectedBuilding(mesh,feature,source){
+export function emitConnectedBuilding(mesh,feature,source,variant=null){
  const p=connectedKitFor(feature,source)
  if(!p)return false
  const sign=Math.sign(polygonArea(p.shell)),wall=inset(p.shell,.72,sign),deck=inset(wall,.22,sign),roof=p.height-.63,seed=hash(p.id)
  for(let i=0;i<wall.length;i++){
-  facade(mesh,frame(wall[i],wall[(i+1)%wall.length],sign),sign,roof,p.storeys,i===p.front,seed)
+  facade(mesh,frame(wall[i],wall[(i+1)%wall.length],sign),sign,roof,p.storeys,i===p.front,seed,variant==='home'?'aqua':'plaster')
   mesh.wall(wall[i],wall[(i+1)%wall.length],roof,p.height,swatch('terracotta'),0,0,sign)
   mesh.wall(deck[i],deck[(i+1)%deck.length],roof,p.height,swatch('concrete'),0,0,-sign)
  }

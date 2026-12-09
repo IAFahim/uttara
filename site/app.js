@@ -26,9 +26,9 @@ const textureUrls = { base:'./textures/base.png', emission:'./textures/emission.
 const mainCanvas = $('map'), miniCanvas = $('mini')
 const upper = new Set(['motorway','trunk','primary','secondary','primary_link','trunk_link','motorway_link','secondary_link'])
 let miniTransform, mapTransform, miniLayer, audit, auditFocus, buildDraft, buildLot
-const draftKey='uttara:connected-build-draft:v1'
+let draftKey
 const draftKindText={home:'residence',shop:'shop',mall:'mall',road:'road',park:'park',clear:'open space'}
-function refreshBuildDraft(message){
+function refreshBuildDraft(message,persist=true){
   if(!buildDraft)return
   const draft=buildDraft.snapshot()
   for(const b of document.querySelectorAll('[data-brush]'))b.setAttribute('aria-pressed',String(b.dataset.brush===draft.selected))
@@ -37,7 +37,7 @@ function refreshBuildDraft(message){
   $('draftReset').disabled=!draft.edits.length&&!draft.canUndo&&!draft.canRedo
   if(message)text('draftStatus',message)
   state.ctl?.setBuildDraft?.(draft.edits)
-  try{storage?.setItem(draftKey,buildDraft.save())}catch{}
+  if(persist)try{storage?.setItem(draftKey,buildDraft.save())}catch{}
   drawMain()
 }
 function setupBuildDraft(world){
@@ -46,10 +46,12 @@ function setupBuildDraft(world){
   buildLot=connectedKitFor(feature,source)
   if(!buildLot)return
   const lotFingerprint=[buildLot.id,buildLot.height,...buildLot.shell.flat()].join(':')
+  draftKey='uttara:connected-build-draft:v1:'+source+':'+lotFingerprint
+  $('buildDraft').dataset.storageKey=draftKey
   buildDraft=createBuildDraft({sourceFingerprint:source,lotFingerprint,lots:[{id:buildLot.id,available:true,touching:false,occupied:true,allowed:['home','park']}]})
   let reason='One checked Road 6 plot is available for draft edits.'
   try{const saved=storage?.getItem(draftKey);if(saved&&!buildDraft.load(saved).ok)reason='Saved draft does not match this map.'}catch{}
-  refreshBuildDraft(reason)
+  refreshBuildDraft(reason,false)
 }
 function lotContains([x,z]){
   const ring=buildLot?.shell??[]
@@ -59,6 +61,13 @@ function lotContains([x,z]){
     if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside
   }
   return inside
+}
+function placeDraft(p){
+  const kind=buildDraft?.snapshot().selected
+  if(!kind)return
+  if(!lotContains(p)){refreshBuildDraft('Not placed: outside the checked plot. Roads and unverified lots are protected.',false);return}
+  const result=buildDraft.apply({target:'lot',id:buildLot.id})
+  refreshBuildDraft(result.ok?'Draft: '+draftKindText[kind]+' on Road 6.':result.code==='no-op'?'No change to this draft.':'Not placed: this tool has no fitting checked footprint.',result.ok)
 }
 function paintDraft(ctx,tr){
   if(!buildDraft||!buildLot)return
@@ -337,17 +346,15 @@ mainCanvas.addEventListener('pointermove',e=>{
     state.map.zoom=Math.min(35,Math.max(.6,pinch.zoom*gap/pinch.gap));drawMain();return
   }
   if(!start)return
+  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>=5)start.moved=true
   state.map.x=start.cx-(e.clientX-start.x)/start.scale;state.map.z=start.cz+(e.clientY-start.y)/start.scale;drawMain()
 })
 mainCanvas.addEventListener('pointerup',e=>{
   touches.delete(e.pointerId);if(touches.size<2)pinch=null
-  if(start?.button===0&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5&&mapTransform&&buildDraft?.snapshot().selected){
-    const kind=buildDraft.snapshot().selected,p=fromEvent(mainCanvas,e,mapTransform)
-    if(!lotContains(p))refreshBuildDraft('Not placed: outside the checked plot. Roads and unverified lots are protected.')
-    else {const result=buildDraft.apply({target:'lot',id:buildLot.id});refreshBuildDraft(result.ok?'Draft: '+draftKindText[kind]+' on Road 6.':result.code==='no-op'?'No change to this draft.':'Not placed: this tool has no fitting checked footprint.')}
-    start=null;return
+  if(start?.button===0&&!start.moved&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5&&mapTransform&&buildDraft?.snapshot().selected){
+    placeDraft(fromEvent(mainCanvas,e,mapTransform));start=null;return
   }
-  if(state.layers.roads&&start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5&&mapTransform) {
+  if(state.layers.roads&&start&&!start.moved&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<5&&mapTransform) {
     const p=fromEvent(mainCanvas,e,mapTransform)
     let best, dist=25/mapTransform.scale
     for (const f of state.world?.roads??[]) {
@@ -364,6 +371,7 @@ mainCanvas.addEventListener('pointerup',e=>{
   start=null
 })
 mainCanvas.addEventListener('pointercancel',e=>{touches.delete(e.pointerId);start=null;pinch=null})
+mainCanvas.addEventListener('keydown',e=>{if(e.key==='Enter'&&state.mode==='map'&&buildDraft?.snapshot().selected){e.preventDefault();placeDraft([state.map.x,state.map.z])}})
 mainCanvas.addEventListener('wheel',e=>{
   if(state.mode!=='map')return
   e.preventDefault()
@@ -378,12 +386,12 @@ for(const b of allModes())b.addEventListener('click',()=>setMode(b.dataset.mode)
 for(const b of document.querySelectorAll('[data-brush]'))b.addEventListener('click',()=>{
   if(!buildDraft)return
   buildDraft.select(b.dataset.brush)
-  refreshBuildDraft(draftKindText[b.dataset.brush]+' selected. Click the highlighted Road 6 plot.')
+  refreshBuildDraft(draftKindText[b.dataset.brush]+' selected. Click the highlighted Road 6 plot or press Enter when focused on the plan.')
 })
 $('draftLocate').addEventListener('click',()=>{
   if(!buildLot)return
   const points=buildLot.shell,mid=points.reduce(([x,z],[px,pz])=>[x+px/points.length,z+pz/points.length],[0,0])
-  state.map={x:mid[0],z:mid[1],zoom:35};drawMain()
+  state.map={x:mid[0],z:mid[1],zoom:35};drawMain();mainCanvas.focus({preventScroll:true})
 })
 $('draftUndo').addEventListener('click',()=>{if(buildDraft?.undo().ok)refreshBuildDraft('Draft edit undone.')})
 $('draftRedo').addEventListener('click',()=>{if(buildDraft?.redo().ok)refreshBuildDraft('Draft edit restored.')})
@@ -460,7 +468,7 @@ try{
   text('startupText','Building the 3D world…')
   try {
     const r=await import('./renderer.js')
-    const options={textures:textureUrls,cityStyle,streetEvidence:state.streetEvidence,onSelect:(f,e)=>select(featureFrom(f),e?.mode==='connected-kit-estimate'?'CONNECTED KIT · ARCHITECTURE ESTIMATE':e?.mode==='modeled-facade-estimate'?'MODELED FAÇADE ESTIMATE · NOT SURVEYED':e?.mode==='game-only-facade-estimate'?'GAME FACADE ESTIMATE · NOT SURVEYED':e?'GAME FOOTPRINT ESTIMATE · NOT SURVEYED':null),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
+    const options={textures:textureUrls,cityStyle,streetEvidence:state.streetEvidence,onSelect:(f,e)=>select(featureFrom(f),e?.mode==='connected-kit-draft'?'DRAFT '+draftKindText[e.kind].toUpperCase()+' · NOT MAPPED':e?.mode==='connected-kit-estimate'?'CONNECTED KIT · ARCHITECTURE ESTIMATE':e?.mode==='modeled-facade-estimate'?'MODELED FAÇADE ESTIMATE · NOT SURVEYED':e?.mode==='game-only-facade-estimate'?'GAME FACADE ESTIMATE · NOT SURVEYED':e?'GAME FOOTPRINT ESTIMATE · NOT SURVEYED':null),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
     state.ctl=await r.mount($('world'),world,options)
     if(!state.ctl)throw new Error('Renderer is unavailable')
     if(buildDraft)state.ctl.setBuildDraft?.(buildDraft.snapshot().edits)

@@ -50,14 +50,14 @@ export async function createUttaraRenderer(canvas,options){
  function stage(mesh,layer,b,kind='main',key=''){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind,key};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
  function retire(s){if(!s)return;const i=surfaces.indexOf(s);if(i>=0)surfaces.splice(i,1);for(const q of s.gpu){stats.triangles-=q.count/3;stats.gpuBytes-=q.bytes}clearSurface(gl,s.gpu)}
  const ground=new Mesh(),pad=Math.max(650,span*.1);ground.face([[[x0-pad,n0-pad],[x1+pad,n0-pad],[x1+pad,n1+pad],[x0-pad,n1+pad]]],-.42,swatch('ground'));stage(ground,'ground',[x0-pad,n0-pad,x1+pad,n1+pad]);
- function replaceBuilding(mesh,feature){if(appendSmuct(mesh,feature))return true;const id=String(feature.id);if(!cityStyle||model.registry.get('buildings:'+id)?.art?.photoPlaced||!emitConnectedBuilding(mesh,feature,regionalInput))return false;connectedRendered.add(id);gameWallSelections.set(id,{mode:'connected-kit-estimate'});return true}
+ function replaceBuilding(mesh,feature){if(appendSmuct(mesh,feature))return true;const id=String(feature.id);if(!cityStyle||model.registry.get('buildings:'+id)?.art?.photoPlaced||!emitConnectedBuilding(mesh,feature,regionalInput,draftKinds.get(id)))return false;connectedRendered.add(id);gameWallSelections.set(id,draftKinds.get(id)==='home'?{mode:'connected-kit-draft',kind:'home'}:{mode:'connected-kit-estimate'});return true}
  function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);
   if(g.draftId){
    const kind=draftKinds.get(g.draftId);
    if(kind==='clear'||kind==='park'){
     const m=new Mesh();
     if(kind==='park')m.face(g.features[0].rr,.02,swatch('green'),0);
-    gameWallSelections.set(g.draftId,{mode:'connected-kit-draft'});byGroup.set(g,[stage(m,'buildings',g.b)]);return
+    gameWallSelections.set(g.draftId,{mode:'connected-kit-draft',kind});byGroup.set(g,[stage(m,'buildings',g.b)]);return
    }
   }
   const s=geometry(g,null,overrides,null,replaceBuilding,insetWalls),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}

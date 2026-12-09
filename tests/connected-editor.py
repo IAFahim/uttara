@@ -69,10 +69,17 @@ with TemporaryDirectory(prefix='uttara-real-ui-') as tmp, (out / 'driver.log').o
             def reported(fragment):
                 return fragment in js("return document.querySelector('#draftStatus').textContent")
             def count():
-                return js("return JSON.parse(localStorage.getItem('uttara:connected-build-draft:v1')).edits.length")
+                return js("const key=document.querySelector('#buildDraft').dataset.storageKey;const raw=localStorage.getItem(key);return raw?JSON.parse(raw).edits.length:0")
+            def map_rect():
+                return js("const r=document.querySelector('#map').getBoundingClientRect();return [r.x,r.y,r.width,r.height]")
             def at_center(offset=0):
-                x,y,w,h=js("const r=document.querySelector('#map').getBoundingClientRect();return [r.x,r.y,r.width,r.height]")
+                x,y,w,h=map_rect()
                 move_click(x+w*(0.5+offset),y+h*0.5)
+            def pan_out_and_back():
+                left,top,width,height=map_rect()
+                x,y=left+width/2,top+height/2
+                for typ,dx,state in [('mousePressed',0,1),('mouseMoved',58,1),('mouseMoved',0,1),('mouseReleased',0,0)]:
+                    wd(sid+'/goog/cdp/execute',{'cmd':'Input.dispatchMouseEvent','params':{'type':typ,'x':x+dx,'y':y,'button':'left' if typ!='mouseMoved' else 'none','buttons':state,'clickCount':1 if typ!='mouseMoved' else 0}})
             try:
                 wd(sid+'/url', {'url':home})
                 wait(lambda: js("return document.querySelector('#startup').hidden && !!document.querySelector('#world canvas')"),'Live app did not initialize WebGL')
@@ -81,15 +88,20 @@ with TemporaryDirectory(prefix='uttara-real-ui-') as tmp, (out / 'driver.log').o
                 click('[data-brush="park"]')
                 wait(lambda: reported('selected'), 'Park did not select')
                 screenshot('plan-before')
+                before = js("return document.querySelector('#map').toDataURL()")
                 at_center(.22)
                 wait(lambda: reported('outside the checked plot'), 'Outside click changed the plot or was not reported')
+                assert count()==0
+                pan_out_and_back()
                 assert count()==0
                 at_center()
                 wait(lambda: reported('Draft: park'), 'Park paint did not route through the real app')
                 assert count()==1
+                wait(lambda: js("return document.querySelector('#map').toDataURL()")!=before,'The park did not change plan pixels')
                 screenshot('plan-park')
                 click('#draftUndo')
                 assert count()==0
+                wait(lambda: js("return document.querySelector('#map').toDataURL()")==before,'Undo did not restore plan pixels')
                 click('#draftRedo')
                 assert count()==1
                 click('[data-mode="street"]')
@@ -104,6 +116,20 @@ with TemporaryDirectory(prefix='uttara-real-ui-') as tmp, (out / 'driver.log').o
                 screenshot('plan-reopened')
                 click('#draftReset')
                 assert count()==0
+                click('[data-brush="home"]')
+                click('#draftLocate')
+                wd(sid+'/element/'+element('#map')+'/value', {'text':'\ue007','value':['\ue007']})
+                wait(lambda: reported('Draft: residence'), 'The Enter key did not place the selected brush')
+                assert count()==1
+                key=js("return document.querySelector('#buildDraft').dataset.storageKey")
+                js("localStorage.setItem("+json.dumps(key)+", 'invalid saved draft')")
+                wd(sid+'/refresh', {})
+                wait(lambda: reported('does not match'), 'Invalid saved draft was not reported')
+                assert js("return localStorage.getItem("+json.dumps(key)+")")=='invalid saved draft'
+                click('[data-mode="map"]')
+                wd(sid+'/goog/cdp/execute',{'cmd':'Emulation.setDeviceMetricsOverride','params':{'width':390,'height':844,'deviceScaleFactor':1,'mobile':True}})
+                wait(lambda: js("const a=document.querySelector('#buildDraft').getBoundingClientRect(),b=document.querySelector('.navtray').getBoundingClientRect();return innerWidth<=390&&a.width>0&&a.right<=b.left"),'Draft controls and navigation overlap on a phone')
+                screenshot('plan-phone')
                 wd(sid+'/url', {'url':home+'?style=reference'})
                 wait(lambda: js("return document.querySelector('#startup').hidden && !!document.querySelector('#world canvas')"), 'Reference view did not open')
                 click('[data-mode="map"]')

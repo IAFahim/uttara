@@ -2,10 +2,10 @@ name: Connected Uttara main-map checks
 on:
   pull_request:
     branches: [main]
-    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', 'tests/connected-asphalt.test.mjs', '.github/workflows/connected-editor.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/build-draft.test.mjs', 'tests/connected-kit.test.mjs', 'tests/connected-editor.py', 'tests/connected-asphalt.test.mjs', '.github/workflows/connected-editor.yml']
 permissions:
   contents: read
 jobs:
@@ -20,7 +20,7 @@ jobs:
         run: |
           node --experimental-default-type=module --check site/app.js
           node --experimental-default-type=module --check site/renderer.js
-          node --experimental-default-type=module --test tests/connected-kit.test.mjs tests/build-draft.test.mjs
+          node --experimental-default-type=module --test tests/connected-kit.test.mjs tests/build-draft.test.mjs tests/connected-asphalt.test.mjs
       - name: Exercise the actual editor and retain screenshots
         env:
           PYTHONDONTWRITEBYTECODE: '1'
