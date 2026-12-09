@@ -112,7 +112,13 @@ export async function createUttaraRenderer(canvas,options){
    mesh.face([ring],hi,mat)
    for(let i=0;i<4;i++)mesh.wall(ring[i],ring[(i+1)%4],lo,hi,mat)
    ghost=stage(mesh,'buildings',painterBounds,'painter-overlay','painter-ghost')
-   if(ghost)ghost.tint=[.46,.95,.80,.40]
+   if(ghost)ghost.tint=[.45,.99,.83,.52]
+   for(const [inner,outer,dy,tint,key] of [[.105,0,.015,[.045,.19,.17,.91],'outer'],[.070,.025,.027,[.72,1,.93,.96],'inner']]){
+    const border=new Mesh(),make=(k,t)=>ring.map(([x,z])=>border.vert(x+(c.centroid[0]-x)*k,hi+dy,z+(c.centroid[1]-z)*k,0,1,0,mat,t,t,0,0)),a=make(outer,0),b=make(inner,1)
+    for(let i=0;i<4;i++){const j=(i+1)%4;border.quad(a[i],a[j],b[j],b[i])}
+    const line=stage(border,'buildings',painterBounds,'painter-overlay','painter-rim-'+key)
+    if(line){line.tint=tint;overlays.push(line)}
+   }
   }
  }
  function painterAnimate(target,remove){
@@ -229,7 +235,7 @@ export async function createUttaraRenderer(canvas,options){
    if(tag===previewKey)return
    previewKey=tag;preview=hit?{hit,target,remove:!!remove}:null;refreshPreview();invalidate()
   },
-  painterAnimate,clearPainterAnimations(){for(const fx of motions.values())retire(fx.surface);motions.clear();painterDirty=true;invalidate()},redrawPainter(){painterDirty=true;invalidate()},
+  painterAnimate,isPainterAnimating:()=>motions.size>0,clearPainterAnimations(){for(const fx of motions.values())retire(fx.surface);motions.clear();painterDirty=true;invalidate()},redrawPainter(){painterDirty=true;invalidate()},
   setMode(v){if(v==='street'&&mode!=='street')streetStart(x,n);else if(v==='orbit'&&mode!=='orbit'){mode='orbit';distance=260;pitch=.67;invalidate()}},
   setLayer(k,v){if(k in layers)layers[k]=!!v;invalidate()},setLighting(k){if(k==='sunset')k='gold';if(k in LIGHTS){light=k;invalidate()}},
   select(id){selected=model.registry.get(String(id));if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??gameWallSelections.get(selected.id)??null);return selected?.f},

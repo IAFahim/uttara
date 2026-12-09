@@ -2,6 +2,10 @@ import {hash,swatch} from './render-geometry.js'
 
 export const VOXEL_HEIGHT=3.2
 const BASE=.2, EPS=1e-9
+const BAYS=[.09,.125,.435,.465,.535,.565,.875,.91]
+const reveal=i=>i===1||i===3||i===5||i===7
+const portal=i=>i===2||i===6
+const doorPoint=i=>i===1||i===2||i===5||i===6
 const styles={
  residence:[['rose','cream','aqua','plaster','sand'],'terracotta','oxide'],
  shop:[['plaster','cream','brick','sand','aqua'],'roof','aqua'],
@@ -61,7 +65,7 @@ function triangles(mesh){
  }
 }
 
-function crown(c,slot,flags,knots,occupied){
+function crown(c,slot,flags,knots,occupied,fronts,walkway){
  const connected=c.near.map(flags), cut=c.corners.map((p,i)=>{
   if(connected[i]||connected[(i+3)%4])return [p,p,p]
   const around=knots.get(c.pointIds[i]), count=around.reduce((n,a)=>n+occupied(a),0)
@@ -74,14 +78,19 @@ function crown(c,slot,flags,knots,occupied){
  const rim=[], tags=[]
  for(let i=0;i<4;i++){
   const [a,q,b]=cut[i], end=cut[(i+1)%4][0]
-  rim.push(a,q,b)
-  const fractions=[.16,.31,.5,.69,.84]
-  if(connected[i]&&c.pointIds[i]>c.pointIds[(i+1)%4])
-   rim.push(...fractions.map(t=>mix(end,b,t)).reverse())
-  else for(const t of fractions)rim.push(mix(mix(b,end,t),c.center,connected[i]?0:slot.inset))
-  tags.push({edge:(i+3)%4,corner:true},{edge:i,corner:true},...Array.from({length:6},(_,bay)=>({edge:i,bay})))
+  rim.push(...[a,q,b].map(p=>point3(p,slot.y)))
+  const reverse=connected[i]&&c.pointIds[i]>c.pointIds[(i+1)%4]
+  const walk=slot.lid&&walkway[i]
+  const bays=BAYS.map((t,j)=>{
+   if(reverse)t=BAYS[BAYS.length-1-j]
+   const p=reverse?mix(end,b,t):mix(b,end,t)
+   const recess=fronts.has(i)&&doorPoint(j)?slot.recess??0:0
+   return point3(mix(p,c.center,connected[i]?0:slot.inset+recess),walk&&j>=1&&j<=6?slot.y-.31:slot.y)
+  })
+  rim.push(...bays)
+  tags.push({edge:(i+3)%4,corner:true},{edge:i,corner:true},...Array.from({length:BAYS.length+1},(_,bay)=>({edge:i,bay})))
  }
- return {rim:rim.map(p=>point3(p,slot.y)),tags}
+ return {rim,tags}
 }
 
 function facade(style,level,slot,tag,front,shared,seed){
@@ -89,17 +98,22 @@ function facade(style,level,slot,tag,front,shared,seed){
  if(slot.name==='base')return level?'concrete':'stone'
  if(slot.name==='eave')return roof
  if(slot.name==='balcony'&&shared)return 'concrete'
- if(slot.name==='sill')return 'plaster'
  if(tag.corner)return tone
- const pane=tag.bay>=1&&tag.bay<=4
- if(!pane)return tone
  if(front&&level===0){
-  if(slot.name==='head')return ['oxide','gold','aqua','moss'][(seed+tag.edge)%4]
-  if(slot.name==='window')return tag.bay%2?'shutter':'grille'
-  return trim
+  if(slot.name==='head'&&portal(tag.bay))return ['oxide','gold','aqua','moss'][(seed+tag.edge)%4]
+  if(slot.name==='threshold')return portal(tag.bay)?'stone':tone
+  if(slot.name==='soffit')return portal(tag.bay)||reveal(tag.bay)?'dark':tone
+  if(slot.recess){
+   if(reveal(tag.bay))return 'dark'
+   if(portal(tag.bay))return tag.bay===2?'shutter':'glass'
+   return tag.bay===4?'concrete':tone
+  }
+  return tone
  }
- if(slot.name==='window')return tag.bay===2?'grille':'glass'
- if(slot.name==='balcony'&&tag.bay>1&&tag.bay<4)return 'metal'
+ if(slot.name==='sill')return 'plaster'
+ if(slot.name==='window'&&portal(tag.bay))return 'glass'
+ if(slot.name==='window'&&reveal(tag.bay))return 'grille'
+ if(slot.name==='balcony'&&tag.bay>=2&&tag.bay<=6)return trim
  return tone
 }
 
@@ -174,20 +188,23 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    const tone=colors[(hash(c.id+':'+kind)>>>2)%colors.length]
    const flags=(other,plane)=>on(other,level)||plane==='bottom'&&below&&on(other,level-1)||plane==='top'&&above&&on(other,level+1)
    const current=(other,plane)=>Number(on(other,level))+(plane==='bottom'?Number(on(other,level-1)):plane==='top'?Number(on(other,level+1)):0)
+   const relief=detail&&level===0 ? .115 : 0
    const rows=[
     {y,plane:'bottom',inset:.035,name:'base'},
     {y:y+.22,inset:.035,name:'base'},
-    {y:y+.57,inset:.008,name:'balcony'},
-    {y:y+.78,inset:.008,name:'balcony'},
-    {y:y+.93,inset:.067,name:'sill'},
-    {y:y+2.45,inset:.067,name:'window'},
-    {y:y+2.72,inset:.043,name:'head'},
-    {y:tower?hi-.38:hi,plane:'top',lid:true,inset:above ? .035 : .067,name:'eave'}
+    {y:y+.34,inset:.036,name:'threshold',recess:relief},
+    {y:y+.57,inset:.008,name:'balcony',recess:relief},
+    {y:y+.78,inset:.008,name:'balcony',recess:relief},
+    {y:y+.93,inset:.048,name:'sill',recess:relief},
+    {y:y+2.22,inset:.048,name:'window',recess:relief},
+    {y:y+2.36,inset:.048,name:'soffit'},
+    {y:y+2.57,inset:.043,name:'head'},
+    {y:tower?hi-.57:hi,plane:'top',lid:true,inset:above ? .035 : .067,name:'eave'}
    ]
    // A plane shared by vertical voxels must be the same shape from either side.
    if(above){rows.at(-1).lid=false;rows.at(-1).inset=.035}
-   const surfaceRows=(detail?rows:[rows[0],rows[2],rows[5],rows.at(-1)])
-   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane)))
+   const surfaceRows=(detail?rows:[rows[0],rows[3],rows[6],rows.at(-1)])
+   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[]))
    const {tags}=rings[0]
    const group={cellId:c.id,level}
    for(let edge=0;edge<4;edge++){
@@ -213,14 +230,14 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    }
    if(!above)append(parts,{...group,face:'top'},()=>{
     const rim=rings.at(-1).rim
-    if(!tower&&motifs&&walkway.some(Boolean)){
-     const inner=rim.map(p=>point3(mix([p[0],p[2]],c.center,.13),hi-.16))
-     for(let i=0;i<rim.length;i++){
-      const j=(i+1)%rim.length
-      wall(draw,rim[i],rim[j],inner[j],inner[i],walkway[tags[i].edge]?'stone':trim)
-     }
-     cap(draw,inner,point3(c.center,hi-.16),roof)
-    }else cap(draw,rim,point3(c.center,hi),roof)
+    if(!motifs){cap(draw,rim,point3(c.center,hi),roof);return}
+    const tier=tower?hi-.23:hi-.31
+    const inner=rim.map(p=>point3(mix([p[0],p[2]],c.center,tower ? .39 : .16),tier))
+    for(let i=0;i<rim.length;i++){
+     const j=(i+1)%rim.length
+     wall(draw,rim[i],rim[j],inner[j],inner[i],walkway[tags[i].edge]?'stone':trim)
+    }
+    cap(draw,inner,point3(c.center,tower?hi:tier),roof)
    })
    if(!below)append(occluders,group,()=>cap(draw,rings[0].rim,point3(c.center,y),'concrete',true))
    if(motifs&&level>0&&!below){

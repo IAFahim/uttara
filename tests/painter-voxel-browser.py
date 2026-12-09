@@ -190,6 +190,18 @@ def run(browser, root_url, output):
         frames = wait(lambda: f if (f:=browser.frame_report()) and f['animated'] else None, f'{step}: no real animation sampled', 5)
         events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'count': len(after)}
         stable(browser)
+        if add:
+            settled = browser.pick(point)
+            if settled:
+                face, level = settled['face'], settled['level']
+                next_voxel = (settled['cellId'],level+1) if face=='top' and level<9 else (settled.get('neighborId'),level) if face=='side' else (settled['cellId'],0) if face=='ground' else None
+                if next_voxel and next_voxel[0] and next_voxel not in after:
+                    def restored_ghost():
+                        q=browser.snapshot()['preview']
+                        return q and q['target'] and target(q['target'])==next_voxel
+                    wait(restored_ghost,'Stationary cursor did not regain its valid ghost after animation',4)
+                    assert census(browser.snapshot())==after,'Stationary preview changed voxels'
+                    events[step]['stationaryAfter']=next_voxel
         take(step,next(reversed(shots)))
         return after
 
@@ -238,6 +250,7 @@ def run(browser, root_url, output):
     stack = (top['hit']['cellId'], top['hit']['level']+1)
     assert stack not in n2
     n3 = push('04-top-stack', top, n2, add=stack)
+    assert any('stationaryAfter' in event for event in events.values()), 'No actionable stationary pointer witness after any add'
     right = browser.pick_point(face='top', cellId=stack[0], level=stack[1], removing=True)
     n4 = push('05-right-remove', right, n3, remove=stack)
     assert n4==n2

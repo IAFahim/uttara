@@ -108,3 +108,54 @@ test('missing cells, invalid levels, and unknown swatches never create geometry'
  assert.equal(rejected.mesh.i.length,0)
  assert.deepEqual(rejected.parts,[])
 })
+
+test('road-facing shop bays have real paired recesses and masonry separating them',()=>{
+ const entries=[v('a',0,'shop')], front=build(entries,{frontEdges:new Map([['a',[0]]])})
+ const rear=build(entries,{frontEdges:new Map([['a',[]]])})
+ const sample=({mesh,parts})=>{
+  const r=parts.find(p=>p.edge===0&&p.face==='side'), out=[]
+  for(let i=r.start;i<r.end;i++){
+   const p=coord(mesh,i)
+   if(p[1]>BASE+.52&&p[1]<BASE+2.3)out.push([p,mesh.v[mesh.i[i]*11+6]])
+  }
+  return out
+ }
+ const [a,b]=cells[0].corners, width=Math.hypot(b[0]-a[0],b[1]-a[1])
+ const dep=p=>cross(a,b,p)/width
+ const along=p=>((p[0]-a[0])*(b[0]-a[0])+(p[2]-a[1])*(b[1]-a[1]))/width**2
+ const f=sample(front), r=sample(rear)
+ const left=f.filter(([p,m])=>m===swatch('shutter')&&along(p)<.48)
+ const right=f.filter(([p,m])=>m===swatch('glass')&&along(p)>.52)
+ const middle=f.filter(([p,m])=>m===swatch('concrete')&&Math.abs(along(p)-.5)<.07)
+ assert.ok(left.length&&right.length&&middle.length)
+ const flange=Math.max(...middle.map(([p])=>dep(p)))
+ assert.ok(Math.max(...left.map(([p])=>dep(p)))>flange+.40,'left bay needs dimensional recess')
+ assert.ok(Math.max(...right.map(([p])=>dep(p)))>flange+.40,'right bay needs dimensional recess')
+ assert.ok(f.some(([,m])=>m===swatch('dark'))&&!r.some(([,m])=>m===swatch('dark')))
+ structural(front)
+})
+
+test('equal-height roofs notch a continuous shared passage without opening the shell',()=>{
+ const adjacent=build([v('a',0,'apartment'),v('b',0,'mall')])
+ structural(adjacent)
+ const [se,ne]=[lattice[1][1],lattice[0][1]]
+ const vertices=id=>{
+  const {start,end}=adjacent.parts.find(p=>p.cellId===id&&p.face==='top')
+  const near=new Map()
+  for(let i=start;i<end;i++){
+   const p=coord(adjacent.mesh,i)
+   if(Math.abs(cross(ne,se,p))<1e-6)near.set(key(p),p)
+  }
+  return [...near.values()].sort((a,b)=>a[2]-b[2])
+ }
+ const a=vertices('a'),b=vertices('b')
+ assert.deepEqual(a.map(key),b.map(key),'opposite roof boundaries must meet at equal heights')
+ assert.ok(a.length>=8)
+ assert.ok(a.some(p=>Math.abs(p[1]-(BASE+W-.31))<1e-7))
+ assert.ok(a.some(p=>Math.abs(p[1]-(BASE+W))<1e-7))
+ const isolated=build([v('a',0)])
+ const roof=isolated.parts.find(p=>p.face==='top')
+ const y=new Set(Array.from({length:roof.end-roof.start},(_,i)=>coord(isolated.mesh,roof.start+i)[1]))
+ assert.equal(y.size,3,'tower needs a roof rim, inset shoulder, and crown')
+ assert.ok(Math.max(...y)-Math.min(...y)>.5)
+})

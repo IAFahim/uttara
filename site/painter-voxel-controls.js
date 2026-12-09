@@ -16,7 +16,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   const centers=[...blocks.values()].map(([x,z,n])=>[x/n,z/n])
   const reduced=win.matchMedia('(prefers-reduced-motion: reduce)')
-  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=-1,previewQueued=false
+  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=-1,previewFrame=null
   const mountedLabel=canvas.getAttribute('aria-label')
   function mark(action){
     const count=model.entries().length,save=model.storageStatus()
@@ -44,6 +44,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   function setTool(value){
     tool=value
+    if(value==='move'){cancelPreviewFrame();hover=null;hideAim()}
     erase.setAttribute('aria-pressed',String(value==='erase'))
     move.setAttribute('aria-pressed',String(value==='move'))
     ctl.setPainterNavigation?.(enabled&&value==='move')
@@ -55,8 +56,11 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(x<rect.left||x>=rect.right||y<rect.top||y>=rect.bottom||doc.elementFromPoint(x,y)!==canvas)return null
     return ctl.painterAt(pos)
   }
+  const animating=()=>!reduced.matches&&ctl.isPainterAnimating?.()===true
   function preview(pos,remove=tool==='erase'||!!pos?.altKey){
-    const hit=enabled&&tool!=='move'?pick(pos):null,target=hit?model.target(hit,remove):null
+    const eligible=enabled&&tool!=='move'&&!!pos
+    const hit=eligible?pick(pos):null,target=hit?model.target(hit,remove):null
+    if(eligible&&!hit&&animating())afterFrame()
     const id=hit?JSON.stringify([hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,remove]):''
     if(id===shown)return
     shown=id
@@ -67,10 +71,18 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     tools.dataset.previewAction=target?(remove?'remove':'add'):''
     ctl.setPainterPreview(hit,target,remove)
   }
+  function cancelPreviewFrame(){
+    if(previewFrame!==null){win.cancelAnimationFrame(previewFrame);previewFrame=null}
+  }
   function afterFrame(){
-    if(previewQueued)return
-    previewQueued=true
-    win.requestAnimationFrame(()=>{previewQueued=false;if(enabled&&!stroke)preview(aim??hover)})
+    if(previewFrame!==null||!enabled||tool==='move'||stroke||!(aim??hover))return
+    previewFrame=win.requestAnimationFrame(()=>{
+      previewFrame=null
+      const here=aim??hover
+      if(!enabled||tool==='move'||stroke||!here)return
+      if(animating())afterFrame()
+      else preview(here)
+    })
   }
   function edit(pos,remove){
     const hit=pick(pos),target=hit?model.target(hit,remove):null
@@ -108,7 +120,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   function setEditing(value){
     if(value===enabled)return
     enabled=value
-    hover=null;hideAim()
+    cancelPreviewFrame();hover=null;hideAim()
     setTool('paint')
     if(value){
       canvas.setAttribute('aria-label','Uttara voxel painter. '+editingText)
@@ -144,7 +156,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   next.disabled=centers.length<2
   next.addEventListener('click',()=>{
     if(!enabled||!centers.length)return
-    finish(false);hover=null;hideAim();preview(null)
+    finish(false);cancelPreviewFrame();hover=null;hideAim();preview(null)
     block=(block+1)%centers.length;focusBlock(centers[block])
     mark('Block '+(block+1)+' of '+centers.length)
   })
@@ -154,7 +166,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(stroke){if(stroke.touch&&stroke.id!==e.pointerId){finish(false);preview(null)}return}
     if(e.isPrimary===false)return
     const remove=e.button===2||e.altKey||tool==='erase',point=pos(e)
-    e.preventDefault();hideAim();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId)
+    e.preventDefault();cancelPreviewFrame();hideAim();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId)
     stroke={id:e.pointerId,point,origin:point,remove,touch:e.pointerType==='touch',drag:false,level:null,seen:new Set(),changed:0}
     model.begin()
     preview(point,remove)
@@ -182,15 +194,16 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(stroke.drag)sweep(here)
     else if(stroke.touch)edit(here,stroke.remove)
     finish(true)
-    if(e.pointerType==='touch'){hover=null;preview(null)}
+    if(e.pointerType==='touch'){cancelPreviewFrame();hover=null;preview(null)}
     else{hover=here;preview(here);afterFrame()}
   })
-  const lost=e=>{if(stroke?.id===e.pointerId){finish(false);hover=null;preview(null)}}
+  const lost=e=>{if(stroke?.id===e.pointerId){finish(false);cancelPreviewFrame();hover=null;preview(null)}}
   canvas.addEventListener('pointercancel',lost)
   canvas.addEventListener('lostpointercapture',lost)
-  canvas.addEventListener('pointerleave',()=>{hover=null;if(!stroke&&!aim)preview(null)})
+  canvas.addEventListener('pointerleave',()=>{hover=null;if(!stroke&&!aim){cancelPreviewFrame();preview(null)}})
   canvas.addEventListener('wheel',e=>{if(enabled){finish(false);hover=pos(e);preview(null);afterFrame()}},{passive:true})
-  win.addEventListener('blur',()=>{finish(false);hover=null;hideAim();preview(null)})
+  win.addEventListener('blur',()=>{finish(false);cancelPreviewFrame();hover=null;hideAim();preview(null)})
+  reduced.addEventListener?.('change',e=>{if(e.matches){cancelPreviewFrame();ctl.clearPainterAnimations?.();afterFrame()}})
   function keyAim(key,alt,step){
     const r=canvas.getBoundingClientRect(),a=aim??hover??{clientX:r.left+r.width/2,clientY:r.top+r.height/2}
     const [x,y]=arrows[key]??[0,0],clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
@@ -201,7 +214,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   canvas.addEventListener('keydown',e=>{
     if(!enabled||stroke||e.ctrlKey||e.metaKey)return
-    if(e.key==='Escape'){hideAim();hover=null;preview(null);return}
+    if(e.key==='Escape'){cancelPreviewFrame();hideAim();hover=null;preview(null);return}
     if(tool==='move'){if(e.key==='Enter'){e.preventDefault();setTool('paint');mark(labels[brush]+' selected')}return}
     if(arrows[e.key]){e.preventDefault();preview(keyAim(e.key,e.altKey,e.shiftKey?5:18));return}
     if(!['Enter',' ','Delete','Backspace'].includes(e.key))return
