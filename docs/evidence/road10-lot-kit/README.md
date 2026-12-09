@@ -1,6 +1,6 @@
 # Road 10 modular-building pilot
 
-Evidence for [issue #84](https://github.com/IAFahim/uttara/issues/84). Same Street-mode camera at the owner's Model Town Road 10 spot: source building `w904367954` (1284); road segment `w441943620:3639344628:4396310084`.
+Evidence for [issue #84](https://github.com/IAFahim/uttara/issues/84). Same Street-mode camera at the owner's Road 10 spot near Mirpur DOHS, in the wider map study area rather than an Uttara Model Town sector: source building `w904367954` (1284); road segment `w441943620:3639344628:4396310084`.
 
 ![Before: existing street with undecorated buildings reaching asphalt](before-live-baseline.png)
 

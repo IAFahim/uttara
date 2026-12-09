@@ -1,0 +1,128 @@
+{
+  "preregistration": "uttara84-sector3-four-ground-junctions-v1",
+  "atlasSourceCommit": "c0b8c1097c548704ac3cfc1333cf5331a578364b",
+  "atlasWorldSha256": "4a8905eb73d510743220a513326040977dbab321e04bd6e67b61910bc7154cdc",
+  "publicPlanReferences": [
+    "https://wplrs.rajuk.gov.bd/wplrs/MapViewer.aspx?mapcode=5_3",
+    "https://wplrs.rajuk.gov.bd/wplrs/ProjectList.aspx",
+    "https://tdl.com.bd/wp-content/uploads/2025/07/E-brochure-of-Team-Everest-.pdf#page=6",
+    "https://btibd.com/wp-content/uploads/2024/08/pacifica-475137.pdf#page=6"
+  ],
+  "expectedPublicFramingRoadNames": [
+    "Rabindra Sarani",
+    "Jasimuddin Avenue",
+    "Lake Drive Road",
+    "Dhaka - Mymensigh Highway"
+  ],
+  "planGeometry": "RAJUK WPLRS display only; no parcel geometry, attributes, owners, screen tracing or rights to redistribute inferred",
+  "locality": {
+    "id": "sector-3",
+    "number": 3,
+    "name": "Sector 3",
+    "center": [
+      1747.1,
+      130.7
+    ],
+    "labelOsmId": "n391707225",
+    "source": "OSM place label; boundary unavailable",
+    "confidence": "label only"
+  },
+  "exactGroundJunctions": [
+    {
+      "nodeId": 3570919436,
+      "roadNames": [
+        "Road 5",
+        "Road 8"
+      ],
+      "pointMetres": [
+        1811.2,
+        89.9
+      ],
+      "groundEmittedSegmentIds": [
+        "w24545234:3570919436:9969606135",
+        "w24545234:9969606126:3570919436",
+        "w24565796:3570919436:266683337"
+      ]
+    },
+    {
+      "nodeId": 266683337,
+      "roadNames": [
+        "Road 5",
+        "Road 6"
+      ],
+      "pointMetres": [
+        1880.2,
+        91.8
+      ],
+      "groundEmittedSegmentIds": [
+        "w24545831:266683337:266683486",
+        "w24545831:9969606130:266683337",
+        "w24565796:266683337:266683338",
+        "w24565796:3570919436:266683337"
+      ]
+    },
+    {
+      "nodeId": 266683486,
+      "roadNames": [
+        "Road 6",
+        "Road 7"
+      ],
+      "pointMetres": [
+        1878.8,
+        160.3
+      ],
+      "groundEmittedSegmentIds": [
+        "w24545831:266683337:266683486",
+        "w24565732:266683486:3789469388",
+        "w24565732:9969606123:266683486"
+      ]
+    },
+    {
+      "nodeId": 3789469388,
+      "roadNames": [
+        "Road 7",
+        "Road 8"
+      ],
+      "pointMetres": [
+        1809.2,
+        159.1
+      ],
+      "groundEmittedSegmentIds": [
+        "w24545234:3789469388:3789469389",
+        "w24545234:9969606135:3789469388",
+        "w24565732:266683486:3789469388"
+      ]
+    }
+  ],
+  "nominalCenterMetres": [
+    1844.85,
+    125.275
+  ],
+  "policy": "Crop centered at mean of four fixed shared ground source nodes, 100m per side; negative crop replaces north edge with midpoint of Road 6 between Road 5 and Road 7. Rank up to 32 source centroids within 55m of the center by distance/ID. Preset varies by fixed rank, never by existing footprint size.",
+  "negativePurpose": "crop-only negative, same source roads no edits: removing proof of the northern physical road edge must not allow a parcel in the now-open region",
+  "didNotUseLotOutcomes": true,
+  "compilerSha256": "637d7d05f31e3b56460c6219fc26de86c2d695435a3f8a28b9eee1fa9c3c3975",
+  "expectedInputRegistrar": "sha256 normalized registry as computed from physical inputs before layout",
+  "crop": "open",
+  "boundsMetres": [
+    1744.85,
+    25.275000000000006,
+    1944.85,
+    126.05000000000001
+  ],
+  "sourceObservationIds": [
+    "w351315305",
+    "w1017622634",
+    "w351315310",
+    "w502051121",
+    "w1040768124",
+    "w467780408",
+    "w1432504622"
+  ],
+  "expectedInputRegistrySha256": "22d0cafcfc2f4126390d98321ef4ea089ecd7a8d0221106ad27a0a180c6d2062",
+  "fixtureFileSha256": "9dca9ad3d87a0f7609ba53b8b7dadf700ca91153d1d261b76aff1179177fe311",
+  "pavedRows": 13,
+  "retainedRows": 44,
+  "typedReservations": [],
+  "observationCount": 7
+}
