@@ -117,7 +117,9 @@ export async function createUttaraRenderer(canvas,options){
   if(!target||motions.size>=14||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return
   const key=voxelKey(target),old=motions.get(key)
   if(old)retire(old.surface)
-  const fx={started:performance.now(),base:voxelY(target.level),remove:!!remove,surface:null}
+  const c=cellById.get(target.cellId);if(!c)return
+  const xs=c.corners.map(p=>p[0]),zs=c.corners.map(p=>-p[1]),y=voxelY(target.level)
+  const fx={started:performance.now(),base:y,remove:!!remove,surface:null,lo:[Math.min(...xs),y-.05,Math.min(...zs)],hi:[Math.max(...xs),y+VOXEL_HEIGHT+2.5,Math.max(...zs)]}
   if(remove){
    const range=painterRanges.get(key)
    if(!range?.length||!painterSource){motions.delete(key);return}
@@ -166,7 +168,7 @@ export async function createUttaraRenderer(canvas,options){
  fwd=[sh*ce,se,-ch*ce];right=[ch,0,sh];up=[-sh*se,ce,ch*se];eye=mode==='street'?[x,streetElevation,-n]:[x-fwd[0]*distance,5-fwd[1]*distance,-n-fwd[2]*distance];}
  function move(forward,side,amount){const s=Math.sin(heading),c=Math.cos(heading);x=clamp(x+(s*forward+c*side)*amount,x0-pad,x1+pad);n=clamp(n+(c*forward-s*side)*amount,n0-pad,n1+pad);if(mode==='street'){const cur=streetElevation-1.74,q=findRoad(model,x,n,{radius:24,elevation:cur});const target=1.74+(q&&q.dist<q.width*.5+1.4?q.y:0);streetElevation+=clamp(target-streetElevation,-Math.max(.15,amount*.18),Math.max(.15,amount*.18))}}
  function resize(){const client=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.65,2300/Math.max(client.width,client.height,1));const w=Math.max(1,Math.round(client.width*dpr)),h=Math.max(1,Math.round(client.height*dpr));if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}aspect=w/h;invalidate()}
- const renderable=(s)=>{if(s.layer==='channels'&&!layers.water)return false;if(!layers[s.layer]&&s.layer!=='ground')return false;if(s.layer==='shadows'&&(!layers.buildings||light==='night'))return false;if(s.kind==='shadow'&&mode==='orbit'&&distance>span*1.5)return false;const b=s.b,dx=(b[0]+b[2])*.5-eye[0],dz=-(b[1]+b[3])*.5-eye[2],dy=48-eye[1];const r=Math.hypot(b[2]-b[0],b[3]-b[1])*.5+190,z=dx*fwd[0]+dy*fwd[1]+dz*fwd[2];if(z+r<0)return false;if(mode==='street'&&z-r>2300)return false;return Math.abs(dx*right[0]+dz*right[2])<Math.max(0,z)*lens*aspect+r*1.7&&Math.abs(dx*up[0]+dy*up[1]+dz*up[2])<Math.max(0,z)*lens+r*1.7};
+ const renderable=(s)=>{if(s.layer==='channels'&&!layers.water)return false;if(!layers[s.layer]&&s.layer!=='ground'&&!(painterEdit&&(s.key==='sector3-painter'||s.kind.startsWith('painter-'))))return false;if(s.layer==='shadows'&&(!layers.buildings||light==='night'))return false;if(s.kind==='shadow'&&mode==='orbit'&&distance>span*1.5)return false;const b=s.b,dx=(b[0]+b[2])*.5-eye[0],dz=-(b[1]+b[3])*.5-eye[2],dy=48-eye[1];const r=Math.hypot(b[2]-b[0],b[3]-b[1])*.5+190,z=dx*fwd[0]+dy*fwd[1]+dz*fwd[2];if(z+r<0)return false;if(mode==='street'&&z-r>2300)return false;return Math.abs(dx*right[0]+dz*right[2])<Math.max(0,z)*lens*aspect+r*1.7&&Math.abs(dx*up[0]+dy*up[1]+dz*up[2])<Math.max(0,z)*lens+r*1.7};
  function render(now){frame=0;if(disposed||gl.isContextLost())return;for(const [k,fx] of motions)if(now-fx.started>=180){retire(fx.surface);motions.delete(k);if(!fx.remove)painterDirty=true}if(painterDirty)buildPainter();const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
  if(fw||sd){move(fw,sd,dt*(mode==='street'?(keys.has('shift')?13:4.8):Math.max(12,distance*.52))*(fw&&sd?inv:1));viewDirty=true}
  if(!viewDirty)return;viewDirty=false;camera();updateCloseDetail();const l=LIGHTS[light];canvas.style.background=l.sky;
@@ -213,7 +215,20 @@ export async function createUttaraRenderer(canvas,options){
   painter,canvas,painterCells,painterCenter:PAINTER_AERIAL_CENTER,painterRoad:PAINTER_ROAD_ANCHOR,
   setPainterEdit(value){painterEdit=!!value;painterMove=false;keys.clear();if(painterEdit){mode='orbit';focus(...PAINTER_AERIAL_CENTER,{distance:145,pitch:.88});canvas.style.cursor='crosshair'}else{preview=null;previewKey='';refreshPreview();canvas.style.cursor='grab';invalidate()}},
   setPainterNavigation(value){painterMove=!!value;if(painterMove)result.setPainterPreview(null,null,false);canvas.style.cursor=painterMove?'grab':'crosshair'},
-  painterAt(e){const ray=viewRay(e);return picker?.(eye,ray,Infinity)??null},
+  painterAt(e){
+   const ray=viewRay(e),hit=picker?.(eye,ray,Infinity)??null
+   if(!hit||!motions.size)return hit
+   for(const fx of motions.values()){
+    let near=0,far=hit.t
+    for(let d=0;d<3&&near<=far;d++){
+     if(Math.abs(ray[d])<1e-9){if(eye[d]<fx.lo[d]||eye[d]>fx.hi[d])near=Infinity;continue}
+     const a=(fx.lo[d]-eye[d])/ray[d],b=(fx.hi[d]-eye[d])/ray[d]
+     near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b))
+    }
+    if(near<=far)return null
+   }
+   return hit
+  },
   setPainterPreview(hit,target,remove=false){
    const tag=hit?[hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,!!remove].join('|'):''
    if(tag===previewKey)return
