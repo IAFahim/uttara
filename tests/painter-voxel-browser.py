@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'tests/kit-browser'))
 from proof import free_port
 from run import matching_binaries
 
-BASELINE = '3d73389a9bf0d0dd11e4488cf6010f45c27f1cc2'
+BASELINE = 'daf45c260d3b5f1543d73a9f8683f4f5d882d099'
 FIND_HIT = r'''
 const probe=window.__voxelProof, request=arguments[0], s=probe.snapshot(), canvas=document.querySelector('#world canvas');
 const view=canvas.getBoundingClientRect();
@@ -185,11 +185,12 @@ def run(browser, root_url, output):
         assert actual and actual['face']==point['hit']['face'] and target(actual)==target(point['hit']), (step, actual)
         mesh_builds = browser.snapshot()['meshBuilds']
         browser.arm_frames()
+        started=time.monotonic()
         browser.mouse(point, 'click', 'right' if remove else 'left')
         wait(lambda: census(browser.snapshot()) != before, f'{step}: pointer did not change the rendered editor state')
         after = check_change(browser, before, add, remove)
         frames = wait(lambda: f if (f:=browser.frame_report()) and f['animated'] else None, f'{step}: no real animation sampled', 5)
-        events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'count': len(after)}
+        events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'pointerToObservedAnimationMs': round(1000*(time.monotonic()-started),1), 'count': len(after)}
         stable(browser)
         builds = browser.snapshot()['meshBuilds'] - mesh_builds
         assert builds == 1, (step, 'Clicked paint should rebuild once, not again when the animation settles', builds)
@@ -237,11 +238,34 @@ def run(browser, root_url, output):
             poses[label] = pose
         else:
             assert pose == poses[label], ('Mismatched camera or light', label, pose, poses[label])
-        take(f'{prefix}-{label}', None if prefix=='before' else f'before-{label}')
+        take(f'{prefix}-{label}')
 
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
     reduce_motion(True)
+    paired = []
+    for name, page in [('before', baseline), ('after', candidate+'&painter-area=sector3-road-frame')]:
+        browser.request('/url', {'url': page})
+        wait(startup, f'{name} could not initialize the matched Sector 3 view')
+        wait(lambda: browser.snapshot(), 'Missing opt-in read-only renderer witness')
+        if name == 'after':
+            wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'Map (auto) was not selected for the candidate frame')
+        browser.click('#reset')
+        panel(True)
+        search=browser.request('/element',{'using':'css selector','value':'#search'})['element-6066-11e4-a52e-4f735466cecf']
+        browser.request('/element/'+search+'/value',{'text':'South valley','value':list('South valley')})
+        index=wait(lambda: browser.js('''return [...document.querySelectorAll('#results button span')].findIndex(x=>x.textContent.trim().toLowerCase()==='south valley')+1'''), 'Mapped South valley search result missing')
+        browser.click(f'#results button:nth-child({index})')
+        lighting('day')
+        projected=browser.js('return window.__voxelProof.project([1750,8,150])')
+        canvas=browser.request('/element',{'using':'css selector','value':'#world canvas'})['element-6066-11e4-a52e-4f735466cecf']
+        rgba=base64.b64decode(browser.request('/element/'+canvas+'/screenshot'),validate=True)
+        assert rgba.startswith(b'\x89PNG\r\n\x1a\n') and len(rgba)>4000, 'No matched canvas screenshot'
+        paired.append({'pose':browser.snapshot()['pose'],'projected':projected,'canvas_sha256':hashlib.sha256(rgba).hexdigest()})
+        take(f'{name}-sector3-matched')
+    assert paired[0]['pose']==paired[1]['pose'] and paired[0]['projected']==paired[1]['projected'], ('Sector 3 camera does not match',paired)
+    assert paired[0]['projected'] is not None and paired[0]['canvas_sha256']!=paired[1]['canvas_sha256'], 'No visible geometry change in matched Sector 3 canvases'
+    events['matched-sector3']=paired
     for name, page in [('before', baseline), ('after', candidate)]:
         browser.request('/url', {'url': page})
         wait(startup, f'{name} could not initialize real WebGL')
@@ -349,6 +373,41 @@ def run(browser, root_url, output):
     browser.mouse(road, 'click', 'left')
     assert census(browser.snapshot())==n3, 'Clicking real asphalt edited the city'
     events['08-no-asphalt'] = {'anchor': road['world'], 'count': len(n3)}
+    browser.click('#painterArea')
+    wait(startup,'Map (auto) could not initialize')
+    auto=wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'The wider road frame did not open')
+    assert auto['scope']=='sector3-road-frame' and auto['faces']==38 and auto['editableBlocks']>2 and auto['cells']>72, auto
+    assert auto['coverage']['replaced']>=90 and auto['coverage']['retained']>0, auto
+    edit()
+    stable(browser)
+    take('09-map-auto-road-frame')
+    browser.click('[data-painter-brush="residence"]')
+    wide_before = census(browser.snapshot())
+    roof = browser.js('''
+        const proof=window.__voxelProof,s=proof.snapshot(),canvas=document.querySelector('#world canvas');
+        const cells=new Map(s.cells.map(c=>[c.id,c])),heights=new Map();
+        for(const v of s.voxels)heights.set(v.cellId,Math.max(v.level,heights.get(v.cellId)??-1));
+        for(const [id,level] of heights){
+            const cell=cells.get(id);if(!cell?.mappedId||level>=9)continue;
+            const [x,z]=cell.centroid,p=proof.project([x,.15+3.1*(level+1),z]);
+            if(p&&document.elementFromPoint(p.x,p.y)===canvas){
+                const hit=proof.pick(p.x,p.y);
+                if(hit?.face==='top'&&hit.cellId===id&&hit.level===level)return {...p,hit};
+            }
+        }
+        return null;
+    ''')
+    assert roof, 'No visible source-aligned roof is editable in the wider workspace'
+    wide_added=(roof['hit']['cellId'],roof['hit']['level']+1)
+    wide_after=push('10-map-auto-stack',roof,wide_before,add=wide_added)
+    browser.request('/refresh', {})
+    wait(startup, 'Wider draft reload did not initialize')
+    wait(lambda: browser.snapshot() and census(browser.snapshot())==wide_after, 'Wider draft was not restored')
+    edit()
+    browser.click('#painterArea')
+    wait(startup,'Starter painter did not reopen')
+    wait(lambda: browser.snapshot() and census(browser.snapshot())==n3,'Wider workspace replaced the existing starter draft')
+    events['09-map-auto-scope']=auto
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}

@@ -162,7 +162,7 @@ function support(draw,c,edge,y,seed){
  wall(draw,at(r,f,y0),at(r,k,y0),at(r,k,y),at(r,f,y),'concrete')
 }
 
-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true,bangladesh=true}={}){
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true,bangladesh=true,widePalette=false}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
  const {nodes,knots}=topology(cells), stock=new Map()
@@ -193,8 +193,11 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    const tower=motifs&&!above&&!local.some(Boolean)
    const decorated=detail&&motifs&&bangladesh
    const seed=hash(c.id+':'+level+':'+kind)
-   const [colors,roof,trim]=styles[kind]
-   const tone=colors[(hash(c.id+':'+kind)>>>2)%colors.length]
+   const [colors,standardRoof,standardTrim]=styles[kind]
+   const buildingSeed=hash(c.id+':'+kind),style=buildingSeed>>>2
+   const roof=widePalette&&kind==='apartment'?['bluegray','terracotta','roof','bluegray','oxide'][style%5]:standardRoof
+   const trim=widePalette&&kind==='apartment'?['sand','stone','bluegray'][style%3]:standardTrim
+   const tone=colors[style%colors.length]
    const flags=(other,plane)=>on(other,level)||plane==='bottom'&&below&&on(other,level-1)||plane==='top'&&above&&on(other,level+1)
    const current=(other,plane)=>Number(on(other,level))+(plane==='bottom'?Number(on(other,level-1)):plane==='top'?Number(on(other,level+1)):0)
    const relief=detail&&level===0&&[...fronts].some(e=>!c.near[e])

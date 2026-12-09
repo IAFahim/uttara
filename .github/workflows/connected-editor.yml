@@ -1,4 +1,4 @@
-name: Uttara Painter street-life visual proof
+name: Uttara Painter visible behavior
 on:
   pull_request:
     branches: [main]
@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 3d73389a9bf0d0dd11e4488cf6010f45c27f1cc2
+          ref: daf45c260d3b5f1543d73a9f8683f4f5d882d099
           path: baseline
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -28,7 +28,7 @@ jobs:
         run: |
           cmp baseline/site/data/world.json site/data/world.json
           node tests/painter-roads.test.mjs
-          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs tests/painter-street-*.test.mjs
+          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs tests/painter-street-*.test.mjs tests/painter-sector3-*.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
           receipt="$RUNNER_TEMP/painter-ledgers"
@@ -66,6 +66,8 @@ jobs:
         with:
           name: uttara-painter-visual-review
           path: |
+            ${{ runner.temp }}/painter-visual-proof/before-sector3-matched.png
+            ${{ runner.temp }}/painter-visual-proof/after-sector3-matched.png
             ${{ runner.temp }}/painter-visual-proof/before-aerial-45.png
             ${{ runner.temp }}/painter-visual-proof/before-street.png
             ${{ runner.temp }}/painter-visual-proof/after-aerial-45.png
@@ -75,4 +77,6 @@ jobs:
             ${{ runner.temp }}/painter-visual-proof/before-street-night.png
             ${{ runner.temp }}/painter-visual-proof/after-street-night.png
             ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
+            ${{ runner.temp }}/painter-visual-proof/09-map-auto-road-frame.png
+            ${{ runner.temp }}/painter-visual-proof/10-map-auto-stack.png
           if-no-files-found: warn

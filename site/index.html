@@ -120,7 +120,7 @@
     </div>
     <div id="painterReticle" class="painter-reticle" aria-hidden="true" hidden></div>
     <section id="painterTools" class="card painter-tools" aria-label="Sector 3 voxel painter" hidden>
-      <div class="eyebrow">UTTARA PAINTER <span class="right">SECTOR 3</span></div>
+      <div class="eyebrow">UTTARA PAINTER <span class="right" id="painterAreaLabel">SECTOR 3</span></div>
       <div class="painter-swatches" role="group" aria-label="Building brushes">
         <button type="button" class="quiet" data-painter-brush="residence" aria-pressed="true"><i class="paint-house" aria-hidden="true"></i>Residence</button>
         <button type="button" class="quiet" data-painter-brush="shop" aria-pressed="false"><i class="paint-shop" aria-hidden="true"></i>Shop</button>
@@ -136,6 +136,7 @@
         <button id="painterSound" type="button" class="quiet" aria-pressed="false">Sound</button>
         <button id="painterNextBlock" type="button" class="quiet">Next block</button>
       </div>
+      <a id="painterArea" class="quiet" href="?painter-area=sector3-road-frame">Map (auto) · wider pilot</a>
       <p id="painterHelp" class="muted">Ground to start, side to extend, roof to stack. Right-click or Alt-click to erase.</p>
       <p id="painterStatus" class="muted" role="status" aria-atomic="true">Sector 3 pilot</p>
     </section>

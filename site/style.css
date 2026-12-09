@@ -116,3 +116,7 @@ footer a{pointer-events:auto}
  .painter-swatches i{width:.56rem;height:.56rem}
  #painterHelp{display:none}
 }
+
+.road-framed-painter.is-painting .mini-card{width:clamp(5.5rem,11vw,8.25rem)}
+.road-framed-painter .painter-tools{box-shadow:0 9px 24px #12171366}
+.road-framed-painter #painterStatus{color:#b1efdf;border-inline-start:2px solid #76bea5;padding-inline-start:.45rem}

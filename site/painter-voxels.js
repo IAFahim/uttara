@@ -73,7 +73,15 @@ export function createVoxelPainter(cells, options = {}) {
  const maxHistory = Number.isInteger(options.historyLimit) ? Math.max(1,Math.min(64,options.historyLimit)) : 48
  const storage = options.storage, storageKey = options.storageKey ?? STORE
  const onChange = typeof options.onChange === 'function' ? options.onChange : () => {}
- const baseline = options.seed === false ? new Map() : makeSeed(grid, places)
+ const baseline = options.seed === false || Array.isArray(options.seed) ? new Map() : makeSeed(grid, places)
+ if(Array.isArray(options.seed)){
+  if(options.seed.length>grid.length*LEVELS)throw new TypeError('Invalid map seed')
+  for(const row of options.seed){
+   const k=key(row?.cellId,row?.level)
+   if(k<0||!VOXEL_SWATCHES.includes(row.swatch)||baseline.has(k))throw new TypeError('Invalid map seed')
+   baseline.set(k,row.swatch)
+  }
+ }
  const past = [], future = []
  let current = baseline, draft = null, status = storage ? 'empty' : 'disabled'
  const textLimit = 128 + JSON.stringify(revision).length + grid.reduce((n,c) => n + LEVELS * (JSON.stringify(c.id).length + 60), 0)

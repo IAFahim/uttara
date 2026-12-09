@@ -130,7 +130,7 @@ function fitPainterEdit(center,block=false){
   const ctl=state.ctl,rect=ctl.canvas.getBoundingClientRect()
   if(rect.width<1||rect.height<1)return
   const aspect=rect.width/rect.height
-  ctl.focus?.(...(center??ctl.painterCenter),{distance:block?Math.max(72,90/Math.max(.4,aspect)):Math.max(140,157/Math.max(.3,aspect)),pitch:.88})
+  ctl.focus?.(...(center??ctl.painterCenter),{distance:block?Math.max(72,90/Math.max(.4,aspect)):Math.max(140,(ctl.painterDistance===148?157:ctl.painterDistance)/Math.max(.3,aspect)),pitch:.88})
 }
 function setMode(mode) {
   if (!state.world || !['orbit','street','map','edit'].includes(mode)) return
@@ -157,7 +157,7 @@ function setMode(mode) {
     }
     state.ctl.setMode?.(mode)
     if(from==='map'&&mode!=='map')state.ctl.focus?.(state.map.x,state.map.z,{street:mode==='street'})
-    if(from==='edit'&&mode==='orbit')state.ctl.focus?.(...state.ctl.painterCenter,{distance:148,pitch:Math.PI/4})
+    if(from==='edit'&&mode==='orbit')state.ctl.focus?.(...state.ctl.painterCenter,{distance:state.ctl.painterDistance,pitch:Math.PI/4})
   }
 }
 function mountPainter(){
@@ -169,7 +169,18 @@ function mountPainter(){
     setMode('street');ctl.focus?.(...ctl.painterRoad,{street:true,lookAt:[1878.8,160.3]})
     togglePanel(false)
   })
-  if(cityStyle){ctl.focus(...ctl.painterCenter,{distance:148,pitch:Math.PI/4});text('styleModeCaption','Painted Sector 3 on mapped roads. Outside the pilot, the existing map is unchanged.')}
+  if(cityStyle){
+    ctl.focus(...ctl.painterCenter,{distance:ctl.painterDistance,pitch:Math.PI/4})
+    const framed=ctl.painterScope==='sector3-road-frame', asked=new URLSearchParams(location.search).get('painter-area')==='sector3-road-frame', link=$('painterArea')
+    const query=new URLSearchParams(location.search)
+    if(asked)query.delete('painter-area');else query.set('painter-area','sector3-road-frame')
+    link.href=query.size?'?'+query:'./index.html'
+    link.textContent=asked?'Back to two-block draft':'Map (auto) · wider pilot'
+    $('scene').classList.toggle('road-framed-painter',framed)
+    text('painterAreaLabel',framed?'ROAD-FRAMED PILOT':'SECTOR 3')
+    if(framed)text('painterHelp','Teal corners mark editable lots. Stack mapped roofs or grow sideways on joined plots.')
+    text('styleModeCaption',framed?`Road-framed Sector 3 pilot, not an official boundary. ${ctl.painterMappedBuildings} mapped buildings have estimated heights. Stack or erase those buildings; grow sideways on joined plots. This workspace keeps a separate browser draft.`:asked?'The wider map source is unavailable. The two-block draft is unchanged.':'Painted Sector 3 on mapped roads. Outside the pilot, the existing map is unchanged.')
+  }
 }
 function togglePanel(next) {
   show($('panel'),next)

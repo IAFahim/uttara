@@ -112,7 +112,9 @@ void main(){
    lit+=vec3(.42,.25,.083)*pool*pool*(1.-smoothstep(.38,3.2,vWorld.y))*(.32+.68*max(0.,N.y));
  }
  float airy=1.15-.25*clamp((vWorld.y+uEye.y)/290.,0.,1.),fog=clamp(1.-exp(-max(0.,eyeD-70.)*uHaze*airy),0.,.76);
- gl_FragColor=vec4(mix(clamp(lit,0.,1.),uFog,fog),1.);
+ vec3 shaded=mix(clamp(lit,0.,1.),uFog,fog);
+ if(uPainterTint.a<0.)shaded=mix(shaded,uPainterTint.rgb,-uPainterTint.a);
+ gl_FragColor=vec4(shaded,1.);
 }`}
 export function program(gl){const p=gl.createProgram();
  for(const [t,src] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragmentSource(!!gl.getExtension('OES_standard_derivatives'))]]){const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error('Map shader: '+gl.getShaderInfoLog(sh));gl.attachShader(p,sh);gl.deleteShader(sh)}
