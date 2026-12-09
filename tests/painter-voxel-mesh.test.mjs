@@ -71,7 +71,11 @@ test('indexed rounded shell, sloping roof, exact pick ranges and deterministic p
 test('all eight dual-corner occupancy bits keep the core shell watertight and within addressed lots',()=>{
  for(let bits=1;bits<256;bits++){
   const entries=morton.filter((_,i)=>bits&(1<<i)), o=build(entries,{motifs:false,detail:false})
-  try{structural(o);structural(build(entries,{detail:false}),{closed:false})}catch(e){throw new Error('occupancy '+bits+': '+e.message,{cause:e})}
+  try{
+   structural(o);structural(build(entries,{detail:false}),{closed:false})
+   structural(build(entries,{motifs:false,detail:false,facadeStreet:true}))
+   structural(build(entries,{detail:false,facadeStreet:true}),{closed:false})
+  }catch(e){throw new Error('occupancy '+bits+': '+e.message,{cause:e})}
  }
 })
 
@@ -158,4 +162,23 @@ test('equal-height roofs notch a continuous shared passage without opening the s
  const y=new Set(Array.from({length:roof.end-roof.start},(_,i)=>coord(isolated.mesh,roof.start+i)[1]))
  assert.equal(y.size,3,'tower needs a roof rim, inset shoulder, and crown')
  assert.ok(Math.max(...y)-Math.min(...y)>.5)
+})
+
+test('stacked apartment coats continue through buried seams and retain a real roof',()=>{
+ const entries=[v('a',0,'apartment'),v('a',1,'apartment'),v('b',0,'apartment')]
+ for(const detail of [false,true]){
+  const closed=build(entries,{detail,facadeStreet:true})
+  structural(closed,{closed:false})
+  assert.equal(closed.parts.some(p=>p.cellId==='a'&&p.level===0&&p.face==='top'),false)
+  const wraps=closed.parts.filter(p=>p.cellId==='a'&&p.level===0&&p.face==='side')
+  const material=[]
+  for(const p of wraps)for(let i=p.start;i<p.end;i++){
+   const j=closed.mesh.i[i]*11
+   if(closed.mesh.v[j+1]>=BASE+W-1e-7)material.push(closed.mesh.v[j+6])
+  }
+  assert.ok(material.length>0)
+  assert.ok(material.every(s=>s!==swatch('roof')&&s!==swatch('bluegray')&&s!==swatch('terracotta')),'a buried roof stripe returned')
+  const top=closed.parts.find(p=>p.cellId==='a'&&p.level===1&&p.face==='top')
+  assert.ok(top.end>top.start)
+ }
 })

@@ -22,13 +22,14 @@ function extrude(draw,front,back,face,edge){
  }
 }
 
-export function emitBangladeshFrontage(draw,c,edge,level,kind,y,{street,seed}){
+export function emitBangladeshFrontage(draw,c,edge,level,kind,y,{street,seed,facadeStreet=false}){
  if(!street)return
  const a=c.corners[edge],b=c.corners[(edge+1)%4],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
  if(width<2)return
  const cx=c.center[0],cz=c.center[1],salt=(seed+Math.imul(edge+1,2654435761))>>>0
  const variety=shift=>(salt>>>shift)%6
  const at=(t,h,d)=>{
+  if(facadeStreet&&level)d+=.019
   const x=a[0]+dx*t,z=a[1]+dz*t
   return [x+(cx-x)*d,y+h,z+(cz-z)*d]
  }
@@ -40,16 +41,27 @@ export function emitBangladeshFrontage(draw,c,edge,level,kind,y,{street,seed}){
   const lx=(X-x)*width,ly=Z-z,length=Math.hypot(lx,ly),nx=ly*thick/(2*width*length),ny=-lx*thick/(2*length)
   plate([[x+nx,z+ny],[X+nx,Z+ny],[X-nx,Z-ny],[x-nx,z-ny]],d,k,color)
  }
+ if(facadeStreet&&level===0&&kind!=='shop'&&kind!=='mall'){
+  rect(.18,.24,.40,2.10,.096,.151,'grille')
+  rect(.172,.22,.408,.30,.079,.167,'stone')
+  rect(.17,2.09,.41,2.22,.083,.157,'concrete')
+  for(let i=0;i<7;i++){
+   const t=.202+i*.029
+   rect(t,.30,t+.005,2.09,.088,.10,'dark')
+  }
+  return
+ }
  const surface=variety(9),chip=profile[surface],u=.49+(surface%2)*.015
  const z0=level?.23:.54
- plate(chip.map(([t,h])=>[u+(t-.5)*.06,z0+h*(level?.36:1.02)]),.014,.052,lime[surface],'concrete')
- for(let i=0;i<3;i++){
+ if(!facadeStreet||level===0)plate(chip.map(([t,h])=>[u+(t-.5)*.06,z0+h*(level?.36:1.02)]),.014,.052,lime[surface],'concrete')
+ for(let i=0;i<(!facadeStreet||level===0?3:0);i++){
   const x=u+(i%2?-.004:-.017),h=z0+.13+i*(level?.068:.165)
   rect(x,h,x+.022+(i%2)*.005,h+(level?.037:.079),.011-i*.0004,.057,pigment[surface])
  }
  if(level){
   const grill=variety(0),metal=['grille','bluegray','dark','grille','moss','dark'][grill]
-  const l=.15+(grill%2)*.023,r=.85-(grill%3)*.015,h=.85,H=1.79+(grill%3)*.09
+  const start=(grill&1)?.53:.14
+  const l=facadeStreet?start:.15+(grill%2)*.023,r=facadeStreet?start+.32:.85-(grill%3)*.015,h=.85,H=(facadeStreet?1.57:1.79)+(grill%3)*.09
   rect(l-.009,H,r+.009,H+.08,.004,.036,metal)
   rect(l-.006,h,r+.006,h+.052,.006,.034,metal)
   const bays=3+(grill%3),pitch=(r-l)/bays

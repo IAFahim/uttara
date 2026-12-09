@@ -14,6 +14,12 @@ const styles={
  apartment:[['concrete','aqua','white','plaster','rose'],'bluegray','bluegray'],
  mall:[['sand','bluegray','aqua','plaster','white'],'concrete','gold']
 }
+const streetStyles={
+ residence:[['plaster','cream','white','sand'],'roof','brick'],
+ shop:[['cream','concrete','plaster','sand'],'roof','brick'],
+ apartment:[['concrete','plaster','cream','white'],'roof','brick'],
+ mall:[['concrete','cream','sand','plaster'],'concrete','bluegray']
+}
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 const centre=p=>p.reduce(([x,z],v)=>[x+v[0]/p.length,z+v[1]/p.length],[0,0])
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -71,12 +77,12 @@ function triangles(mesh){
  }
 }
 
-function crown(c,slot,flags,knots,occupied,fronts,walkway){
+function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet){
  const connected=c.near.map(flags), cut=c.corners.map((p,i)=>{
   if(connected[i]||connected[(i+3)%4])return [p,p,p]
   const around=knots.get(c.pointIds[i]), count=around.reduce((n,a)=>n+occupied(a),0)
   const prev=c.corners[(i+3)%4], next=c.corners[(i+1)%4]
-  const reach=slot.lid ? .58 : count>1 ? .73 : .84
+  const reach=facadeStreet?(slot.lid?.42:count>1?.48:.55):(slot.lid?.58:count>1?.73:.84)
   const a=mix(p,prev,Math.min(.18,reach/len(p,prev))), b=mix(p,next,Math.min(.18,reach/len(p,next)))
   const q=mix(p,c.center,slot.lid ? .056 : .027)
   return [a,mix(mid(a,b),q,.58),b]
@@ -98,6 +104,25 @@ function crown(c,slot,flags,knots,occupied,fronts,walkway){
   tags.push({edge:(i+3)%4,corner:true},{edge:i,corner:true},...Array.from({length:divisions.length+1},(_,bay)=>({edge:i,bay,shops})))
  }
  return {rim,tags}
+}
+
+function coherentFacade(style,level,slot,tag,seed,kind,above,front){
+ const [tone,roof,trim]=style
+ const commercial=kind==='shop'||kind==='mall'
+ if(slot.name==='base')return level?tone:'stone'
+ if(slot.name==='eave')return above?tone:roof
+ if(tag.corner)return tone
+ if(level===0&&tag.shops){
+  if(commercial)return facade(style,level,slot,tag,false,seed)
+  if(slot.recess&&tag.bay===2)return 'dark'
+  if(slot.recess&&tag.bay===6)return 'grille'
+  return tone
+ }
+ const window=tag.shops?portal(tag.bay):tag.bay===2||tag.bay===4
+ if(slot.name==='window'&&window)return front?'glass':'bluegray'
+ if(front&&tag.shops&&(seed&3)===0&&tag.bay===4)return trim
+ if(slot.name==='balcony'&&front&&window)return 'concrete'
+ return tone
 }
 
 function facade(style,level,slot,tag,shared,seed){
@@ -162,7 +187,7 @@ function support(draw,c,edge,y,seed){
  wall(draw,at(r,f,y0),at(r,k,y0),at(r,k,y),at(r,f,y),'concrete')
 }
 
-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true,bangladesh=true,widePalette=false}={}){
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
  const {nodes,knots}=topology(cells), stock=new Map()
@@ -190,20 +215,20 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    const above=on(c,level+1), below=on(c,level-1)
    const local=c.near.map(d=>on(d,level))
    const walkway=c.near.map(d=>on(d,level)&&!on(d,level+1))
-   const tower=motifs&&!above&&!local.some(Boolean)
+   const tower=motifs&&!above&&!local.some(Boolean)&&(!facadeStreet||!below)
    const decorated=detail&&motifs&&bangladesh
    const seed=hash(c.id+':'+level+':'+kind)
-   const [colors,standardRoof,standardTrim]=styles[kind]
+   const [colors,standardRoof,standardTrim]=(facadeStreet?streetStyles:styles)[kind]
    const buildingSeed=hash(c.id+':'+kind),style=buildingSeed>>>2
-   const roof=widePalette&&kind==='apartment'?['bluegray','terracotta','roof','bluegray','oxide'][style%5]:standardRoof
-   const trim=widePalette&&kind==='apartment'?['sand','stone','bluegray'][style%3]:standardTrim
+   const roof=!facadeStreet&&widePalette&&kind==='apartment'?['bluegray','terracotta','roof','bluegray','oxide'][style%5]:standardRoof
+   const trim=!facadeStreet&&widePalette&&kind==='apartment'?['sand','stone','bluegray'][style%3]:standardTrim
    const tone=colors[style%colors.length]
    const flags=(other,plane)=>on(other,level)||plane==='bottom'&&below&&on(other,level-1)||plane==='top'&&above&&on(other,level+1)
    const current=(other,plane)=>Number(on(other,level))+(plane==='bottom'?Number(on(other,level-1)):plane==='top'?Number(on(other,level+1)):0)
    const relief=detail&&level===0&&[...fronts].some(e=>!c.near[e])
    const base={y,plane:'bottom',inset:.035,name:'base'}
    const head={y:y+2.57,inset:.043,name:'head'}
-   const eave={y:tower?hi-.57:hi,plane:'top',lid:true,inset:above ? .035 : .067,name:'eave'}
+   const eave={y:tower?hi-.57:hi,plane:'top',lid:true,inset:above?.035:facadeStreet?.052:.067,name:'eave'}
    const rows=relief?[
     base,{y:y+.22,inset:.035,name:'base'},
     {y:y+.34,inset:.036,name:'threshold',recess:.115},
@@ -211,13 +236,13 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
     {y:y+2.36,inset:.048,name:'soffit'},head,eave
    ]:[
     base,{y:y+.22,inset:.035,name:'base'},
-    {y:y+.57,inset:.008,name:'balcony'},{y:y+.78,inset:.008,name:'balcony'},
+    {y:y+.57,inset:facadeStreet?.023:.008,name:'balcony'},{y:y+.78,inset:facadeStreet?.023:.008,name:'balcony'},
     {y:y+.93,inset:.048,name:'sill'},{y:y+2.22,inset:.048,name:'window'},head,eave
    ]
    // A plane shared by vertical voxels must be the same shape from either side.
    if(above){rows.at(-1).lid=false;rows.at(-1).inset=.035}
    const surfaceRows=(detail?rows:[rows[0],rows[2],rows[5],rows.at(-1)])
-   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[]))
+   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[],facadeStreet))
    const {tags}=rings[0]
    const group={cellId:c.id,level}
    for(let edge=0;edge<4;edge++){
@@ -235,12 +260,14 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
        const tag=tags[i]
        if(tag.edge!==edge||local[edge]&&!tag.corner)continue
        const j=(i+1)%tags.length
-       wall(draw,lo[i],lo[j],high[j],high[i],facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed))
+       const material=facadeStreet?coherentFacade([tone,roof,trim],level,surfaceRows[k],tag,buildingSeed,kind,above,fronts.has(edge)):
+        facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed)
+       wall(draw,lo[i],lo[j],high[j],high[i],material)
       }
      }
     })
     if(decorated&&!local[edge])append(parts,{...group,face:'side',edge,accessory:true},()=>
-     emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed}))
+     emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed:facadeStreet&&level?buildingSeed:seed,facadeStreet}))
    }
    if(!above)append(parts,{...group,face:'top'},()=>{
     const rim=rings.at(-1).rim
@@ -249,7 +276,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
     const inner=rim.map(p=>point3(mix([p[0],p[2]],c.center,tower ? .39 : .16),tier))
     for(let i=0;i<rim.length;i++){
      const j=(i+1)%rim.length
-     wall(draw,rim[i],rim[j],inner[j],inner[i],walkway[tags[i].edge]?'stone':trim)
+     wall(draw,rim[i],rim[j],inner[j],inner[i],walkway[tags[i].edge]?'stone':facadeStreet?tone:trim)
     }
     cap(draw,inner,point3(c.center,tower?hi:tier),roof)
    })

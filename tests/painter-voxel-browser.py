@@ -408,6 +408,29 @@ def run(browser, root_url, output):
     wait(startup,'Starter painter did not reopen')
     wait(lambda: browser.snapshot() and census(browser.snapshot())==n3,'Wider workspace replaced the existing starter draft')
     events['09-map-auto-scope']=auto
+    reduce_motion(True)
+    architecture = {}
+    for scope, extra, label in [('starter','', 'street'),('wider','&painter-area=sector3-road-frame','aerial')]:
+        paired = []
+        for mode, param in [('legacy','&facade=legacy'),('street-style','')]:
+            browser.request('/url', {'url': candidate+extra+param})
+            wait(startup, 'Building comparison failed to boot')
+            wait(lambda: browser.snapshot(), 'Building comparison is missing its render proof')
+            if scope=='wider':
+                wait(lambda: browser.js('return window.__voxelProof.mapAuto()'), 'Building comparison is not using wider scope')
+            else:
+                street()
+            lighting('day')
+            pose = browser.snapshot()['pose']
+            canvas = browser.request('/element', {'using':'css selector','value':'#world canvas'})['element-6066-11e4-a52e-4f735466cecf']
+            pixels = base64.b64decode(browser.request('/element/'+canvas+'/screenshot'),validate=True)
+            assert pixels.startswith(b'\x89PNG\r\n\x1a\n') and len(pixels)>4000
+            take(f'architecture-{scope}-{label}-{mode}')
+            paired.append({'pose':pose,'canvas_sha256':hashlib.sha256(pixels).hexdigest()})
+        assert paired[0]['pose']==paired[1]['pose'], (scope,paired)
+        assert paired[0]['canvas_sha256']!=paired[1]['canvas_sha256'], ('No visible architecture change',scope)
+        architecture[scope] = paired
+    events['architecture-matched']=architecture
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}
