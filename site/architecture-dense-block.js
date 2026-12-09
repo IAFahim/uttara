@@ -172,7 +172,7 @@ export function denseBlockPlan(model,o,opt={}){
 }
 function masonry(mesh,s,material,kind,misc){
  const {a,b,u,width,nx,nz,ux,uz,x,z,half,depth,h}=s,band=half>1.02?2:1
- const l=-half,r=half,lo=1.12,hi=2.67,full=[[-u,0,0],[width-u,0,0],[width-u,h,0],[-u,h,0]]
+ const l=-half,r=half,[lo,hi]=s.panel??[1.12,2.67],full=[[-u,0,0],[width-u,0,0],[width-u,h,0],[-u,h,0]]
  const hole=[[l,lo,0],[r,lo,0],[r,hi,0],[l,hi,0]]
  function face(p,want,mat,tag=0,extra=0){
   const v=p.map(([k,y,d])=>{const e=k===-u?a:k===width-u?b:null;return [(e?e[0]:x+k*ux)-d*nx,y,(e?e[1]:z+k*uz)-d*nz]})

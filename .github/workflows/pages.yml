@@ -75,6 +75,7 @@ jobs:
           node tests/game-facade-closure-3-n1.mjs
           node tests/game-facade-closure-6-n3.mjs
           node tests/game-facade-closure-6-n2.mjs
+          node tests/rivers-edge-estimate.mjs
           node tests/renderer-street.mjs
           node tests/smuct-map.mjs
           node tests/uu-framing.mjs
