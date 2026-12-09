@@ -307,7 +307,7 @@ export async function createUttaraRenderer(canvas,options){
   const fx=s.motion,f=fx?clamp((now-fx.started)/180,0,1):1
   const scale=fx?(fx.remove?Math.max(.015,(1-f)**2):1-.42*(1-f)**3):1
   gl.uniform2f(un.PainterTransform,fx?.base??0,scale)
-  gl.uniform4fv(un.PainterTint,s.tint??(mapDraft&&fx&&!fx.remove?[.97,.73,.34,(1-f)*.53]:[0,0,0,0]))
+  gl.uniform4fv(un.PainterTint,s.tint??(mapDraft&&fx&&!fx.remove?[.97,.73,.34,-(1-f)*.43]:[0,0,0,0]))
   const actor=s.streetPose
   if(actor){gl.uniform3f(un.StreetOffset,actor.x,actor.y,-actor.n);gl.uniform2f(un.StreetTurn,Math.cos(actor.yaw),Math.sin(actor.yaw))}
   for(const q of s.gpu){gl.bindBuffer(gl.ARRAY_BUFFER,q.vb);for(const [name,size,offset,type,norm,def] of [['Position',3,0,gl.FLOAT,false,0],['Normal',3,12,gl.BYTE,true,0],['Mat',1,15,gl.UNSIGNED_BYTE,false,0],['Local',2,16,gl.FLOAT,false,0],['Kind',1,24,gl.UNSIGNED_BYTE,false,8],['Misc',1,26,gl.UNSIGNED_SHORT,false,0]]){const loc=at[name];if(loc<0)continue;if(q.shadow&&name!=='Position'){gl.disableVertexAttribArray(loc);gl.vertexAttrib1f(loc,def)}else{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,norm,q.shadow?12:28,offset)}}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,q.ib);gl.drawElements(gl.TRIANGLES,q.count,q.type,0);stats.drawCalls++}
