@@ -16,11 +16,11 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   const centers=[...blocks.values()].map(([x,z,n])=>[x/n,z/n])
   const reduced=win.matchMedia('(prefers-reduced-motion: reduce)')
-  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=-1
+  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=-1,previewQueued=false
   const mountedLabel=canvas.getAttribute('aria-label')
   function mark(action){
-    const count=model.entries().length,saving=model.storageStatus(),save=typeof saving==='string'?saving:saving?.state??saving?.status
-    const saved=save==='saved'?'Saved in this browser':save==='unavailable'||save==='error'||save==='blocked'||save==='failed'?'Not saved: browser storage unavailable':save==='incompatible'?'Saved draft does not match this map':'Browser autosave'
+    const count=model.entries().length,save=model.storageStatus()
+    const saved=save==='saved'?'Saved in this browser':save==='restored'?'Browser draft restored':save==='invalid'?'Saved draft could not be read':save==='disabled'||save==='unavailable'?'Not saved: browser storage unavailable':'Browser autosave'
     tools.dataset.voxelCount=String(count)
     undo.disabled=!model.canUndo();redo.disabled=!model.canRedo()
     status.textContent=action+' · '+count+' '+(count===1?'piece':'pieces')+' · '+saved
@@ -67,6 +67,11 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     tools.dataset.previewAction=target?(remove?'remove':'add'):''
     ctl.setPainterPreview(hit,target,remove)
   }
+  function afterFrame(){
+    if(previewQueued)return
+    previewQueued=true
+    win.requestAnimationFrame(()=>{previewQueued=false;if(enabled&&!stroke)preview(aim??hover)})
+  }
   function edit(pos,remove){
     const hit=pick(pos),target=hit?model.target(hit,remove):null
     if(!target)return false
@@ -98,7 +103,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   function action(fn,result){
     if(!enabled)return
     finish(false)
-    if(fn.call(model)){ctl.clearPainterAnimations?.();ctl.redrawPainter();mark(result);preview(aim??hover)}
+    if(fn.call(model)){ctl.clearPainterAnimations?.();ctl.redrawPainter();mark(result);preview(null);afterFrame()}
   }
   function setEditing(value){
     if(value===enabled)return
@@ -135,7 +140,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   })
   undo.addEventListener('click',()=>action(model.undo,'Undone'))
   redo.addEventListener('click',()=>action(model.redo,'Redone'))
-  reset.addEventListener('click',()=>action(model.reset,'Paint reset; Undo restores it'))
+  reset.addEventListener('click',()=>action(model.reset,'Starting layout restored; Undo restores your edits'))
   next.disabled=centers.length<2
   next.addEventListener('click',()=>{
     if(!enabled||!centers.length)return
@@ -145,7 +150,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   })
   canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
   canvas.addEventListener('pointerdown',e=>{
-    if(!enabled||tool==='move'||e.button>2||e.button===1||e.button===0&&e.shiftKey)return
+    if(!enabled||tool==='move'||e.button>2||e.button===1||e.button===0&&e.shiftKey&&!e.altKey)return
     if(stroke){if(stroke.touch&&stroke.id!==e.pointerId){finish(false);preview(null)}return}
     if(e.isPrimary===false)return
     const remove=e.button===2||e.altKey||tool==='erase',point=pos(e)
@@ -178,13 +183,13 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     else if(stroke.touch)edit(here,stroke.remove)
     finish(true)
     if(e.pointerType==='touch'){hover=null;preview(null)}
-    else{hover=here;preview(here)}
+    else{hover=here;preview(here);afterFrame()}
   })
   const lost=e=>{if(stroke?.id===e.pointerId){finish(false);hover=null;preview(null)}}
   canvas.addEventListener('pointercancel',lost)
   canvas.addEventListener('lostpointercapture',lost)
   canvas.addEventListener('pointerleave',()=>{hover=null;if(!stroke&&!aim)preview(null)})
-  canvas.addEventListener('wheel',()=>{if(enabled){finish(false);preview(null)}},{passive:true})
+  canvas.addEventListener('wheel',e=>{if(enabled){finish(false);hover=pos(e);preview(null);afterFrame()}},{passive:true})
   win.addEventListener('blur',()=>{finish(false);hover=null;hideAim();preview(null)})
   function keyAim(key,alt,step){
     const r=canvas.getBoundingClientRect(),a=aim??hover??{clientX:r.left+r.width/2,clientY:r.top+r.height/2}
@@ -204,7 +209,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(e.repeat)return
     const remove=tool==='erase'||e.altKey||e.key==='Delete'||e.key==='Backspace'
     const here=keyAim(null,e.altKey,0)
-    if(edit(here,remove)){mark(remove?'Removed':'Built '+labels[brush]);preview(here,remove)}
+    if(edit(here,remove)){mark(remove?'Removed':'Built '+labels[brush]);preview(here,remove);afterFrame()}
     else{mark('Nothing to '+(remove?'erase':'build')+' here');preview(here,remove)}
   })
   win.addEventListener('keydown',e=>{
