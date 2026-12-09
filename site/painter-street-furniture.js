@@ -36,7 +36,7 @@ function cable(mesh,a,b,ha,hb,sag,r,mat){
 }
 
 export function emitPainterStreetFurniture(mesh,model,cells,emitDetail){
- const counts={bounds:null,sidewalks:0,trees:0,poles:0,lamps:0,wires:0}
+ const counts={bounds:null,sidewalks:0,trees:0,poles:0,lamps:0,wires:0,lightPoints:[]}
  const road=model?.registry?.get('roads:'+roadId)
  if(!cells?.length||!road||road.f.name!=='Road 6'||!ground(road.f)||road.profile||!(road.width>=4&&road.width<=8))return counts
  const p=road.streetPath||road.rr[0]
@@ -67,7 +67,10 @@ export function emitPainterStreetFurniture(mesh,model,cells,emitDetail){
   const detail=(kind,s,offset,args)=>{
    if(!emitDetail)return 0
    const [x,z]=at(s,sign*(half+offset))
-   return emitDetail(kind,{id:'painter:road6:'+kind+':'+sign+':'+s.toFixed(2),x,z,y:top,lod:2,...args},q=>mesh.box(q.swatch==='light'?{...q,solidBottom:true}:q))
+   return emitDetail(kind,{id:'painter:road6:'+kind+':'+sign+':'+s.toFixed(2),x,z,y:top,lod:2,...args},q=>{
+    if(kind==='lamp'&&q.part==='luminaire'&&q.swatch==='light')counts.lightPoints.push([q.x,q.y,q.z])
+    mesh.box(q.swatch==='light'?{...q,solidBottom:true}:q)
+   })
   }
   for(const [i,f] of (sign<0?[.13,.52,.88]:[.05,.39,.78]).entries()){
    const s=lo+(hi-lo)*f

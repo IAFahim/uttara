@@ -57,7 +57,7 @@ export function createPilotTraffic(model,painterCells){
   for(let t=0;t<route.length;t+=.25)if(!fits(roads,routePose(route,t),w,d)){valid=false;break}
   safe.set(kind,valid)
  }
- for(const [kind,offset] of [['rickshaw',25],['cng',45],['bus',63],['rickshaw',142],['cng',205]]){
+ for(const [kind,offset] of [['rickshaw',42],['cng',57],['bus',63],['rickshaw',142],['cng',205]]){
   if(safe.get(kind))actors.push({id:kind+'-'+offset,kind,offset})
  }
  if(!safe.get('bus')){
@@ -125,6 +125,9 @@ export function emitTrafficActor(m,a,swatch){
   box(0,1.12,.82,1.08,.46,.09,'glass');box(0,1.08,-.88,1.15,.60,.11,'leaf')
   for(const x of [-.61,.61]){box(x,1.07,-.46,.09,.63,.81,'leaf');box(x,1.32,.42,.06,.71,.06,'metal')}
   canopy(.67,-.98,.88,1.43,.25,'dark','sand');box(0,.75,1.092,.28,.17,.065,'light')
+  box(0,.39,-1.086,1.12,.075,.045,'dark')
+  for(const x of [-.48,.48])box(x,.57,-1.084,.16,.11,.036,'oxide')
+  for(let i=0;i<3;i++)box(0,.93+i*.063,-.94,.39,.022,.026,'grille')
   box(0,.82,-.22,1.06,.15,.38,'trunk');return
  }
  if(a.kind==='bus'){

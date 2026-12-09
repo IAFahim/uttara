@@ -72,6 +72,7 @@ export async function createUttaraRenderer(canvas,options){
  }
  const streetProof=new URLSearchParams(globalThis.location?.search??'').get('voxel-proof')==='1'
  let streetFrameProof=null,streetFurniture=null
+ const streetLamps=new Float32Array(6).fill(1e6),unlitStreet=new Float32Array(6).fill(1e6)
  function add(el,ev,fn,opt){el.addEventListener(ev,fn,opt);listeners.push(()=>el.removeEventListener(ev,fn,opt))}
  function stage(mesh,layer,b,kind='main',key=''){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind,key};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
  function retire(s){if(!s)return;const i=surfaces.indexOf(s);if(i>=0)surfaces.splice(i,1);for(const q of s.gpu){stats.triangles-=q.count/3;stats.gpuBytes-=q.bytes}clearSurface(gl,s.gpu)}
@@ -190,6 +191,9 @@ export async function createUttaraRenderer(canvas,options){
  if(painterCells.length){
   const furniture=new Mesh()
   const detail=emitPainterStreetFurniture(furniture,model,painterCells,mod?.emitDetail)
+  for(const [i,[east,,north]] of (detail.lightPoints??[]).slice(0,3).entries()){
+   streetLamps[2*i]=east;streetLamps[2*i+1]=-north
+  }
   if(detail.bounds){
    const surface=stage(furniture,'props',detail.bounds,'street-static','road6-furniture')
    if(surface)streetFurniture={surface,props:{sidewalks:detail.sidewalks,trees:detail.trees,poles:detail.poles,lamps:detail.lamps,wires:detail.wires}}
@@ -238,6 +242,8 @@ export async function createUttaraRenderer(canvas,options){
  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.depthMask(true);gl.stencilMask(255);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);gl.useProgram(p.p);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
  const near=mode==='street'?.16:Math.max(.2,distance*.02),far=mode==='street'?4000:Math.max(span*2.7,near+distance*3),A=(far+near)/(far-near),B=-2*far*near/(far-near);
  gl.uniform3f(un.StreetOffset,0,0,0);gl.uniform2f(un.StreetTurn,1,0);
+ const lamp=layers.props?streetLamps:unlitStreet
+ gl.uniform4f(un.StreetLampAB,lamp[0],lamp[1],lamp[2],lamp[3]);gl.uniform2f(un.StreetLampC,lamp[4],lamp[5]);
  gl.uniform4fv(un.Frustum,[1/lens/aspect,1/lens,A,B]);for(const [k,v] of [['Eye',eye],['Right',right],['Up',up],['Forward',fwd],['Fog',l.fog],['Sun',l.sun],['SunColor',l.sunColor]])gl.uniform3fv(un[k],v);gl.uniform1f(un.Night,l.night);gl.uniform1f(un.Shade,l.shade);gl.uniform1f(un.Haze,l.haze);
  stats.drawCalls=0;const priority={props:0,buildings:1,roads:2,water:3,channels:4,land:5,ground:6,shadows:7},visible=surfaces.filter(renderable).sort((a,b)=>priority[a.layer]-priority[b.layer]||(a.key<b.key?-1:a.key>b.key?1:0));
  if(streetProof)streetFrameProof={

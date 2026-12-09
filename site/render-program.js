@@ -26,11 +26,16 @@ uniform sampler2D uBase,uEmit,uAttr;
 uniform vec2 uGlass,uLight,uPaint,uGrille,uMoss,uShutter;
 uniform vec3 uEye,uFog,uSun,uSunColor;
 uniform float uNight,uHaze,uShade,uDepthPass;
-uniform vec4 uPainterTint;
+uniform vec4 uPainterTint,uStreetLampAB;
+uniform vec2 uStreetLampC;
 varying vec3 vWorld,vNormal;
 varying vec2 vUV,vLocal;
 varying float vKind,vMisc,vDepth;
 float band(float l,float r,float x,float w){return smoothstep(l-w,l+w,x)*(1.-smoothstep(r-w,r+w,x));}
+float streetPool(vec2 p){
+ vec2 d=(vWorld.xz-p)*vec2(.81,1.);
+ return 1.-smoothstep(0.,31.,dot(d,d));
+}
 float random(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*4375.545);}
 void main(){
  if(uDepthPass>.5){gl_FragColor=vec4(0.);return;}
@@ -102,13 +107,17 @@ void main(){
  lit+=uSunColor*spec*(.01+.082*attr.g+.080*attr.r)*mix(1.,.28,uNight);
  lit+=em*mix(.035,.97,uNight);
  if(abs(vKind-16.)<.45)lit=mix(lit,vec3(1.,.73,.34),.81*uNight);
+ if(uNight>.5&&vWorld.y<3.2&&abs(vWorld.x-uStreetLampAB.x)<18.){
+   float pool=max(max(streetPool(uStreetLampAB.xy),streetPool(uStreetLampAB.zw)),streetPool(uStreetLampC));
+   lit+=vec3(.42,.25,.083)*pool*pool*(1.-smoothstep(.38,3.2,vWorld.y))*(.32+.68*max(0.,N.y));
+ }
  float airy=1.15-.25*clamp((vWorld.y+uEye.y)/290.,0.,1.),fog=clamp(1.-exp(-max(0.,eyeD-70.)*uHaze*airy),0.,.76);
  gl_FragColor=vec4(mix(clamp(lit,0.,1.),uFog,fog),1.);
 }`}
 export function program(gl){const p=gl.createProgram();
  for(const [t,src] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragmentSource(!!gl.getExtension('OES_standard_derivatives'))]]){const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error('Map shader: '+gl.getShaderInfoLog(sh));gl.attachShader(p,sh);gl.deleteShader(sh)}
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('Map program: '+gl.getProgramInfoLog(p));gl.useProgram(p);
- const un={},at={};for(const k of ['Eye','Forward','Right','Up','Frustum','Swatches','Glass','Light','Paint','Grille','Moss','Shutter','Base','Attr','Emit','Fog','Sun','SunColor','Night','Haze','Shade','DepthPass','PainterTransform','PainterTint','StreetOffset','StreetTurn'])un[k]=gl.getUniformLocation(p,'u'+k+(k==='Swatches'?'[0]':''));for(const k of ['Position','Normal','Local','Mat','Kind','Misc'])at[k]=gl.getAttribLocation(p,'a'+k);
+ const un={},at={};for(const k of ['Eye','Forward','Right','Up','Frustum','Swatches','Glass','Light','Paint','Grille','Moss','Shutter','Base','Attr','Emit','Fog','Sun','SunColor','Night','Haze','Shade','DepthPass','PainterTransform','PainterTint','StreetOffset','StreetTurn','StreetLampAB','StreetLampC'])un[k]=gl.getUniformLocation(p,'u'+k+(k==='Swatches'?'[0]':''));for(const k of ['Position','Normal','Local','Mat','Kind','Misc'])at[k]=gl.getAttribLocation(p,'a'+k);
  return {p,un,at}
 }
 async function pixels(url){const img=new Image();img.crossOrigin='anonymous';img.src=url;await img.decode();if(!img.width||!img.height)throw Error('Invalid palette');const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);return ctx.getImageData(0,0,c.width,c.height)}
