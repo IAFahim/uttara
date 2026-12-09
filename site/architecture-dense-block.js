@@ -1,3 +1,4 @@
+import {game7N4Pin,hasGame7N4Pin} from './architecture-game-7-n4.js'
 import {game6N3Id,game6N3Pin,game6N3Basis,game6N3UtilitiesClear} from './architecture-game-6-n3.js'
 import {gameCutWall,gameFacadePins} from './game-footprints.js'
 import {denseBlockPriority11_12Recovery} from './data/dense-block-priority-11-12-recovery.js'
@@ -62,9 +63,9 @@ const pins=new Map([...gameFacadePins,...denseBlockCentralNotch,...denseBlock15_
 const concaveIds=new Set(['w593266850','w587696323','w587696333','w587696354','w593597488','w1443465044','w593589350','w593590553','w593328375','w593326851','w593327262'])
 function exactConcavePin(o,opt){
  const id=o?.id,r=pins.get(id),count=id===centralNotchId?11:id==='w502043005'?10:concaveIds.has(id)?6:0
- return r&&(gameCutWall(o)||count&&matchingNotchOutline(o.rr,count,r[4]))?r:southwestNotchPin(o)||largestSouthOddPin(o)||priorityRecoveryPin(o)||block4N1OddPin(o)||priority4ExactPin(o)||game6N3Pin(o,opt)
+ return r&&(gameCutWall(o)||count&&matchingNotchOutline(o.rr,count,r[4]))?r:southwestNotchPin(o)||largestSouthOddPin(o)||priorityRecoveryPin(o)||block4N1OddPin(o)||priority4ExactPin(o)||game6N3Pin(o,opt)||game7N4Pin(o,opt)
 }
-export const hasDenseBlockEstimate=(id,gameOnly=false)=>pins.has(id)||gameOnly===true&&id===game6N3Id
+export const hasDenseBlockEstimate=(id,gameOnly=false)=>pins.has(id)||gameOnly===true&&(id===game6N3Id||hasGame7N4Pin(id))
 const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
 function overlap(r,rect){
  for(let k=0;k<4&&r.length;k++){
@@ -124,7 +125,7 @@ function eligible(o,opt){
  const f=o?.f,rr=o?.rr
  if(!Array.isArray(rr)||rr.length!==1||!Array.isArray(rr[0]))return false
  const p=rr[0]
- if(!opt||!opt.context||opt.priorParts!==0||typeof opt.neighborParts!=='function'||!f||f.id!==o.id||f.osmId!==o.id||f.type!=='yes'||f.height!==9.3||f.levels!=null||f.heightSource!=='type-estimate'||(p.length!==4&&!exactConcavePin(o,opt))||!p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||!Object.keys(f).every(k=>['id','osmId','type','height','heightSource','levels','pts'].includes(k))||opt.shops?.length||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding)return false
+ if(!opt||!opt.context||opt.priorParts!==0||typeof opt.neighborParts!=='function'||!f||f.id!==o.id||f.osmId!==o.id||f.type!=='yes'&&!game7N4Pin(o,opt)||f.height!==9.3||f.levels!=null||f.heightSource!=='type-estimate'||(p.length!==4&&!exactConcavePin(o,opt))||!p.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))||!Object.keys(f).every(k=>['id','osmId','type','height','heightSource','levels','pts'].includes(k))||opt.shops?.length||o.art?.reference||o.art?.photoPlaced||o.art?.retailBuilding)return false
  const s=Math.sign(polygonArea(p))
  return !!s&&(exactConcavePin(o,opt)||p.every((v,i)=>s*cross(v,p[(i+1)%4],p[(i+2)%4])>.03))
 }
@@ -137,7 +138,7 @@ export function inspectDenseWall(model,o,opt,edge,t,window=null){
  if(!Number.isFinite(half+u+width)||half<.58||window&&(window.a!==a||window.b!==b||t!==.5))return null
  const point=(i,d)=>[x+i*ux+d*nx,z+i*uz+d*nz]
  const inner=[point(-half-.10,-depth-.045),point(half+.10,-depth-.045)]
- const cut=gameCutWall(o),wholeGame=game6N3Pin(o,opt)
+ const cut=gameCutWall(o),wholeGame=game6N3Pin(o,opt)||game7N4Pin(o,opt)
  if(cut||wholeGame){
   const h=half+.28,d=depth+.045
   if(wholeGame&&!game6N3UtilitiesClear(opt.streetEvidence,[point(-h-.37,-.65),point(h+.37,-.65),point(h+.37,2.65),point(-h-.37,2.65)]))return null
@@ -164,7 +165,7 @@ export function inspectDenseWall(model,o,opt,edge,t,window=null){
  return {id:o.id,a,b,min:0,h:buildingMeasures(o).h,x,z,ux,uz,nx,nz,width,u,half,depth,edge,t,window,mode:'style-estimate',...(wholeGame?{basis:game6N3Basis}:{})}
 }
 export function denseBlockPlan(model,o,opt={}){
- const r=game6N3Pin(o,opt)||pins.get(o?.id)
+ const r=game6N3Pin(o,opt)||game7N4Pin(o,opt)||pins.get(o?.id)
  if(!r||!eligible(o,opt)||r[4]!==o.rr[0].flat().join(','))return null
  const win=r[3]?insetFront(model,o,opt):null
  if(r[3]&&!win)return null
