@@ -3,7 +3,7 @@ These 3D edits are not surveyed and do not change the source completeness ledger
 Each estimate is counted once, under its review block.
 TOTAL 80 game footprint estimates | 35 checked wall inserts
 
-GAME READY 158 | SOURCE READY 154
+GAME READY 159 | SOURCE READY 155
 READY (game façade overlay only) [-7,-10] | 1/1 mapped outlines covered
 READY (game façade overlay only) [3,-1] | 222/222 mapped outlines covered
 READY (game façade overlay only) [6,-3] | 1/1 mapped outlines covered

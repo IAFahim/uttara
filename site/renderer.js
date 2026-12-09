@@ -1,3 +1,4 @@
+import {riversEdgeBasis} from './architecture-rivers-edge-estimate.js'
 import {gameFootprintFor} from './game-footprints.js'
 import { appendSmuct, matchesSmuct } from './landmarks/smuct.js';
 import { iubatStudy, isIubatStudy, emitIubatStudy } from './iubat-study.js';
@@ -25,7 +26,7 @@ export async function createUttaraRenderer(canvas,options){
  const model=makeFeatures(world,profile,gameFootprintFor),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
  const gameWallSelections=new Map();
- const insetWalls=cityInsetWalls(model,realShops,cityStyle,r=>{if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
+ const insetWalls=cityInsetWalls(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
 
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;

@@ -1,4 +1,5 @@
 import {hasGame6N2Cladding,game6N2CladdingPlan} from './architecture-game-6-n2.js'
+import {riversEdgeId,riversEdgePlan} from './architecture-rivers-edge-estimate.js'
 import {gameSingleId,singleGameWallPlan} from './architecture-game-w499025852.js'
 import {oppositeGameWallPlan,oppositeId} from './architecture-game-opposite-w502283581.js'
 import {hasEastNotchedEstimate,eastNotchedPlan} from './architecture-east-notches.js'
@@ -106,6 +107,11 @@ export function cityInsetWalls(model,shops,context=true,onApplied,targeted=true,
       const priorParts=neighborParts(o,()=>{},true).parts
       const estimated=game6N2CladdingPlan(model,o,{gameOnly,context,shops:evidence,priorParts,neighborParts,streetEvidence})
       if(estimated)return inlandWallMesh(mesh,estimated,onApplied)
+    }
+    if(context&&targeted&&o.id===riversEdgeId&&(typeof targeted!=='function'||targeted(o.id))){
+      const priorParts=neighborParts(o,()=>{},true).parts
+      const wall=riversEdgePlan(model,o,{context,shops:evidence,priorParts,neighborParts,streetEvidence})
+      if(wall)return denseBlockWallWithPlan(mesh,wall,onApplied)
     }
     const generic=prepareCityInset(model,o,{context,shops:evidence})
     if(generic)return insetMesh(mesh,generic,onApplied)
