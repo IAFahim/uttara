@@ -1,4 +1,6 @@
 import {hash,swatch} from './render-geometry.js'
+import {emitBangladeshRoof} from './painter-bangladesh-roofs.js'
+import {emitBangladeshFrontage} from './painter-bangladesh-frontage.js'
 
 export const VOXEL_HEIGHT=3.2
 const BASE=.2, EPS=1e-9
@@ -159,7 +161,7 @@ function support(draw,c,edge,y,seed){
  wall(draw,at(r,f,y0),at(r,k,y0),at(r,k,y),at(r,f,y),'concrete')
 }
 
-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true}={}){
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true,bangladesh=true}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
  const {nodes,knots}=topology(cells), stock=new Map()
@@ -188,6 +190,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    const local=c.near.map(d=>on(d,level))
    const walkway=c.near.map(d=>on(d,level)&&!on(d,level+1))
    const tower=motifs&&!above&&!local.some(Boolean)
+   const decorated=detail&&motifs&&bangladesh
    const seed=hash(c.id+':'+level+':'+kind)
    const [colors,roof,trim]=styles[kind]
    const tone=colors[(hash(c.id+':'+kind)>>>2)%colors.length]
@@ -232,6 +235,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
       }
      }
     })
+    if(decorated&&!local[edge])append(parts,{...group,face:'side',edge,accessory:true},()=>
+     emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed}))
    }
    if(!above)append(parts,{...group,face:'top'},()=>{
     const rim=rings.at(-1).rim
@@ -244,6 +249,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
     }
     cap(draw,inner,point3(c.center,tower?hi:tier),roof)
    })
+   if(!above&&decorated&&![...levels.keys()].some(other=>other>level))
+    append(parts,{...group,face:'top',accessory:true},()=>{maxHeight=Math.max(maxHeight,emitBangladeshRoof(draw,c,{seed,kind,level,hi,tower}))})
    if(!below)append(occluders,group,()=>cap(draw,rings[0].rim,point3(c.center,y),'concrete',true))
    if(motifs&&level>0&&!below){
     const exposed=[0,1,2,3].filter(i=>!local[i])

@@ -69,7 +69,9 @@ assert.equal(nearest(planted).gap,0,'Moving the cell onto real asphalt did not t
 console.log(`Sector 3 [${PAINTER_CENTER}]: ${cells.length} stable cells, ${roadTriangles.length} real asphalt triangles, minimum ${minimum.toFixed(3)} m, planted contact rejected`)
 
 const mesh=new Mesh(),voxels=createVoxelPainter(cells).entries()
-emitPainterVoxels(mesh,cells,voxels)
+const {parts}=emitPainterVoxels(mesh,cells,voxels)
+const accessories=parts.filter(p=>p.accessory)
+assert.ok(accessories.some(p=>p.face==='top')&&accessories.some(p=>p.face==='side'),'Guard must see the new rooftop and frontage triangles')
 const unique=new Map()
 for(let i=0;i<mesh.i.length;i+=3){
  const p=mesh.i.slice(i,i+3).map(k=>[Math.fround(mesh.v[k*11]),-Math.fround(mesh.v[k*11+2])])
@@ -85,7 +87,12 @@ const checkGeometry=triangles=>{
 }
 voxelClearance=checkGeometry(unique.values())
 assert.ok(voxelClearance>=PAINTER_SETBACK-.001,'Painted voxel geometry touches mapped asphalt: '+voxelClearance)
-const sample=[...unique.values()].find(p=>new Set(p.map(q=>q.join(','))).size===3)
+const sample=accessories.filter(p=>p.face==='side').flatMap(({start,end})=>{
+ const result=[]
+ for(let i=start;i<end;i+=3)result.push(mesh.i.slice(i,i+3).map(k=>[Math.fround(mesh.v[k*11]),-Math.fround(mesh.v[k*11+2])]))
+ return result
+}).find(([a,b,c])=>Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))>1e-6)
+assert.ok(sample,'Expected an actual frontage triangle with ground area')
 const middle=[0,1].map(k=>sample.reduce((sum,p)=>sum+p[k]/3,0))
 assert.equal(checkGeometry([sample.map(p=>p.map((v,k)=>v+centre(k)-middle[k]))]),0,'The rendered-geometry guard accepted a planted asphalt overlap')
-console.log(`Painter M2: ${voxels.length} voxels, ${mesh.i.length/3} triangles (${unique.size} distinct ground projections), ${voxelClearance.toFixed(3)} m minimum clearance`)
+console.log(`Painter M3: ${voxels.length} voxels, ${mesh.i.length/3} triangles (${unique.size} distinct ground projections; ${accessories.reduce((n,p)=>n+(p.end-p.start)/3,0)} accessory triangles), ${voxelClearance.toFixed(3)} m minimum clearance`)

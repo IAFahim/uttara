@@ -1,4 +1,4 @@
-name: Uttara Painter M2 visual proof
+name: Uttara Painter M3 visual proof
 on:
   pull_request:
     branches: [main]
@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c08517f0798a3b8446002a62c765d171e68cd88d
+          ref: f5865546eb28ffd15e923bafd0da1f649dfdcf55
           path: baseline
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -28,7 +28,7 @@ jobs:
         run: |
           cmp baseline/site/data/world.json site/data/world.json
           node tests/painter-roads.test.mjs
-          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs
+          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
           receipt="$RUNNER_TEMP/painter-ledgers"
@@ -66,8 +66,9 @@ jobs:
         with:
           name: uttara-painter-visual-review
           path: |
-            ${{ runner.temp }}/painter-visual-proof/before-m1-aerial.png
-            ${{ runner.temp }}/painter-visual-proof/after-m2-aerial-45.png
-            ${{ runner.temp }}/painter-visual-proof/after-m2-street.png
+            ${{ runner.temp }}/painter-visual-proof/before-aerial-45.png
+            ${{ runner.temp }}/painter-visual-proof/before-street.png
+            ${{ runner.temp }}/painter-visual-proof/after-aerial-45.png
+            ${{ runner.temp }}/painter-visual-proof/after-street.png
             ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
           if-no-files-found: warn
