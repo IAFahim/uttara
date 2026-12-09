@@ -2,7 +2,7 @@ Uttara building façade status · 1008 map cells
 READY means every overlapping mapped footprint has a modeled façade or placed study, not a surveyed replica.
 BLOCKED means some mapped footprints still lack a façade, or no footprints are mapped in that cell.
 A footprint crossing a boundary is counted in every cell it overlaps.
-READY 173 | BLOCKED 628 incomplete occupied + 207 without mapped footprints
+READY 174 | BLOCKED 627 incomplete occupied + 207 without mapped footprints
 
 BLOCKED [-18,-14] | no mapped building footprints
 BLOCKED [-18,-13] | no mapped building footprints
@@ -396,7 +396,7 @@ READY [-5,10] | 3/3 modeled
 BLOCKED [-5,11] | 7/15 modeled; 8 missing
 BLOCKED [-5,12] | 72/166 modeled; 94 missing
 BLOCKED [-5,13] | 12/77 modeled; 65 missing
-BLOCKED [-4,-14] | 8/15 modeled; 7 missing
+READY [-4,-14] | 15/15 modeled
 BLOCKED [-4,-13] | 465/573 modeled; 108 missing
 BLOCKED [-4,-12] | 190/231 modeled; 41 missing
 BLOCKED [-4,-11] | 84/107 modeled; 23 missing
