@@ -2,10 +2,10 @@ name: Uttara Painter visible behavior
 on:
   pull_request:
     branches: [main]
-    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/civic-lake.test.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
   push:
     branches: [main]
-    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/civic-lake.test.mjs', 'tests/painter-voxel-browser.py', '.github/workflows/connected-editor.yml']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,11 @@ jobs:
           ref: daf45c260d3b5f1543d73a9f8683f4f5d882d099
           path: baseline
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4ae1042d99fb837abbbd8ddfb613bd34d7981ec1
+          path: main-reference
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -28,7 +33,7 @@ jobs:
         run: |
           cmp baseline/site/data/world.json site/data/world.json
           node tests/painter-roads.test.mjs
-          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs tests/painter-street-*.test.mjs tests/painter-sector3-*.test.mjs
+          node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs tests/painter-street-*.test.mjs tests/painter-sector3-*.test.mjs tests/civic-lake.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
           receipt="$RUNNER_TEMP/painter-ledgers"
@@ -42,8 +47,9 @@ jobs:
           for name in ("city-building-coverage.json", "game-building-coverage.json"):
               before = json.loads((Path("baseline/site/data") / name).read_text())
               after = json.loads((Path(sys.argv[1]) / name).read_text())
-              before["inputHashes"].pop("renderer.js")
-              after["inputHashes"].pop("renderer.js")
+              for path in ("renderer.js", "render-geometry.js"):
+                  before["inputHashes"].pop(path)
+                  after["inputHashes"].pop(path)
               assert before == after, name + ": source coverage or baseline statistics changed"
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -79,6 +85,12 @@ jobs:
             ${{ runner.temp }}/painter-visual-proof/01-hover-ghost.png
             ${{ runner.temp }}/painter-visual-proof/09-map-auto-road-frame.png
             ${{ runner.temp }}/painter-visual-proof/10-map-auto-stack.png
+            ${{ runner.temp }}/painter-visual-proof/11a-civic-live-baseline.png
+            ${{ runner.temp }}/painter-visual-proof/11b-civic-candidate.png
+            ${{ runner.temp }}/painter-visual-proof/11-civic-card-before-opening.png
+            ${{ runner.temp }}/painter-visual-proof/12-civic-east-bank.png
+            ${{ runner.temp }}/painter-visual-proof/13-civic-shoreline.png
+            ${{ runner.temp }}/painter-visual-proof/14-civic-footway-map.png
             ${{ runner.temp }}/painter-visual-proof/architecture-starter-street-legacy.png
             ${{ runner.temp }}/painter-visual-proof/architecture-starter-street-street-style.png
             ${{ runner.temp }}/painter-visual-proof/architecture-wider-aerial-legacy.png

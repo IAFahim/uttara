@@ -5,6 +5,7 @@ import { readOverrides } from './world-contract.js'
 import { makeAudit } from './audit.js'
 import { indexStreetEvidence, describeMappedHeight } from './street-evidence.js'
 import { mountPainterVoxelControls } from './painter-voxel-controls.js'
+import { lakeWalk } from './civic-lake.js'
 const cityStyle = new URLSearchParams(globalThis.location?.search??'').get('style')!=='reference'
 const $ = (id) => document.getElementById(id)
 const text = (id, value) => { $(id).textContent = value }
@@ -93,7 +94,7 @@ function featureFrom(value) {
 function select(f,type=null) {
   show($('selection'),Boolean(f))
   state.focus=f??null
-  if (!f) { drawMini();return }
+  if (!f) { drawMini();drawMain();return }
   const id=keyOf(f)
   show($('selectedStudy'),matchesUniversity(f))
   const isRoad=state.roadKeys?.has(id) || Boolean(f.highway) || type==='Road'
@@ -121,10 +122,12 @@ function select(f,type=null) {
     if(shops)facts.push(shops===1?'1 mapped shop':shops+' mapped shops')
   }
   if (id) facts.push('ID '+id)
+  if (f===state.civicLake?.lake) facts.unshift(state.mode==='map'?'Gold lines: footways. Dot: east-bank start.':'Two paved footways on the mapped banks')
   text('selSummary',facts.join(' · ') || 'Named point in the map dataset')
   show($('surfaceControls'),Boolean(isRoad&&id))
   $('surface').value=state.edits[id]??''
   drawMini()
+  drawMain()
 }
 function fitPainterEdit(center,block=false){
   const ctl=state.ctl,rect=ctl.canvas.getBoundingClientRect()
@@ -253,6 +256,11 @@ function painter(ctx, tr, simple) {
       if(f&&colors[v])paint([f],{width:simple?1.7:Math.max(1.9,Math.min(7,tr.scale*8)),stroke:colors[v]})
     }
   }
+  if (!simple && state.civicLake && state.focus===state.civicLake.lake) {
+    if (!layers.water) paint([state.civicLake.lake],{fill:'#19545b',width:0})
+    paint(state.civicLake.paths,{width:5,stroke:'#101c1c'})
+    paint(state.civicLake.paths,{width:2.5,stroke:'#edc477'})
+  }
   const marks=w.sectors.map(f=>({f,p:coordinate(f)})).filter(o=>valid(o.p))
   ctx.font=simple?'600 9px system-ui':'700 13px system-ui'
   ctx.textAlign='center';ctx.textBaseline='middle'
@@ -289,7 +297,7 @@ function drawMain() {
     const dim=rectCanvas(mainCanvas);if(!dim)return
     mapTransform=getTransform(...dim,false)
     const c=mainCanvas.getContext('2d');painter(c,mapTransform,false);paintAudit(c,mapTransform)
-    marker(c,mapTransform,coordinate(state.focus??{}),'#ffd099',6)
+    marker(c,mapTransform,state.civicLake && state.focus===state.civicLake.lake ? state.civicLake.entrance : coordinate(state.focus??{}),'#ffd099',6)
   })
 }
 function drawMini() {
@@ -302,7 +310,7 @@ function drawMini() {
   const ctx=miniCanvas.getContext('2d');ctx.drawImage(miniLayer,0,0);paintAudit(ctx,miniTransform)
   const p=state.ctl?.getPose?.()||state.pose
   if(p) marker(ctx,miniTransform,[p.x,p.z??p.north],'#bdf4af',4)
-  marker(ctx,miniTransform,coordinate(state.focus??{}),'#ffd099',3)
+  marker(ctx,miniTransform,state.civicLake && state.focus===state.civicLake.lake ? state.civicLake.entrance : coordinate(state.focus??{}),'#ffd099',3)
 }
 function fromEvent(canvas,e,t) {
   const r=canvas.getBoundingClientRect()
@@ -435,7 +443,7 @@ try{
   text('startupText','Building the 3D world…')
   try {
     const r=await import('./renderer.js')
-    const options={textures:textureUrls,cityStyle,streetEvidence:state.streetEvidence,onSelect:(f,e)=>select(featureFrom(f),e?.mode==='modeled-facade-estimate'?'MODELED FAÇADE ESTIMATE · NOT SURVEYED':e?.mode==='game-only-facade-estimate'?'GAME FACADE ESTIMATE · NOT SURVEYED':e?'GAME FOOTPRINT ESTIMATE · NOT SURVEYED':null),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
+    const options={textures:textureUrls,cityStyle,streetEvidence:state.streetEvidence,onSelect:(f,e)=>select(featureFrom(f),e?.mode==='modeled-facade-estimate'?'MODELED FAÇADE ESTIMATE · NOT SURVEYED':e?.mode==='game-only-facade-estimate'?'GAME FACADE ESTIMATE · NOT SURVEYED':e?'GAME FOOTPRINT ESTIMATE · NOT SURVEYED':null),onView:(v)=>{state.pose=v},onError:()=>{state.ctl=null;show($('lakeWalk'),false);show($('lakeOverview'),false);for(const b of allModes())if(b.dataset.mode!=='map')b.disabled=true;setMode('map');text('tip','Graphics context lost · showing the 2D map')}}
     state.ctl=await r.mount($('world'),world,options)
     if(!state.ctl)throw new Error('Renderer is unavailable')
     mountPainter()
@@ -449,6 +457,33 @@ try{
     console.warn('3D unavailable:', err?.message??'Unknown')
     for(const b of allModes()) if(b.dataset.mode!=='map')b.disabled=true
     setMode('map');text('tip','2D fallback · drag to pan · scroll to zoom')
+  }
+  const walk=state.civicLake=lakeWalk(world)
+  if(walk){
+    const stop=$('lakeWalk'), overview=$('lakeOverview'), guide=$('lakeGuide')
+    const visit=(mode)=>{
+      if(!state.ctl)mode='map'
+      setMode(mode)
+      if(mode!=='map'){
+        const at=mode==='street'?walk.entrance:walk.target
+        state.ctl.focus(...at,mode==='street'?{street:true,walkway:true,lookAt:[1441,281]}:{distance:420,pitch:Math.PI/4,heading:4.7852})
+        state.pose={x:at[0],z:at[1]}
+      }else{
+        const [a,b,c,d]=walk.bounds,[x,z,X,Z]=world.bounds
+        const {width,height}=mainCanvas.getBoundingClientRect()
+        const fit=Math.min(width/(X-x),height/(Z-z))*.86
+        const zoom=Math.min(width/(c-a),height/(d-b))*.74/fit
+        state.map={x:(a+c)/2,z:(b+d)/2,zoom:Number.isFinite(zoom)?Math.max(1,Math.min(24,zoom)):8}
+      }
+      select(walk.lake,'Mapped lake · read only')
+      drawMain()
+      togglePanel(false)
+    }
+    show($('lakeCard'),true)
+    show(stop,!!state.ctl);show(overview,!!state.ctl)
+    stop.addEventListener('click',()=>visit('street'))
+    overview.addEventListener('click',()=>visit('orbit'))
+    guide.addEventListener('click',()=>visit('map'))
   }
   const zam=world.landmarks.find(f=>named(f)&&norm(f.name).replaceAll(' ','').includes('zamzamtower')&&valid(coordinate(f)))
   if(zam&&state.ctl&&$('streetTour')){

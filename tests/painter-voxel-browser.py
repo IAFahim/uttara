@@ -153,8 +153,8 @@ def check_change(browser, before, added=None, removed=None):
 def run(browser, root_url, output):
     shots = {}
     events = {}
-    def take(label, previous=None):
-        wait(lambda: browser.js("return document.querySelector('#world canvas')?.width>100"), 'No actual WebGL view')
+    def take(label, previous=None, selector='#world canvas'):
+        wait(lambda: browser.js("const c=document.querySelector(arguments[0]);return c?.width>100 && c.getBoundingClientRect().width>100", selector), 'No visible capture viewport')
         png = base64.b64decode(browser.request('/screenshot'), validate=True)
         assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png)>4000, label
         sha = hashlib.sha256(png).hexdigest()
@@ -242,6 +242,16 @@ def run(browser, root_url, output):
 
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
+    browser.request('/url', {'url':root_url + '/main-reference/site/index.html?voxel-proof=1'})
+    wait(startup, 'Current live baseline did not load')
+    panel(True)
+    assert not browser.js("return !!document.querySelector('#lakeWalk')")
+    take('11a-civic-live-baseline')
+    browser.request('/url', {'url':candidate})
+    wait(startup, 'Lake candidate did not load')
+    panel(True)
+    wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
+    take('11b-civic-candidate','11a-civic-live-baseline')
     reduce_motion(True)
     paired = []
     for name, page in [('before', baseline), ('after', candidate+'&painter-area=sector3-road-frame')]:
@@ -409,6 +419,55 @@ def run(browser, root_url, output):
     wait(lambda: browser.snapshot() and census(browser.snapshot())==n3,'Wider workspace replaced the existing starter draft')
     events['09-map-auto-scope']=auto
     reduce_motion(True)
+    panel(True)
+    opener = browser.js("""
+        const p=document.querySelector('#panel'), r=document.querySelector('#lakeWalk').getBoundingClientRect(), b=p.getBoundingClientRect();
+        return r.height>0 && r.top>=b.top && r.bottom<=Math.min(b.bottom,innerHeight);
+    """)
+    assert opener, 'The lake entry is below the unopened Explore fold'
+    take('11-civic-card-before-opening')
+    before_civic = browser.snapshot()
+    browser.click('#lakeWalk')
+    wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Lake walk did not enter Street')
+    pose = browser.snapshot()['pose']
+    assert [pose['x'],pose['north']]==[1455.5,345.9], pose
+    footway = browser.js("""
+        const r=document.querySelector('#world canvas').getBoundingClientRect(), p=window.__voxelProof.project([1456.3,.11,311.1]);
+        return p && p.x>r.left+r.width*.28 && p.x<r.right-r.width*.28 && p.y>r.top+r.height*.30 && p.y<r.bottom-r.height*.05;
+    """)
+    assert footway, (pose, 'Mapped footway is not in the useful street frame')
+    assert browser.js("return document.querySelector('#osmFeature').href.endsWith('/way/40212199') && document.querySelector('#surfaceControls').hidden"), 'Lake was not a read-only mapped feature'
+    assert census(browser.snapshot())==census(before_civic) and browser.snapshot()['meshBuilds']==before_civic['meshBuilds'], 'The civic visit rebuilt or changed painter geometry'
+    take('12-civic-east-bank','11-civic-card-before-opening')
+    panel(True)
+    browser.click('#lakeOverview')
+    wait(lambda: browser.snapshot()['pose']['mode']=='orbit', 'Shoreline did not open Aerial')
+    pose45 = browser.snapshot()['pose']
+    assert [pose45['x'],pose45['north'],pose45['distance']]==[1413,349,420], pose45
+    take('13-civic-shoreline','12-civic-east-bank')
+    panel(True)
+    if not browser.js("return document.querySelector('[data-layer=roads]').closest('details').open"):
+        browser.click('details:has([data-layer=roads]) > summary')
+    for layer in ('roads', 'water'):
+        if browser.js("return document.querySelector(arguments[0]).checked", f'[data-layer={layer}]'):
+            browser.click(f'[data-layer={layer}]')
+    browser.click('#lakeGuide')
+    wait(lambda: browser.js("return !document.querySelector('#map').hidden && document.querySelector('#map').width>100"), 'No civic footway map')
+    browser.request('/execute/async', {'script': 'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))', 'args': []})
+    guide = browser.js("""
+        const c=document.querySelector('#map'), data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let trail=0, water=0;
+        for(let i=0;i<data.length;i+=4){
+            if(data[i]===237&&data[i+1]===196&&data[i+2]===119)trail++;
+            if(data[i]===25&&data[i+1]===84&&data[i+2]===91)water++;
+        }
+        return {trail,water,roadsEnabled:document.querySelector('[data-layer=roads]').checked,
+                waterEnabled:document.querySelector('[data-layer=water]').checked};
+    """)
+    assert guide['trail']>40 and guide['water']>100 and not guide['roadsEnabled'] and not guide['waterEnabled'], guide
+    take('14-civic-footway-map','13-civic-shoreline','#map')
+    assert census(browser.snapshot())==n3, 'Civic view changed the starter draft'
+    events['civic-walk']={'street':pose,'aerial':pose45,'unchangedDraft':len(n3),'guide':guide}
     architecture = {}
     for scope, extra, label in [('starter','', 'street'),('wider','&painter-area=sector3-road-frame','aerial')]:
         paired = []
@@ -440,6 +499,7 @@ def main():
     output = Path(sys.argv[1])
     output.mkdir(parents=True)
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
+    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'main-reference',text=True).strip()=='4ae1042d99fb837abbbd8ddfb613bd34d7981ec1'
     chrome, driver = matching_binaries()
     http = ThreadingHTTPServer(('127.0.0.1',0), partial(SimpleHTTPRequestHandler,directory=ROOT))
     threading.Thread(target=http.serve_forever,daemon=True).start()
