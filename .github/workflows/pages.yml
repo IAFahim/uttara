@@ -102,6 +102,7 @@ jobs:
           node tests/source-wall-5p-9.mjs
           node tests/game-facade-closure-7-n4.mjs
           node tests/game-facade-closure-17-n7.mjs
+          node tests/game-facade-closure-6n1.mjs
           node tests/renderer-street.mjs
           node tests/smuct-map.mjs
           node tests/uu-framing.mjs

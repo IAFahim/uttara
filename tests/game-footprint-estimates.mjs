@@ -5,6 +5,7 @@ import {gameCutWall,gameFootprintFor} from '../site/game-footprints.js'
 import {gameFootprintEstimates} from '../site/data/game-footprint-estimates.js'
 import {cityInsetWalls,cityProfile,emitCityFacades} from '../site/city-building.js'
 import {geometry,makeFeatures,polygonArea} from '../site/render-geometry.js'
+import {walkRoadSections} from '../site/road-junctions.js'
 import earcut from '../site/vendor/earcut.js'
 import {indexStreetEvidence} from '../site/street-evidence.js'
 
@@ -84,8 +85,15 @@ for(const r of gameFootprintEstimates){
  for(const o of candidates){
   if(!touch(a.b,o.b,8)||o.f.tunnel&&o.f.tunnel!=='no'||Number(o.f.layer)<0)continue
   const m=draw(o)
-  for(let i=0;i<m.i.length;i+=3){
-   const t=m.i.slice(i,i+3).map(j=>[m.v[j*11],-m.v[j*11+2]])
+  const tris=[]
+  for(let i=0;i<m.i.length;i+=3)tris.push(m.i.slice(i,i+3).map(j=>[m.v[j*11],-m.v[j*11+2]]))
+  if(r.method==='modeled-road clearance ribbon subtraction'&&o.layer==='roads'){
+   for(const path of new Set([o.rr[0],o.profile?.points||o.streetPath||o.rr[0]])){
+    let prev
+    walkRoadSections(path,o.width+.36,(_,a,b)=>{if(prev)tris.push([prev[0],prev[1],b],[prev[0],b,a]);prev=[a,b]})
+   }
+  }
+  for(const t of tris){
    if(Math.abs(polygonArea(t))<=1e-8||!touch(a.b,bb(t),.15))continue
    nearby.push(t)
    if(prior.some(v=>overlap(v,t)>1e-7))repaired=true
