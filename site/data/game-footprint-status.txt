@@ -1,0 +1,9 @@
+Uttara game-only footprint estimate ledger
+These 3D edits are not surveyed and do not change the source completeness ledger.
+Each owner block below counts each installed estimate once.
+TOTAL 56 game footprint estimates | 20 checked wall inserts
+
+ESTIMATE [-4,-12] | 9 cut footprints | 0 checked wall inserts
+ESTIMATE [3,-1] | 6 cut footprints | 6 checked wall inserts
+ESTIMATE [4,-1] | 26 cut footprints | 14 checked wall inserts
+ESTIMATE [4,0] | 15 cut footprints | 0 checked wall inserts
