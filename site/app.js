@@ -466,7 +466,7 @@ try{
       setMode(mode)
       if(mode!=='map'){
         const at=mode==='street'?walk.entrance:walk.target
-        state.ctl.focus(...at,mode==='street'?{street:true,walkway:true,lookAt:[1441,410]}:{distance:420,pitch:Math.PI/4,heading:4.7852})
+        state.ctl.focus(...at,mode==='street'?{street:true,walkway:true,lookAt:[1441,281]}:{distance:420,pitch:Math.PI/4,heading:4.7852})
         state.pose={x:at[0],z:at[1]}
       }else{
         const [a,b,c,d]=walk.bounds,[x,z,X,Z]=world.bounds

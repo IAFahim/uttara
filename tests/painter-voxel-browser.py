@@ -422,8 +422,8 @@ def run(browser, root_url, output):
     pose = browser.snapshot()['pose']
     assert [pose['x'],pose['north']]==[1455.5,345.9], pose
     footway = browser.js("""
-        const r=document.querySelector('#world canvas').getBoundingClientRect(), p=window.__voxelProof.project([1453.5,.11,364.3]);
-        return p && p.x>r.left+r.width*.28 && p.x<r.right-r.width*.28 && p.y>r.top+r.height*.48 && p.y<r.bottom-r.height*.05;
+        const r=document.querySelector('#world canvas').getBoundingClientRect(), p=window.__voxelProof.project([1456.3,.11,311.1]);
+        return p && p.x>r.left+r.width*.28 && p.x<r.right-r.width*.28 && p.y>r.top+r.height*.30 && p.y<r.bottom-r.height*.05;
     """)
     assert footway, (pose, 'Mapped footway is not in the useful street frame')
     assert browser.js("return document.querySelector('#osmFeature').href.endsWith('/way/40212199') && document.querySelector('#surfaceControls').hidden"), 'Lake was not a read-only mapped feature'

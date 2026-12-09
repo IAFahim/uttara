@@ -9,9 +9,10 @@ function inside(p,ring){
  }
  return hit
 }
+export const isLakeFootway=f=>pathIds.includes(f.id)&&f.osmId===f.id.split(':')[0]&&f.highway==='footway'&&f.surface==='paved'&&f.layer===0&&!f.bridge&&!f.tunnel
 export function lakeWalk(world){
  const lake=world.water?.find(f=>f.id===lakeId&&f.osmId===lakeId&&f.kind==='lake'&&/^uttara lake$/i.test(f.name))
- const paths=pathIds.map(id=>world.roads?.find(f=>f.id===id&&f.osmId===id.split(':')[0]&&f.highway==='footway'&&f.surface==='paved'&&f.layer===0&&!f.bridge&&!f.tunnel))
+ const paths=pathIds.map(id=>world.roads?.find(f=>f.id===id&&isLakeFootway(f)))
  if(!(lake?.pts?.length>=3)||!lake.pts.every(valid)||(lake.holes??[]).some(r=>r.length<3||!r.every(valid))||paths.some(f=>!(f?.pts?.length>=2)||!f.pts.every(valid)))return null
  const entrance=paths[0].pts.find(([x,z])=>x===1455.5&&z===345.9), target=[1413,349]
  const wet=p=>inside(p,lake.pts)&&!(lake.holes??[]).some(r=>inside(p,r))

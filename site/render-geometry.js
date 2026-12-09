@@ -1,3 +1,4 @@
+import {isLakeFootway} from './civic-lake.js'
 import {renderParapet} from './roof-massing.js'
 import earcut from './vendor/earcut.js';
 import {prepareFlyovers,drawFlyover} from './flyover.js';
@@ -48,7 +49,7 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
   if(o.layer==='channels'){ribbon(m,r,({river:11,canal:4,stream:2.2,drain:1,ditch:1}[f.kind]||2),-.14,swatch('water'),5,1)}else if(o.layer==='roads'){
    if((f.tunnel&&f.tunnel!=='no')||Number(f.layer)<0)continue;
    const y=roadY(f),w=o.width,foot=/^(path|steps|track|pedestrian|footway|cycleway|bridleway)$/.test(f.highway),muddied=overrides.get(id)==='mud',unpaved=muddied||['dirt','earth','mud','unpaved','gravel','sand','compacted','ground'].includes(f.surface);
-   const mat=swatch(overrides.get(id)||(unpaved?'mud':foot?'stone':'asphalt')),major=!foot&&!unpaved&&['motorway','trunk','primary','secondary','tertiary'].includes(f.highway);
+   const mat=swatch(overrides.get(id)||(unpaved?'mud':isLakeFootway(f)?'paint':foot?'stone':'asphalt')),major=!foot&&!unpaved&&['motorway','trunk','primary','secondary','tertiary'].includes(f.highway);
     const path=o.profile?.points||o.streetPath||r,ys=o.profile?.y||null;ribbon(m,path,w,ys||y,mat,major?2:foot?0:3,Math.min(45,w));drawStreetCorners(m,o,mat,y);
     drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){

@@ -42,8 +42,9 @@ jobs:
           for name in ("city-building-coverage.json", "game-building-coverage.json"):
               before = json.loads((Path("baseline/site/data") / name).read_text())
               after = json.loads((Path(sys.argv[1]) / name).read_text())
-              before["inputHashes"].pop("renderer.js")
-              after["inputHashes"].pop("renderer.js")
+              for path in ("renderer.js", "render-geometry.js"):
+                  before["inputHashes"].pop(path)
+                  after["inputHashes"].pop(path)
               assert before == after, name + ": source coverage or baseline statistics changed"
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
