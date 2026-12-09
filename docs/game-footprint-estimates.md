@@ -13,3 +13,5 @@ Game façade coverage is audited separately through the real mesh path with the 
 Block `[6,-3]` has one mapped outline: `w502035277`. An airtight opaque recess in its original edge finishes the game façade without cutting the footprint. This is an estimate, not a building identification or evidence of a public approach. Its unchanged footprint crosses into `[6,-2]`, which remains incomplete.
 
 Block `[7,-4]` has two mapped outlines: `w1207086859` and `w487025123`. Each receives an opaque recess in an original wall. The hangar tag, both outlines, and all existing roofs remain unchanged. The game estimates neither establish individual likeness nor claim a public approach. Shared outlines add one estimated façade each to `[7,-3]` and `[8,-4]`, both still incomplete.
+
+Block `[-17,-7]` is completed in game mode by trimming only the corner of `w592311043` that intersects the compiled road ribbon. The game envelope retains 98.01% of the original mapped area and adds a closed opaque relief on the opposite, uncut wall. The source outline, source ledger, and modeled road remain unchanged. This is not evidence of real-world encroachment or roof, use, or access.
