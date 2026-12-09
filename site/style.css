@@ -90,3 +90,13 @@ footer a{pointer-events:auto}
 #selection a{display:inline-block;font-size:.80rem;margin-top:.3rem}
 
 .street-tour{margin-top:.75rem;width:100%;padding:.5rem .65rem;white-space:normal;color:var(--accent)}
+
+.summary .street-tour{display:block;box-sizing:border-box;text-align:left;line-height:1.3;text-decoration:none;margin-top:.42rem}
+.painter-tools{position:absolute;z-index:5;bottom:calc(2.16rem + var(--safe));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 2rem);padding:.8rem 1rem;box-shadow:0 12px 38px #12171380}
+.painter-swatches{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.35rem}
+.painter-swatches button{display:flex;align-items:center;font-size:.79rem;gap:.38rem;padding:.45rem .58rem}
+.painter-swatches [aria-pressed=true]{background:#d9bc91;color:#1d261c}
+.painter-swatches i{width:.84rem;height:.84rem;border-radius:.27rem;display:block;border:1px solid #27201d88}
+.paint-house{background:#deb593}.paint-shop{background:#b47c61}.paint-apartment{background:#a9b599}.paint-clear{background:repeating-linear-gradient(45deg,#ece0c8,#ece0c8 2px,#8b8275 2px,#8b8275 4px)}
+#painterStatus{margin:.3rem 0 0;font-size:.76rem}
+@media(max-width:680px){.summary .street-tour{padding:.4rem .5rem}.painter-tools{left:.55rem;right:calc(clamp(8rem,18vw,13.5rem) + 1.25rem);width:auto;transform:none;padding:.48rem}.painter-swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.painter-swatches button{padding:.32rem .3rem;font-size:.68rem}.painter-swatches i{width:.58rem;height:.58rem}}

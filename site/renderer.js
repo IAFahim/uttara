@@ -7,6 +7,10 @@ import {cityProfile,emitCityFacades,cityInsetWalls} from './city-building.js'
 import {createUtilityLayer,emitUtilityDetail} from './utility-streets.js'
 import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad} from './render-geometry.js';
 import {program,loadPalette} from './render-program.js';
+import {buildPainterGrid,PAINTER_AERIAL_CENTER,PAINTER_ROAD_ANCHOR} from './painter-grid.js'
+import {emitPainterCell,painterCellHeights} from './painter-pieces.js'
+import {createPainter} from './painter-state.js'
+import {painterHit} from './painter-pick.js'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),radians=Math.PI/180,tan=Math.tan(54*radians/2),pause=()=>new Promise(r=>setTimeout(r,0));
 const LIGHTS={
  day:{fog:[.78,.83,.80],sun:[-.54,.76,.36],sunColor:[1,.98,.89],sky:'linear-gradient(#72a4bb,#bee1e2 56%,#e3d4b5 80%,#bdc0a2)',night:0,haze:.000083,shade:.17},
@@ -26,6 +30,28 @@ export async function createUttaraRenderer(canvas,options){
  const mod=await import('./modules.js').catch(()=>null),cityStyle=options.cityStyle!==false,profile=(f,c)=>cityProfile(f,c,cityStyle);
  const model=makeFeatures(world,profile,gameFootprintFor),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
+ const painterCells=cityStyle?buildPainterGrid(world,model):[]
+ const isInPaint=(o)=>{
+  if(!painterCells.length||o.art?.photoPlaced||matchesSmuct(o.f)||isIubatStudy(o.f))return false
+  if(o.b[0]>PAINTER_AERIAL_CENTER[0]+85||o.b[2]<PAINTER_AERIAL_CENTER[0]-85||o.b[1]>PAINTER_AERIAL_CENTER[1]+45||o.b[3]<PAINTER_AERIAL_CENTER[1]-45)return false
+  return !!painter.at([o.cx,o.cn])||o.rr[0].some(p=>painter.at(p))
+ }
+ let painterSurface,pickPainted,painterDirty=true,painterEdit=false
+ const painter=createPainter(painterCells,()=>{painterDirty=true;invalidate()}),painterEdges=new Map(),painterNeighbors=new Map();
+ for(const c of painterCells){
+  const neighbors=Array(4).fill(null);painterNeighbors.set(c.id,neighbors);
+  c.cornerIds.forEach((a,i)=>{
+   const b=c.cornerIds[(i+1)%4],key=a<b?a+'|'+b:b+'|'+a,prev=painterEdges.get(key)
+   if(prev){neighbors[i]=prev.cell;painterNeighbors.get(prev.cell.id)[prev.edge]=c}
+   else painterEdges.set(key,{cell:c,edge:i})
+  })
+ }
+ const replaced=new Set()
+ if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!isInPaint(o))return true;replaced.add(o.id);return false})
+ const painterBounds=painterCells.length?[
+  Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[1]))),
+  Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[1])))
+ ]:null;
  const gameWallSelections=new Map();
  const insetWalls=cityInsetWalls(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
 
@@ -37,6 +63,32 @@ export async function createUttaraRenderer(canvas,options){
  function stage(mesh,layer,b,kind='main',key=''){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind,key};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
  function retire(s){if(!s)return;const i=surfaces.indexOf(s);if(i>=0)surfaces.splice(i,1);for(const q of s.gpu){stats.triangles-=q.count/3;stats.gpuBytes-=q.bytes}clearSurface(gl,s.gpu)}
  const ground=new Mesh(),pad=Math.max(650,span*.1);ground.face([[[x0-pad,n0-pad],[x1+pad,n0-pad],[x1+pad,n1+pad],[x0-pad,n1+pad]]],-.42,swatch('ground'));stage(ground,'ground',[x0-pad,n0-pad,x1+pad,n1+pad]);
+ function buildPainter(){
+  painterDirty=false
+  if(!painterBounds)return
+  retire(painterSurface)
+  const geometry=new Mesh()
+  const marks=new Map(painterCells.map(c=>[c.id,painter.getMarks(c)]))
+  const heights=new Map(painterCells.map(c=>[c.id,painterCellHeights(c,marks.get(c.id))]))
+  const guides=new Map(),pickParts=[],focused=painter.focused()?.id
+  for(const c of painterCells){
+   const neighbors=painterNeighbors.get(c.id),frontEdges=neighbors.flatMap((v,i)=>v?[]:[i])
+   const start=geometry.i.length
+   emitPainterCell(geometry,c,marks.get(c.id),{frontEdges,neighbors:neighbors.map(v=>v?heights.get(v.id):null)})
+   pickParts.push({cell:c,start,end:geometry.i.length})
+   const highlighted=focused===c.id
+   if(!painterEdit||!highlighted&&marks.get(c.id).some(Boolean))continue
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4,a=c.cornerIds[i],b=c.cornerIds[j],key=a<b?a+'|'+b:b+'|'+a
+    if(highlighted||!guides.has(key))guides.set(key,{a:c.corners[i],b:c.corners[j],highlighted})
+   }
+  }
+  pickPainted=painterEdit?painterHit(geometry,pickParts):null
+  for(const {a:[x,z],b:[a,b],highlighted} of guides.values()){
+   geometry.box({x:(x+a)*.5,z:(z+b)*.5,y:.30,w:Math.hypot(a-x,b-z),d:.14,h:.12,yaw:-Math.atan2(b-z,a-x),swatch:highlighted?'light':'stone'})
+  }
+  painterSurface=stage(geometry,'buildings',painterBounds,'main','sector3-painter')
+ }
  function build(g){const old=byGroup.get(g);if(old)old.forEach(retire);const s=geometry(g,null,overrides,null,appendSmuct,insetWalls),newG=[stage(s.main,g.layer,g.b,'main',g.tx+','+g.tz),stage(s.shadows,'shadows',g.b,'shadow',g.tx+','+g.tz)];byGroup.set(g,newG)}
  function makeProps(){if(!mod?.emitDetail)return;let clusters=new Map();
   const list=[...(world.props||[]),...(world.landmarks||[]),...(world.trees||[])];
@@ -60,7 +112,7 @@ export async function createUttaraRenderer(canvas,options){
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
   let placed=0,attempts=0
   for(const o of sorted){
-   if(o.art?.photoPlaced||(!cityStyle&&o.art?.kind==='mapped-shell'&&!realShops.has(o.id)))continue
+   if(replaced.has(o.id)||o.art?.photoPlaced||(!cityStyle&&o.art?.kind==='mapped-shell'&&!realShops.has(o.id)))continue
    if(++attempts>128||placed>=(inStreet?45:37))break
    const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
    if(r.parts>0)placed++
@@ -77,7 +129,7 @@ export async function createUttaraRenderer(canvas,options){
  function move(forward,side,amount){const s=Math.sin(heading),c=Math.cos(heading);x=clamp(x+(s*forward+c*side)*amount,x0-pad,x1+pad);n=clamp(n+(c*forward-s*side)*amount,n0-pad,n1+pad);if(mode==='street'){const cur=streetElevation-1.74,q=findRoad(model,x,n,{radius:24,elevation:cur});const target=1.74+(q&&q.dist<q.width*.5+1.4?q.y:0);streetElevation+=clamp(target-streetElevation,-Math.max(.15,amount*.18),Math.max(.15,amount*.18))}}
  function resize(){const client=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.65,2300/Math.max(client.width,client.height,1));const w=Math.max(1,Math.round(client.width*dpr)),h=Math.max(1,Math.round(client.height*dpr));if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}aspect=w/h;invalidate()}
  const renderable=(s)=>{if(s.layer==='channels'&&!layers.water)return false;if(!layers[s.layer]&&s.layer!=='ground')return false;if(s.layer==='shadows'&&(!layers.buildings||light==='night'))return false;if(s.kind==='shadow'&&mode==='orbit'&&distance>span*1.5)return false;const b=s.b,dx=(b[0]+b[2])*.5-eye[0],dz=-(b[1]+b[3])*.5-eye[2],dy=48-eye[1];const r=Math.hypot(b[2]-b[0],b[3]-b[1])*.5+190,z=dx*fwd[0]+dy*fwd[1]+dz*fwd[2];if(z+r<0)return false;if(mode==='street'&&z-r>2300)return false;return Math.abs(dx*right[0]+dz*right[2])<Math.max(0,z)*lens*aspect+r*1.7&&Math.abs(dx*up[0]+dy*up[1]+dz*up[2])<Math.max(0,z)*lens+r*1.7};
- function render(now){frame=0;if(disposed||gl.isContextLost())return;const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+ function render(now){frame=0;if(disposed||gl.isContextLost())return;if(painterDirty)buildPainter();const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
  if(fw||sd){move(fw,sd,dt*(mode==='street'?(keys.has('shift')?13:4.8):Math.max(12,distance*.52))*(fw&&sd?inv:1));viewDirty=true}
  if(!viewDirty)return;viewDirty=false;camera();updateCloseDetail();const l=LIGHTS[light];canvas.style.background=l.sky;
  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.depthMask(true);gl.stencilMask(255);gl.clearStencil(0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);gl.useProgram(p.p);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
@@ -90,24 +142,29 @@ export async function createUttaraRenderer(canvas,options){
  if(pass===2){gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.stencilMask(2);gl.stencilFunc(gl.NOTEQUAL,2,2);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)}
  for(const s of visible){if((s.kind==='shadow')!==(pass===2))continue;for(const q of s.gpu){gl.bindBuffer(gl.ARRAY_BUFFER,q.vb);for(const [name,size,offset,type,norm,def] of [['Position',3,0,gl.FLOAT,false,0],['Normal',3,12,gl.BYTE,true,0],['Mat',1,15,gl.UNSIGNED_BYTE,false,0],['Local',2,16,gl.FLOAT,false,0],['Kind',1,24,gl.UNSIGNED_BYTE,false,8],['Misc',1,26,gl.UNSIGNED_SHORT,false,0]]){const loc=at[name];if(loc<0)continue;if(q.shadow&&name!=='Position'){gl.disableVertexAttribArray(loc);gl.vertexAttrib1f(loc,def)}else{gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,norm,q.shadow?12:28,offset)}}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,q.ib);gl.drawElements(gl.TRIANGLES,q.count,q.type,0);stats.drawCalls++}}}
  gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.depthMask(true);gl.stencilMask(255);options.onView?.(getPose());if(fw||sd)invalidate()}
- function pick(e){camera();const box=canvas.getBoundingClientRect(),sx=((e.clientX-box.left)/box.width*2-1)*lens*aspect,sy=(1-(e.clientY-box.top)/box.height*2)*lens,ray=fwd.map((v,i)=>v+sx*right[i]+sy*up[i]);if(ray[1]>=-.001)return null;const t=-eye[1]/ray[1];return nearestFeature(model,eye[0]+ray[0]*t,-eye[2]-ray[2]*t,clamp(t*.009,5,70))}
+ function groundPoint(e){camera();const box=canvas.getBoundingClientRect(),sx=((e.clientX-box.left)/box.width*2-1)*lens*aspect,sy=(1-(e.clientY-box.top)/box.height*2)*lens,ray=fwd.map((v,i)=>v+sx*right[i]+sy*up[i]);if(ray[1]>=-.001)return null;const t=-eye[1]/ray[1];return [eye[0]+ray[0]*t,-eye[2]-ray[2]*t,t,ray]}
+ function pick(e){const q=groundPoint(e);if(!q)return null;const target=nearestFeature(model,q[0],q[1],clamp(q[2]*.009,5,70));return target&&!replaced.has(target.id)?target:null}
  function reset(){mode='orbit';x=cx;n=cn;heading=.15;pitch=.98;const side=(x1-x0)/Math.max(.55,aspect),deep=(n1-n0)*.94;distance=clamp(Math.max(side,deep)/(2*tan)*1.20,35,span*3.8);invalidate()}
  function streetStart(tx,tn){const q=findRoad(model,tx,tn,{paved:true,radius:135})||findRoad(model,tx,tn,{paved:true,radius:430});if(q){
   let direction=Math.cos(heading-q.heading)>=0?1:-1;const flow=q.road.f.oneway;if(['yes','true','1',1,true].includes(flow))direction=1;if(flow==='-1'||flow===-1)direction=-1;
   const next=q.heading+(direction<0?Math.PI:0),side=Math.min(.18*q.width,1.5),px=q.x-Math.cos(next)*side,pz=q.z+Math.sin(next)*side;
   if(nearestFeature(model,px,pz,1)?.layer!=='buildings'){x=px;n=pz}else{x=q.x;n=q.z}heading=next;streetElevation=1.74+q.y;
  }else{x=tx;n=tn;streetElevation=1.74}mode='street';streetPitch=.045;invalidate()}
- function focus(tx,tz,o={}){if(!Number.isFinite(tx+tz))return;if(typeof o==='number')o={distance:o};if(o.street||mode==='street'){streetStart(tx,tz);if(Array.isArray(o.lookAt)&&o.lookAt.length===2&&o.lookAt.every(Number.isFinite))heading=Math.atan2(o.lookAt[0]-x,o.lookAt[1]-n)}else{x=tx;n=tz;distance=clamp(o.distance||310,10,span*4);pitch=.66;invalidate()}}
+ function focus(tx,tz,o={}){if(!Number.isFinite(tx+tz))return;if(typeof o==='number')o={distance:o};if(o.street||mode==='street'){streetStart(tx,tz);if(Array.isArray(o.lookAt)&&o.lookAt.length===2&&o.lookAt.every(Number.isFinite))heading=Math.atan2(o.lookAt[0]-x,o.lookAt[1]-n)}else{x=tx;n=tz;distance=clamp(o.distance||310,10,span*4);pitch=clamp(o.pitch??.66,.12,1.52);invalidate()}}
  function zoom(f){if(mode==='street')move(1,0,clamp(-Math.log(f)*12,-10,10));else distance=clamp(distance*f,9,span*4);invalidate()}
  add(canvas,'contextmenu',e=>e.preventDefault());
- add(canvas,'pointerdown',e=>{canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,btn:e.button,shift:e.shiftKey});if(pointers.size===1)drag=false;if(pointers.size===2){const a=[...pointers.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};drag=true}canvas.style.cursor='grabbing'});
+ add(canvas,'pointerdown',e=>{if(painterEdit&&e.button===0&&!e.altKey)return;canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,btn:e.button,shift:e.shiftKey});if(pointers.size===1)drag=false;if(pointers.size===2){const a=[...pointers.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};drag=true}canvas.style.cursor='grabbing'});
  add(canvas,'pointermove',e=>{const a=pointers.get(e.pointerId);if(!a)return;const dx=e.clientX-a.x,dy=e.clientY-a.y;a.x=e.clientX;a.y=e.clientY;if(Math.hypot(a.x-a.ox,a.y-a.oy)>4)drag=true;if(pointers.size===2&&pinch){const q=[...pointers.values()],d=Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y),px=(q[0].x+q[1].x)/2,py=(q[0].y+q[1].y)/2;if(d>5&&pinch.d>5)zoom(pinch.d/d);move(py-pinch.y,-(px-pinch.x),mode==='street'?.05:distance*.0015);pinch={d,x:px,y:py}}
  else if(pointers.size===1){if(a.btn===2||a.shift)move(dy,-dx,mode==='street'?.04:distance*.00135);else{heading+=(mode==='street'?1:-1)*dx*.0055;if(mode==='street')streetPitch=clamp(streetPitch-dy*.0045,-1.1,1.15);else pitch=clamp(pitch+dy*.006,.12,1.52)}}invalidate()});
  function upPointer(e){const a=pointers.get(e.pointerId);if(!a)return;if(!drag&&e.type==='pointerup'&&a.btn!==2){selected=pick(e);if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??gameWallSelections.get(selected.id)??null)}pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;canvas.style.cursor='grab';invalidate()}
  add(canvas,'pointerup',upPointer);add(canvas,'pointercancel',upPointer);add(canvas,'wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*.0014,-.65,.65)))},{passive:false});
- add(window,'keydown',e=>{if(e.target?.matches?.('input,textarea,select,button')||e.altKey||e.ctrlKey||e.metaKey||!canvas.offsetParent)return;const k=e.key.toLowerCase();if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoom(.8);else if(k==='-')zoom(1.25);else keys.add(k);invalidate()});add(window,'keyup',e=>keys.delete(e.key.toLowerCase()));add(window,'blur',()=>keys.clear());add(canvas,'webglcontextlost',e=>{e.preventDefault();options.onError?.('Graphics context lost. Reload the 3D view or use the street atlas.')});
+ add(window,'keydown',e=>{if(painterEdit||e.target?.matches?.('input,textarea,select,button')||e.altKey||e.ctrlKey||e.metaKey||!canvas.offsetParent)return;const k=e.key.toLowerCase();if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoom(.8);else if(k==='-')zoom(1.25);else keys.add(k);invalidate()});add(window,'keyup',e=>keys.delete(e.key.toLowerCase()));add(window,'blur',()=>keys.clear());add(canvas,'webglcontextlost',e=>{e.preventDefault();options.onError?.('Graphics context lost. Reload the 3D view or use the street atlas.')});
  const ro=new ResizeObserver(resize);ro.observe(canvas);resize();reset();
  const result={focus,street:streetStart,overview:reset,reset,resize,getPose,getView:getPose,stats,
+  painter,canvas,painterCells,painterCenter:PAINTER_AERIAL_CENTER,painterRoad:PAINTER_ROAD_ANCHOR,
+  setPainterEdit(value){painterEdit=!!value;keys.clear();painterDirty=true;if(painterEdit){mode='orbit';focus(...PAINTER_AERIAL_CENTER,{distance:145,pitch:1.22});canvas.style.cursor='crosshair'}else{canvas.style.cursor='grab';invalidate()}},
+  painterAt(e){const p=groundPoint(e);return p?(pickPainted?.(eye,p[3],p[2])??painter.at(p.slice(0,2))):null},
+  redrawPainter(){painterDirty=true;invalidate()},
   setMode(v){if(v==='street'&&mode!=='street')streetStart(x,n);else if(v==='orbit'&&mode!=='orbit'){mode='orbit';distance=260;pitch=.67;invalidate()}},
   setLayer(k,v){if(k in layers)layers[k]=!!v;invalidate()},setLighting(k){if(k==='sunset')k='gold';if(k in LIGHTS){light=k;invalidate()}},
   select(id){selected=model.registry.get(String(id));if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??gameWallSelections.get(selected.id)??null);return selected?.f},
