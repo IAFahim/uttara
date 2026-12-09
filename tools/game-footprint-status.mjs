@@ -13,7 +13,7 @@ const target=new URL('../site/data/game-footprint-status.txt',import.meta.url)
 const message=[
  'Uttara game-only footprint estimate ledger',
  'These 3D edits are not surveyed and do not change the source completeness ledger.',
- 'Each owner block below counts each installed estimate once.',
+ 'Each estimate is counted once, under its review block.',
  'TOTAL '+gameFootprintEstimates.length+' game footprint estimates | '+gameFootprintEstimates.filter(r=>r.wall).length+' checked wall inserts',
  '',
  ...[...rows.values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([x,z,n,w])=>`ESTIMATE [${x},${z}] | ${n} cut footprints | ${w} checked wall inserts`),
