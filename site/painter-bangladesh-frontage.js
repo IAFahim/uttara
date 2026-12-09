@@ -108,7 +108,7 @@ export function emitBangladeshFrontage(draw,c,edge,level,kind,y,{street,seed}){
  const shape=sign%3===0?[[-1,.16],[-.88,0],[.9,0],[1,.15],[1,.84],[.88,1],[-.88,1],[-1,.85]]:
   sign%3===1?[[-1,0],[1,0],[1,.78],[.83,1],[-.84,1],[-1,.77]]:[[-1,0],[.83,0],[1,.24],[1,1],[-1,1]]
  plate(shape.map(([t,h])=>[mid+t*half,low+h*(high-low)]),.009,.045,board,'trunk')
- const pic=(p,color)=>plate(p.map(([t,h])=>[mid+t*half,low+h*(high-low)]),.006,.014,color)
+ const pic=(p,color,depth=.006)=>plate(p.map(([t,h])=>[mid+t*half,low+h*(high-low)]),depth,.014,color)
  if(sign===0){
   pic([[-.46,.54],[.32,.54],[.22,.25],[-.28,.25]],ink)
   pic([[-.54,.2],[.43,.2],[.34,.13],[-.39,.13]],'gold')
@@ -117,7 +117,7 @@ export function emitBangladeshFrontage(draw,c,edge,level,kind,y,{street,seed}){
   pic([[.015,.15],[.55,.3],[.55,.8],[.015,.68]],'gold')
  }else if(sign===2){
   pic([[-.62,.48],[-.18,.23],[.23,.39],[.39,.52],[.14,.7],[-.17,.71]],ink)
-  pic([[.29,.48],[.63,.27],[.63,.73]],'gold')
+  pic([[.29,.48],[.63,.27],[.63,.73]],'gold',.004)
  }else if(sign===3){
   pic([[-.53,.23],[-.35,.58],[.22,.81],[.50,.78],[.3,.43],[-.15,.25]],ink)
  }else if(sign===4){

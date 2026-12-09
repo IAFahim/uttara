@@ -183,6 +183,7 @@ def run(browser, root_url, output):
     def push(step, point, before, add=None, remove=None):
         actual = browser.pick(point)
         assert actual and actual['face']==point['hit']['face'] and target(actual)==target(point['hit']), (step, actual)
+        mesh_builds = browser.snapshot()['meshBuilds']
         browser.arm_frames()
         browser.mouse(point, 'click', 'right' if remove else 'left')
         wait(lambda: census(browser.snapshot()) != before, f'{step}: pointer did not change the rendered editor state')
@@ -190,6 +191,9 @@ def run(browser, root_url, output):
         frames = wait(lambda: f if (f:=browser.frame_report()) and f['animated'] else None, f'{step}: no real animation sampled', 5)
         events[step] = {'hit': actual, 'added': add, 'removed': remove, 'animated': frames['animated'], 'framesObserved': frames['frames'], 'count': len(after)}
         stable(browser)
+        builds = browser.snapshot()['meshBuilds'] - mesh_builds
+        assert builds == 1, (step, 'Clicked paint should rebuild once, not again when the animation settles', builds)
+        events[step]['meshBuilds'] = builds
         if add:
             settled = browser.pick(point)
             if settled:
@@ -208,7 +212,7 @@ def run(browser, root_url, output):
     baseline = root_url + '/baseline/site/index.html'
     candidate = root_url + '/site/index.html?voxel-proof=1'
     browser.request('/url', {'url': baseline})
-    wait(startup, 'Pinned M3 could not initialize real WebGL')
+    wait(startup, 'Pinned M2 could not initialize real WebGL')
     panel(False)
     time.sleep(.2)
     take('before-aerial-45')
