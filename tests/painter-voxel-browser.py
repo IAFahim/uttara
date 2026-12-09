@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / 'tests/kit-browser'))
 from proof import free_port
 from run import matching_binaries
 
-BASELINE = 'f5865546eb28ffd15e923bafd0da1f649dfdcf55'
+BASELINE = '3d73389a9bf0d0dd11e4488cf6010f45c27f1cc2'
 FIND_HIT = r'''
 const probe=window.__voxelProof, request=arguments[0], s=probe.snapshot(), canvas=document.querySelector('#world canvas');
 const view=canvas.getBoundingClientRect();
@@ -209,24 +209,89 @@ def run(browser, root_url, output):
         take(step,next(reversed(shots)))
         return after
 
-    baseline = root_url + '/baseline/site/index.html'
+    def reduce_motion(enabled):
+        browser.request('/goog/cdp/execute', {'cmd': 'Emulation.setEmulatedMedia', 'params': {
+            'features':[{'name':'prefers-reduced-motion', 'value':'reduce' if enabled else 'no-preference'}]}})
+        wait(lambda: browser.js("return matchMedia('(prefers-reduced-motion: reduce)').matches") == enabled,
+             'Chrome did not apply the requested motion preference')
+
+    def lighting(kind):
+        panel(True)
+        if not browser.js("return document.querySelector('[data-light]').closest('details').open"):
+            browser.click('details:has([data-light]) > summary')
+        button = f'[data-light="{kind}"]'
+        browser.click(button)
+        panel(False)
+        wait(lambda: browser.snapshot()['pose']['lighting'] == kind
+             and browser.js("return document.querySelector(arguments[0]).getAttribute('aria-pressed')", button) == 'true',
+             f'{kind} light did not reach the renderer')
+        browser.request('/execute/async', {'script': 'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))', 'args': []})
+
+    poses = {}
+    def view(prefix, label, light):
+        lighting(light)
+        pose = browser.snapshot()['pose']
+        assert pose['mode'] == ('street' if 'street' in label else 'orbit'), (label, pose)
+        pose = {key: pose[key] for key in ('mode', 'lighting', 'x', 'north', 'heading', 'distance')}
+        if prefix == 'before':
+            poses[label] = pose
+        else:
+            assert pose == poses[label], ('Mismatched camera or light', label, pose, poses[label])
+        take(f'{prefix}-{label}', None if prefix=='before' else f'before-{label}')
+
+    baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
-    browser.request('/url', {'url': baseline})
-    wait(startup, 'Pinned M2 could not initialize real WebGL')
-    panel(False)
+    reduce_motion(True)
+    for name, page in [('before', baseline), ('after', candidate)]:
+        browser.request('/url', {'url': page})
+        wait(startup, f'{name} could not initialize real WebGL')
+        wait(lambda: browser.snapshot(), 'Missing opt-in read-only renderer witness')
+        view(name,'aerial-45','day')
+        view(name,'aerial-45-night','night')
+        street()
+        view(name,'street','day')
+        view(name,'street-night','night')
+        assert shots[name+'-street'] != shots[name+'-street-night'] and shots[name+'-aerial-45'] != shots[name+'-aerial-45-night'], 'Day and night rendered identically'
+    def street_life():
+        return browser.js('return window.__voxelProof?.streetLife?.()??null')
+    frozen = wait(street_life, 'No observed M4 street draws in the pilot')
+    assert frozen['reduced'] is True, frozen
+    assert all(frozen['props'][key] > 0 for key in ('sidewalks','trees','poles','lamps','wires')), frozen
+    def poses_of(state):
+        actors = state['actors']
+        assert len(actors) > 0 and all(isinstance(a['x'],(int,float)) and isinstance(a['n'],(int,float)) for a in actors), actors
+        return [(a['kind'],a['x'],a['n']) for a in actors]
+    stationary = poses_of(frozen)
+    assert {'rickshaw','cng','bus','walker'} <= {kind for kind,_,_ in stationary}, stationary
+    lighting('day')
     time.sleep(.2)
-    take('before-aerial-45')
+    lighting('night')
+    assert poses_of(street_life()) == stationary, 'Reduced motion did not freeze the street'
+    reduce_motion(False)
+    browser.request('/refresh', {})
+    wait(startup, 'Normal-motion render did not initialize')
     street()
-    time.sleep(.2)
-    take('before-street')
-    browser.request('/url', {'url': candidate})
-    wait(startup, 'M3 could not initialize real WebGL')
-    panel(False)
-    wait(lambda: browser.snapshot(), 'M3 read-only proof adapter missing')
-    take('after-aerial-45','before-aerial-45')
+    lighting('day')
+    def ready_motion():
+        state = street_life()
+        return state if state and not state['reduced'] and state['actors'] else None
+    initial = poses_of(wait(ready_motion, 'No normal-motion street transforms'))
+    first = browser.snapshot()
+    def moved():
+        current = poses_of(street_life())
+        assert [a[0] for a in current] == [a[0] for a in initial]
+        movers = {kind for (kind,x,n),(_,u,v) in zip(current,initial) if abs(x-u)+abs(n-v)>.025}
+        return current if {'rickshaw','cng','walker'} <= movers else None
+    later = wait(moved, 'No observed actor movement on Road 6', 8)
+    second = browser.snapshot()
+    assert census(first)==census(second) and first['meshBuilds']==second['meshBuilds'], 'Street animation changed the painter'
+    browser.click('[data-mode="map"]')
+    wait(lambda: browser.js('return document.querySelector("#world canvas").getBoundingClientRect().width===0')
+         and street_life() and not street_life()['actors'], 'Hidden 3D viewport retained moving actors')
     street()
-    time.sleep(.2)
-    take('after-street','before-street')
+    wait(ready_motion, 'Street traffic did not resume after leaving the 2D map')
+    assert census(browser.snapshot())==census(second), 'Map round-trip changed the painted cells'
+    events['street-life']={'furniture':frozen['props'],'reduced':stationary,'from':initial,'to':later,'matchedViews':poses,'pausedInMap':True}
     edit()
     browser.click('[data-painter-brush="residence"]')
     before = census(browser.snapshot())
@@ -308,7 +373,7 @@ def main():
                     except urllib.error.URLError:
                         return False
                 wait(driver_ready,'ChromeDriver did not start',10)
-                args=['--headless=new','--no-first-run','--disable-background-networking','--window-size=1280,820',
+                args=['--headless=new','--no-first-run','--mute-audio','--disable-background-networking','--window-size=1280,820',
                       '--force-device-scale-factor=1','--use-gl=angle','--use-angle=swiftshader','--user-data-dir='+tmp]
                 options={'browserName':'chrome','goog:chromeOptions':{'binary':str(chrome),'args':args}}
                 session=remote.request('/session',{'capabilities':{'alwaysMatch':options}})
