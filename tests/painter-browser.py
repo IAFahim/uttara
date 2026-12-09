@@ -81,7 +81,9 @@ with TemporaryDirectory(prefix='uttara-real-ui-') as tmp, (out / 'driver.log').o
                 close_side()
                 assert js("return !document.querySelector('[data-mode=edit]').disabled"), 'The real painter grid was not installed'
                 shots('after-aerial-45')
-                click('[data-mode="street"]')
+                if js("return document.querySelector('#panel').hidden"):
+                    click('#panelToggle')
+                click('#painterStreet')
                 shots('after-street')
                 click('[data-mode="edit"]')
                 assert js("return !document.querySelector('#painterTools').hidden")
@@ -90,10 +92,13 @@ with TemporaryDirectory(prefix='uttara-real-ui-') as tmp, (out / 'driver.log').o
                 wait(lambda: js("return document.querySelector('#painterStatus').textContent.includes('Painted apartment')"), 'Apartment brush did not apply')
                 shots('after-edit-swatches')
                 click('[data-painter-brush="clear"]')
-                wd(sid+'/element/'+element('#world canvas')+'/value', {'text':'\ue007','value':['\ue007']})
-                wait(lambda: js("return document.querySelector('#painterStatus').textContent.includes('Painted clear')"), 'Clear brush did not apply')
+                left,top,width,height=js("const r=document.querySelector('#world canvas').getBoundingClientRect();return [r.x,r.y,r.width,r.height]")
+                x,y=left+.38*width,top+.50*height
+                for event,offset,button,pressed in [('mousePressed',0,'left',1),('mouseMoved',width*.24,'none',1),('mouseReleased',width*.24,'left',0)]:
+                    wd(sid+'/goog/cdp/execute',{'cmd':'Input.dispatchMouseEvent','params':{'type':event,'x':x+offset,'y':y,'button':button,'buttons':pressed,'clickCount':0 if event=='mouseMoved' else 1}})
+                wait(lambda: js("return document.querySelector('#painterStatus').textContent.includes('Painted clear')"), 'The actual drag did not clear any cell')
                 shots('after-edit-clear')
-                (out/'receipt.json').write_text(json.dumps({'scope':'actual Pages application; one complete Sector 3 pilot block','before':'live baseline checkout e2c38359','shots':['before-live-aerial','after-aerial-45','after-street','after-edit-swatches','after-edit-clear']})+'\n')
+                (out/'receipt.json').write_text(json.dumps({'scope':'actual Pages application; two complete road-bounded blocks in the Sector 3 pilot','before':'live baseline checkout e2c38359','shots':['before-live-aerial','after-aerial-45','after-street','after-edit-swatches','after-edit-clear']})+'\n')
             finally:
                 wd(sid, method='DELETE')
         finally:

@@ -1,5 +1,6 @@
 const brushes=Object.freeze(['residence','shop','apartment','clear'])
-const choice=Object.freeze({residence:0,shop:1,apartment:2})
+const limits=Object.freeze({residence:[3,4],shop:[1,2],apartment:[6,10]})
+const own=(k)=>Object.hasOwn(limits,k)
 const pickInside=(ring,[x,z])=>{
  let inside=false
  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -15,7 +16,8 @@ export function createPainter(cells,onChange=()=>{}){
  function write(cell,kind,d=0){
   if(!cell)return false
   let changed=false,previous=marks.get(cell.cornerIds[0]),levels=previous?.kind===kind?previous.floors:kind==='apartment'?7:kind==='shop'?2:3
-  levels=Math.max(1,Math.min(10,levels+d))
+  const [min,max]=limits[kind]??[1,10]
+  levels=Math.max(min,Math.min(max,levels+d))
   for(const id of cell.cornerIds){
    const before=marks.get(id)
    if(kind==='clear'){if(marks.delete(id))changed=true;continue}
@@ -47,7 +49,7 @@ export function createPainter(cells,onChange=()=>{}){
    const c=byId.get(id);if(!c)return false
    focused=id
    const k=d===0?chosen:marks.get(c.cornerIds[0])?.kind??chosen
-   if(!Object.hasOwn(choice,k)&&k!=='clear')return false
+   if(!own(k)&&k!=='clear')return false
    const changed=write(c,k,d);if(changed)onChange();return changed
   },
   getMarks(c){return c.cornerIds.map(id=>marks.get(id)??null)}

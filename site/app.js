@@ -144,9 +144,8 @@ function setMode(mode) {
     state.ctl.setPainterEdit?.(mode==='edit')
     if(mode==='edit'){state.ctl.canvas.focus({preventScroll:true});return}
     state.ctl.setMode?.(mode)
-    if(mode==='street'&&from!=='street'&&state.ctl.painterCells.length)
-      state.ctl.focus?.(...state.ctl.painterRoad,{street:true,lookAt:[1878.8,160.3]})
-    if((from==='edit'||from==='map')&&mode==='orbit')state.ctl.focus?.(...state.ctl.painterCenter,{distance:148,pitch:Math.PI/4})
+    if(from==='map'&&mode!=='map')state.ctl.focus?.(state.map.x,state.map.z,{street:mode==='street'})
+    if(from==='edit'&&mode==='orbit')state.ctl.focus?.(...state.ctl.painterCenter,{distance:148,pitch:Math.PI/4})
   }
 }
 function mountPainter(){
@@ -163,23 +162,30 @@ function mountPainter(){
   let active=null
   const paint=e=>{
     const cell=ctl.painterAt(e)
-    if(!cell){summary('Outside the paintable block');return}
-    if(active?.last===cell.id)return
+    if(!cell)return false
+    if(active?.last===cell.id)return true
     active.last=cell.id
     if(ctl.painter.paint(cell.id))summary('Painted '+ctl.painter.brush())
+    return true
+  }
+  const stroke=e=>{
+    const a=active.point,b=[e.clientX,e.clientY],dx=b[0]-a[0],dy=b[1]-a[1],steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4))
+    for(let i=1;i<=steps;i++)paint({clientX:a[0]+dx*i/steps,clientY:a[1]+dy*i/steps})
+    active.point=b
   }
   ctl.canvas.addEventListener('pointerdown',e=>{
     if(state.mode!=='edit'||e.button!==0||e.altKey)return
     if(active){active.cancelled=true;return}
     ctl.canvas.focus({preventScroll:true});ctl.canvas.setPointerCapture(e.pointerId)
-    active={pointer:e.pointerId,y:e.clientY,cell:ctl.painterAt(e),shift:e.shiftKey,last:null,cancelled:false}
-    if(!active.shift)paint(e)
+    active={pointer:e.pointerId,y:e.clientY,point:[e.clientX,e.clientY],cell:ctl.painterAt(e),shift:e.shiftKey,last:null,cancelled:false}
+    if(!active.shift&&e.pointerType!=='touch'&&!paint(e))summary('Outside the paintable block')
   })
-  ctl.canvas.addEventListener('pointermove',e=>{if(state.mode==='edit'&&active?.pointer===e.pointerId&&!active.shift&&!active.cancelled)paint(e)})
+  ctl.canvas.addEventListener('pointermove',e=>{if(state.mode==='edit'&&active?.pointer===e.pointerId&&!active.shift&&!active.cancelled)stroke(e)})
   const finish=(e,allow)=>{if(active?.pointer!==e.pointerId)return;if(allow&&state.mode==='edit'&&!active.cancelled&&active.shift&&active.cell){
     const steps=Math.trunc((active.y-e.clientY)/24)
     if(steps&&ctl.painter.paint(active.cell.id,steps))summary('Changed floor count')
-  }active=null}
+  }else if(allow&&state.mode==='edit'&&!active.cancelled&&e.pointerType==='touch')stroke(e)
+  active=null}
   ctl.canvas.addEventListener('pointerup',e=>finish(e,true))
   ctl.canvas.addEventListener('pointercancel',e=>finish(e,false))
   ctl.canvas.addEventListener('keydown',e=>{
@@ -187,6 +193,11 @@ function mountPainter(){
     const movement={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key]
     if(movement){e.preventDefault();ctl.painter.step(...movement);ctl.redrawPainter()}
     if(e.key==='Enter'){e.preventDefault();const cell=ctl.painter.focused();if(cell&&ctl.painter.paint(cell.id))summary('Painted '+ctl.painter.brush())}
+  })
+  show($('painterStreet'),true)
+  $('painterStreet').addEventListener('click',()=>{
+    setMode('street');ctl.focus?.(...ctl.painterRoad,{street:true,lookAt:[1878.8,160.3]})
+    togglePanel(false)
   })
   summary('Sector 3 pilot')
   if(cityStyle){ctl.focus(...ctl.painterCenter,{distance:148,pitch:Math.PI/4});text('styleModeCaption','Painted Sector 3 on mapped roads. Outside the pilot, the existing map is unchanged.')}
@@ -197,6 +208,7 @@ function togglePanel(next) {
 }
 function reset() {
   if (!state.world) return
+  if(state.mode==='edit'){state.ctl?.setPainterEdit?.(true);return}
   let [x,z,X,Z]=state.world.bounds
   state.map={x:(x+X)/2,z:(z+Z)/2,zoom:1}
   state.pose=null
