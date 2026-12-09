@@ -48,6 +48,7 @@ export async function createUttaraRenderer(canvas,options){
   }
  }
  const mapDraft=!!framedCells?.length&&!!seedPlan.entries.length
+ const facadeStreet=new URLSearchParams(globalThis.location?.search??'').get('facade')!=='legacy'
  const painterCells=mapDraft?framedCells:starterCells
  const painterHome=mapDraft?[(roadFrame.bounds[0]+roadFrame.bounds[2])*.5,(roadFrame.bounds[1]+roadFrame.bounds[3])*.5]:PAINTER_AERIAL_CENTER
  const painterDistance=mapDraft?Math.max(340,(roadFrame.bounds[3]-roadFrame.bounds[1])*.75):148
@@ -131,7 +132,7 @@ export async function createUttaraRenderer(canvas,options){
   if(!painterBounds)return
   retire(painterSurface)
   if(changed){
-   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft,widePalette:mapDraft}),all=[...parts,...occluders]
+   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft,widePalette:mapDraft,facadeStreet}),all=[...parts,...occluders]
    picker=makeVoxelPicker(mesh,all,painterCells);painterSource=mesh;painterRanges=new Map();painterMeshBuilds++
    for(const p of all){if(p.cellId===undefined)continue;const k=voxelKey(p),arr=painterRanges.get(k)||[];arr.push(p);painterRanges.set(k,arr)}
   }

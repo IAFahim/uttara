@@ -1,3 +1,6 @@
+import {readFileSync} from 'node:fs'
+import {buildPainterGrid} from '../site/painter-grid.js'
+import {createVoxelPainter} from '../site/painter-voxels.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,swatch} from '../site/render-geometry.js'
@@ -71,7 +74,11 @@ test('indexed rounded shell, sloping roof, exact pick ranges and deterministic p
 test('all eight dual-corner occupancy bits keep the core shell watertight and within addressed lots',()=>{
  for(let bits=1;bits<256;bits++){
   const entries=morton.filter((_,i)=>bits&(1<<i)), o=build(entries,{motifs:false,detail:false})
-  try{structural(o);structural(build(entries,{detail:false}),{closed:false})}catch(e){throw new Error('occupancy '+bits+': '+e.message,{cause:e})}
+  try{
+   structural(o);structural(build(entries,{detail:false}),{closed:false})
+   structural(build(entries,{motifs:false,detail:false,facadeStreet:true}))
+   structural(build(entries,{detail:false,facadeStreet:true}),{closed:false})
+  }catch(e){throw new Error('occupancy '+bits+': '+e.message,{cause:e})}
  }
 })
 
@@ -158,4 +165,80 @@ test('equal-height roofs notch a continuous shared passage without opening the s
  const y=new Set(Array.from({length:roof.end-roof.start},(_,i)=>coord(isolated.mesh,roof.start+i)[1]))
  assert.equal(y.size,3,'tower needs a roof rim, inset shoulder, and crown')
  assert.ok(Math.max(...y)-Math.min(...y)>.5)
+})
+
+test('stacked apartment coats continue through buried seams and retain a real roof',()=>{
+ const entries=[v('a',0,'apartment'),v('a',1,'apartment'),v('b',0,'apartment')]
+ for(const detail of [false,true]){
+  const closed=build(entries,{detail,facadeStreet:true})
+  structural(closed,{closed:false})
+  assert.equal(closed.parts.some(p=>p.cellId==='a'&&p.level===0&&p.face==='top'),false)
+  const wraps=closed.parts.filter(p=>p.cellId==='a'&&p.level===0&&p.face==='side')
+  const material=[]
+  for(const p of wraps)for(let i=p.start;i<p.end;i++){
+   const j=closed.mesh.i[i]*11
+   if(closed.mesh.v[j+1]>=BASE+W-1e-7)material.push(closed.mesh.v[j+6])
+  }
+  assert.ok(material.length>0)
+  assert.ok(material.every(s=>s!==swatch('roof')&&s!==swatch('bluegray')&&s!==swatch('terracotta')),'a buried roof stripe returned')
+  const top=closed.parts.find(p=>p.cellId==='a'&&p.level===1&&p.face==='top')
+  assert.ok(top.end>top.start)
+ }
+})
+
+test('upper street balconies recess one bay without bending the entire floor',()=>{
+ const set=[v('a',0,'apartment'),v('a',1,'apartment'),v('a',2,'apartment')]
+ const options={facadeStreet:true,frontEdges:new Map([['a',[0]]])}
+ const view=build(set,options)
+ structural(view)
+ const [a,b]=cells[0].corners
+ const height=BASE+W+2.22, width=Math.hypot(b[0]-a[0],b[1]-a[1])
+ const span=view.parts.find(p=>p.edge===0&&p.level===1&&p.face==='side')
+ const depth=[]
+ for(let i=span.start;i<span.end;i++){
+  const p=coord(view.mesh,i)
+  if(Math.abs(p[1]-height)<1e-8&&p[0]>a[0]+width*.11&&p[0]<b[0]-width*.10)
+   depth.push(cross(a,b,p)/width)
+ }
+ assert.ok(depth.length>5)
+ assert.ok(Math.max(...depth)-Math.min(...depth)>.25,'balcony has lost the local recess')
+})
+
+test('an exposed apartment return beside a vacant neighboring cell has framed glazing and a narrow vent',()=>{
+ const set=[v('a',0,'apartment'),v('a',1,'apartment'),v('a',2,'apartment')]
+ const frontEdges=new Map([['a',[0]]])
+ const view=build(set,{facadeStreet:true,bangladesh:true,frontEdges})
+ structural(view,{closed:false})
+ const mat={glass:swatch('glass'),metal:swatch('metal'),stone:swatch('stone')}
+ const materialIn=p=>new Set(Array.from({length:p.end-p.start},(_,i)=>view.mesh.v[view.mesh.i[p.start+i]*11+6]))
+ for(let level=1;level<=2;level++){
+  const side=view.parts.find(p=>p.accessory&&p.face==='side'&&p.edge===1&&p.level===level)
+  assert.ok(side,'side elevation lost its framed openings')
+  const byMat=name=>Array.from({length:side.end-side.start},(_,i)=>side.start+i)
+   .filter(i=>view.mesh.v[view.mesh.i[i]*11+6]===swatch(name)).map(i=>coord(view.mesh,i))
+  assert.equal(byMat('glass').length,12,'the main window should have two framed panes')
+  const dark=byMat('dark')
+  assert.equal(dark.length,12,'main surround and separate air vent need their own panels')
+  const a=dark.slice(0,6).map(p=>p[1]),b=dark.slice(6).map(p=>p[1])
+  assert.ok(Math.abs(Math.min(...a)-Math.min(...b))>.35,'vent repeats the main window height')
+  for(const id of Object.values(mat))assert.ok(materialIn(side).has(id))
+ }
+ const filled=build([...set,v('b',1)],{facadeStreet:true,bangladesh:true,frontEdges})
+ assert.equal(filled.parts.some(p=>p.cellId==='a'&&p.accessory&&p.face==='side'&&p.edge===1&&p.level===1),false)
+ const legacy=build(set,{facadeStreet:false,bangladesh:true,frontEdges})
+ assert.equal(legacy.parts.some(p=>p.accessory&&p.face==='side'&&p.edge===1),false)
+})
+
+
+test('both shipped Road 6 starter blocks contain actual framed upper returns',()=>{
+ const world=JSON.parse(readFileSync(new URL('../site/data/world.json',import.meta.url),'utf8'))
+ const layout=buildPainterGrid(world)
+ assert.equal(new Set(layout.map(cell=>cell.blockId)).size,2)
+ const seed=createVoxelPainter(layout).entries()
+ const view=build(seed,{facadeStreet:true,bangladesh:true},layout)
+ const cellsById=new Map(layout.map(cell=>[cell.id,cell]))
+ const blocks=new Set(view.parts.filter(p=>
+  p.face==='side'&&p.accessory&&p.level>0&&!cellsById.get(p.cellId).frontEdges.includes(p.edge)
+ ).map(p=>cellsById.get(p.cellId).blockId))
+ assert.equal(blocks.size,2,'shipped Road 6 geometry never renders upper returns in both blocks')
 })
