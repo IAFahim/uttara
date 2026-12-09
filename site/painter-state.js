@@ -32,6 +32,11 @@ export function createPainter(cells,onChange=()=>{}){
   else if(c.row<2&&c.col%3===2||c.row===3&&c.col<2)write(c,'apartment')
   else if((c.row+c.col)%5!==1)write(c,'residence')
  }
+ const pilotBlocks=[...new Set(cells.map(c=>c.blockId))]
+ if(pilotBlocks.length===2){
+  for(const c of cells)if(c.row>=1&&c.row<=4&&c.row!==3&&c.col===(c.blockId===pilotBlocks[0]?5:0))write(c,'shop')
+  for(const c of cells)if(c.row>=2&&c.row<=3&&c.col>=2&&c.col<=3)write(c,'clear')
+ }
  const lookup=p=>cells.find(c=>pickInside(c.corners,p))
  return {
   brush:()=>chosen,
