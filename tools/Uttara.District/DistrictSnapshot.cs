@@ -61,9 +61,10 @@ static class DistrictSnapshot
         var output = new List<SnapshotBuilding>();
         foreach (var building in world.GetProperty("buildings").EnumerateArray())
         {
-            var shell = ReadRing(building.GetProperty("pts"));
-            var box = Box.Of(shell);
+            var points = building.GetProperty("pts");
+            var box = Bounds(points);
             if (!crop.Near(box, 0)) continue;
+            var shell = ReadRing(points);
             var holes = building.TryGetProperty("holes", out var h) ? h.EnumerateArray().Select(ReadRing).ToArray() : [];
             var matches = faces.Where(f => box.Near(f.Box,0) && Intersects(f.Ring,shell,holes)).ToArray();
             if (matches.Length == 0) continue;
@@ -103,6 +104,23 @@ static class DistrictSnapshot
     {
         if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(expected,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Pinned " + label + " bytes changed; review and re-pin the full snapshot");
+    }
+
+    static Box Bounds(JsonElement ring)
+    {
+        var points = ring.EnumerateArray();
+        if (!points.MoveNext()) throw new InvalidOperationException("Sequence contains no elements");
+        var x = points.Current[0].GetDouble();
+        var z = points.Current[1].GetDouble();
+        var minX = x; var maxX = x; var minZ = z; var maxZ = z;
+        while (points.MoveNext())
+        {
+            x = points.Current[0].GetDouble();
+            z = points.Current[1].GetDouble();
+            minX = Math.Min(minX, x); maxX = Math.Max(maxX, x);
+            minZ = Math.Min(minZ, z); maxZ = Math.Max(maxZ, z);
+        }
+        return new Box(minX, minZ, maxX, maxZ);
     }
 
     static double[][] ReadRing(JsonElement r) => r.EnumerateArray().Select(p => new[] {p[0].GetDouble(),p[1].GetDouble()}).ToArray();
