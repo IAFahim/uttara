@@ -50,6 +50,9 @@ export async function createUttaraRenderer(canvas,options){
  const mapDraft=!!framedCells?.length&&!!seedPlan.entries.length
  const facadeStreet=new URLSearchParams(globalThis.location?.search??'').get('facade')!=='legacy'
  const painterCells=mapDraft?framedCells:starterCells
+ const streetProof=new URLSearchParams(globalThis.location?.search??'').get('voxel-proof')==='1'
+ const road16Study=mapDraft&&(!streetProof||new URLSearchParams(globalThis.location?.search??'').get('road16-detail')!=='off')
+ const road16Detail=road16Study?new Set(painterCells.filter(c=>['w167772873','w167772861','w167772865'].includes(c.mappedId)).map(c=>c.id)):undefined
  const painterHome=mapDraft?[(roadFrame.bounds[0]+roadFrame.bounds[2])*.5,(roadFrame.bounds[1]+roadFrame.bounds[3])*.5]:PAINTER_AERIAL_CENTER
  const painterDistance=mapDraft?Math.max(340,(roadFrame.bounds[3]-roadFrame.bounds[1])*.75):148
  const isInPaint=(o)=>{
@@ -91,7 +94,6 @@ export async function createUttaraRenderer(canvas,options){
   return {x:PAINTER_ROAD_ANCHOR[0]+.95*side-.49*along,n:PAINTER_ROAD_ANCHOR[1]+24*along,
    y:13.5+actor.height+.7*Math.sin(phase*2),yaw:Math.atan2(-.95*along-.49*side,24*side)}
  }
- const streetProof=new URLSearchParams(globalThis.location?.search??'').get('voxel-proof')==='1'
  let streetFrameProof=null,streetFurniture=null
  const streetLamps=new Float32Array(6).fill(1e6),unlitStreet=new Float32Array(6).fill(1e6)
  function add(el,ev,fn,opt){el.addEventListener(ev,fn,opt);listeners.push(()=>el.removeEventListener(ev,fn,opt))}
@@ -132,7 +134,7 @@ export async function createUttaraRenderer(canvas,options){
   if(!painterBounds)return
   retire(painterSurface)
   if(changed){
-   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft,widePalette:mapDraft,facadeStreet}),all=[...parts,...occluders]
+   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft,detailCells:road16Detail,widePalette:mapDraft,facadeStreet}),all=[...parts,...occluders]
    picker=makeVoxelPicker(mesh,all,painterCells);painterSource=mesh;painterRanges=new Map();painterMeshBuilds++
    for(const p of all){if(p.cellId===undefined)continue;const k=voxelKey(p),arr=painterRanges.get(k)||[];arr.push(p);painterRanges.set(k,arr)}
   }
@@ -318,12 +320,12 @@ export async function createUttaraRenderer(canvas,options){
  function groundPoint(e){const ray=viewRay(e);if(ray[1]>=-.001)return null;const t=-eye[1]/ray[1];return [eye[0]+ray[0]*t,-eye[2]-ray[2]*t,t,ray]}
  function pick(e){const q=groundPoint(e);if(!q)return null;const target=nearestFeature(model,q[0],q[1],clamp(q[2]*.009,5,70));return target&&!replaced.has(target.id)?target:null}
  function reset(){mode='orbit';x=cx;n=cn;heading=.15;pitch=.98;const side=(x1-x0)/Math.max(.55,aspect),deep=(n1-n0)*.94;distance=clamp(Math.max(side,deep)/(2*tan)*1.20,35,span*3.8);invalidate()}
- function streetStart(tx,tn){const q=findRoad(model,tx,tn,{paved:true,radius:135})||findRoad(model,tx,tn,{paved:true,radius:430});if(q){
-  let direction=Math.cos(heading-q.heading)>=0?1:-1;const flow=q.road.f.oneway;if(['yes','true','1',1,true].includes(flow))direction=1;if(flow==='-1'||flow===-1)direction=-1;
+ function streetStart(tx,tn,laneHeading=heading){const q=findRoad(model,tx,tn,{paved:true,radius:135})||findRoad(model,tx,tn,{paved:true,radius:430});if(q){
+  let direction=Math.cos(laneHeading-q.heading)>=0?1:-1;const flow=q.road.f.oneway;if(['yes','true','1',1,true].includes(flow))direction=1;if(flow==='-1'||flow===-1)direction=-1;
   const next=q.heading+(direction<0?Math.PI:0),side=Math.min(.18*q.width,1.5),px=q.x-Math.cos(next)*side,pz=q.z+Math.sin(next)*side;
   if(nearestFeature(model,px,pz,1)?.layer!=='buildings'){x=px;n=pz}else{x=q.x;n=q.z}heading=next;streetElevation=1.74+q.y;
  }else{x=tx;n=tn;streetElevation=1.74}mode='street';streetPitch=.045;invalidate()}
- function focus(tx,tz,o={}){if(!Number.isFinite(tx+tz))return;if(typeof o==='number')o={distance:o};if(o.street||mode==='street'){if(o.walkway){x=tx;n=tz;streetElevation=1.85;mode='street';streetPitch=-.105;invalidate()}else streetStart(tx,tz);if(Array.isArray(o.lookAt)&&o.lookAt.length===2&&o.lookAt.every(Number.isFinite))heading=Math.atan2(o.lookAt[0]-x,o.lookAt[1]-n)}else{x=tx;n=tz;distance=clamp(o.distance||310,10,span*4);pitch=clamp(o.pitch??.66,.12,1.52);if(Number.isFinite(o.heading))heading=o.heading;invalidate()}}
+ function focus(tx,tz,o={}){if(!Number.isFinite(tx+tz))return;if(typeof o==='number')o={distance:o};if(o.street||mode==='street'){if(o.walkway){x=tx;n=tz;streetElevation=1.85;mode='street';streetPitch=-.105;invalidate()}else streetStart(tx,tz,o.laneHeading);if(Number.isFinite(o.streetPitch))streetPitch=clamp(o.streetPitch,-1.1,1.15);if(Array.isArray(o.lookAt)&&o.lookAt.length===2&&o.lookAt.every(Number.isFinite))heading=Math.atan2(o.lookAt[0]-x,o.lookAt[1]-n)}else{x=tx;n=tz;distance=clamp(o.distance||310,10,span*4);pitch=clamp(o.pitch??.66,.12,1.52);if(Number.isFinite(o.heading))heading=o.heading;invalidate()}}
  function zoom(f){if(mode==='street')move(1,0,clamp(-Math.log(f)*12,-10,10));else distance=clamp(distance*f,9,span*4);invalidate()}
  add(canvas,'contextmenu',e=>e.preventDefault());
  add(canvas,'pointerdown',e=>{if(painterEdit&&!painterMove&&!(e.button===1||e.button===0&&e.shiftKey&&!e.altKey))return;canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,btn:e.button,shift:e.shiftKey});if(pointers.size===1)drag=false;if(pointers.size===2){const a=[...pointers.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};drag=true}canvas.style.cursor='grabbing'});

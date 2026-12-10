@@ -490,6 +490,37 @@ def run(browser, root_url, output):
         assert paired[0]['canvas_sha256']!=paired[1]['canvas_sha256'], ('No visible architecture change',scope)
         architecture[scope] = paired
     events['architecture-matched']=architecture
+    road16 = {}
+    for variant, flag in [('before','&road16-detail=off'),('after','')]:
+        browser.request('/url', {'url': candidate+'&painter-area=sector3-road-frame'+flag})
+        wait(startup, 'Road 16 did not load')
+        shape=wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'Road 16 must use the wider Painter')
+        assert shape==auto, 'Road 16 changed the editable map or source coverage'
+        before=browser.snapshot()
+        frames={}
+        for name, mode in [('Street','street'),('Aerial','orbit')]:
+            panel(True)
+            browser.click('#road16'+name)
+            wait(lambda: browser.snapshot()['pose']['mode']==mode, 'Road 16 '+name+' did not open')
+            lighting('day')
+            assert census(browser.snapshot())==census(before), 'Road 16 tour changed the user’s draft'
+            assert browser.snapshot()['meshBuilds']==before['meshBuilds'], 'Road 16 tour rebuilt the Painter mesh'
+            frame=browser.js("""
+                const p=window.__voxelProof,v=document.querySelector('#world canvas').getBoundingClientRect();
+                return {view:[v.width,v.height], points:[[1587,0,51],[1596,8,52],[1598,4,61]].map(x=>p.project(x))};
+            """)
+            assert all(frame['points']), frame
+            canvas = browser.request('/element', {'using':'css selector','value':'#world canvas'})['element-6066-11e4-a52e-4f735466cecf']
+            pixels=base64.b64decode(browser.request('/element/'+canvas+'/screenshot'),validate=True)
+            assert pixels.startswith(b'\x89PNG\r\n\x1a\n') and len(pixels)>4000
+            frames[name]={'camera': {'pose':browser.snapshot()['pose'], **frame}, 'sha256':hashlib.sha256(pixels).hexdigest()}
+            take(f'road16-{name.lower()}-{variant}')
+        road16[variant]=frames
+    for name in ('Street','Aerial'):
+        before,after=road16['before'][name],road16['after'][name]
+        assert before['camera']==after['camera'], ('Road 16 camera mismatch',name,before,after)
+        assert before['sha256']!=after['sha256'], ('No Road 16 geometry change',name)
+    events['road16-matched']=road16
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}
