@@ -27,7 +27,7 @@ function verify(x,y){
     if(!clip([x,y])||document.elementFromPoint(x,y)!==canvas)return null;
     const h=probe.pick(x,y);
     if(!h||h.face!==request.face||(request.cellId&&h.cellId!==request.cellId)||(request.level!=null&&h.level!==request.level))return null;
-    if(request.face==='side'&&(!h.neighborId||used.has(h.neighborId+':'+h.level)))return null;
+    if(request.face==='side'&&!request.removing&&(!h.neighborId||used.has(h.neighborId+':'+h.level)))return null;
     if(request.face==='top'&&!request.removing&&used.has(h.cellId+':'+(h.level+1)))return null;
     return {x,y,hit:h};
 }
@@ -362,7 +362,7 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
 
 
 
-def run(browser, root_url, output, civic=None):
+def run(browser, root_url, output, civic=None, floor_cuts=False):
     shots = {}
     events = {}
     def take(label, previous=None, selector='#world canvas'):
@@ -458,6 +458,89 @@ def run(browser, root_url, output, civic=None):
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
     head = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    if floor_cuts:
+        reduce_motion(True)
+        browser.request('/url', {'url':candidate})
+        wait(startup, 'Painter did not load')
+        edit()
+        panel(False)
+        lighting('day')
+        browser.click('#painterMove')
+        for action,x,y,button,buttons,count in [
+            ('mousePressed',640,420,'left',1,1),('mouseMoved',640,348,'none',1,0),('mouseReleased',640,348,'left',0,1)
+        ]:
+            browser.request('/goog/cdp/execute',{'cmd':'Input.dispatchMouseEvent','params':{
+                'type':action,'x':x,'y':y,'button':button,'buttons':buttons,'clickCount':count}})
+        browser.request('/goog/cdp/execute',{'cmd':'Input.dispatchMouseEvent','params':{
+            'type':'mouseWheel','x':640,'y':380,'deltaX':0,'deltaY':-420}})
+        wait(lambda: browser.snapshot()['pose']['distance']<100, 'Zoom did not reach the floor-cut framing')
+        browser.click('#painterErase')
+        stable(browser)
+        found = browser.js('''
+            const proof=window.__voxelProof,{cells,voxels}=proof.snapshot(),canvas=document.querySelector('#world canvas');
+            const occupied=new Set(voxels.map(v=>v.cellId+':'+v.level));
+            function side(c,level){
+                for(let edge=0;edge<4;edge++){
+                    const a=c.corners[edge],b=c.corners[(edge+1)%4],mid=c.centroid;
+                    for(const t of [.5,.3,.7,.17,.83])for(const fraction of [.4,.18,.68]){
+                        const [x,z]=a.map((v,i)=>.96*(v+(b[i]-v)*t)+.04*mid[i]);
+                        const p=proof.project([x,.2+3.2*(level+fraction),z]);
+                        if(!p||document.elementFromPoint(p.x,p.y)!==canvas)continue;
+                        const h=proof.pick(p.x,p.y);
+                        if(h?.cellId===c.id&&h.level===level&&h.face==='side')return {...p,hit:h};
+                    }
+                }
+                return null;
+            }
+            const visible=[];
+            for(const c of cells){
+                if(![0,1,2].every(level=>occupied.has(c.id+':'+level)))continue;
+                const a=side(c,1),b=a&&side(c,0);
+                if(b)visible.push({id:c.id,a,b});
+            }
+            const cx=innerWidth*.5,cy=innerHeight*.5,score=p=>Math.hypot(p.a.x-cx,p.a.y-cy);
+            return visible.sort((a,b)=>score(a)-score(b))[0]??null;
+        ''')
+        assert found, 'No real visible three-storey starter building with both lower façades visible'
+        voxel_cell = found['id']
+        before = census(browser.snapshot())
+        pose = browser.snapshot()['pose']
+        def shot(label, previous=None):
+            header = browser.js("const r=document.querySelector('#panelToggle').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}")
+            browser.mouse(header,'hover')
+            browser.request('/execute/async', {'script':'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))','args':[]})
+            assert browser.snapshot()['pose']==pose, 'Floor cut unexpectedly moved the view'
+            take(label,previous)
+        shot('floor-cuts-0-before')
+        steps=[]
+        previous=before
+        for i,level in enumerate((1,0),1):
+            point=found['a' if level==1 else 'b']
+            hit=browser.pick(point)
+            if not hit or hit['face']!='side' or target(hit)!=(voxel_cell,level):
+                point=browser.pick_point(face='side',cellId=voxel_cell,level=level,removing=True)
+                hit=point['hit']
+            browser.mouse(point,'hover')
+            def exact_preview():
+                preview=browser.snapshot()['preview']
+                return preview and preview['remove'] and preview['target'] and target(preview['target'])==(voxel_cell,level)
+            wait(exact_preview,'Erase preview selected the wrong floor',5)
+            browser.mouse(point,'click','left')
+            wait(lambda: census(browser.snapshot())!=previous,'Real Erase click did not change the floor',5)
+            after=check_change(browser,previous,removed=(voxel_cell,level))
+            stable(browser)
+            steps.append({'hit':hit,'pointer':[point['x'],point['y']],'before':len(previous),'after':len(after)})
+            shot('floor-cuts-'+str(i)+'-after',next(reversed(shots)))
+            previous=after
+        upper=[(c,level) for (c,level) in before if c==voxel_cell and level>1]
+        assert upper and all(before[k]==after[k] for k in upper), 'Carve rewrote an upper floor'
+        browser.request('/refresh',{})
+        wait(startup,'Reload did not restore the edited city')
+        wait(lambda: browser.snapshot() and census(browser.snapshot())==after,'Reload lost the two exact cuts',10)
+        (output/'floor-cuts-receipt.json').write_text(json.dumps({
+            'head':head,'pose':pose,'cell':voxel_cell,'erasures':steps,'upper_preserved':upper,
+            'reload_exact':True,'screenshot_sha256':shots},indent=2)+'\n')
+        return
     if civic:
         reduce_motion(True)
         reference = civic=='baseline'
@@ -991,11 +1074,13 @@ def run(browser, root_url, output, civic=None):
 
 def main():
     output = Path(sys.argv[1])
-    assert sys.argv[2:] in ([],['--civic-baseline'],['--civic-candidate'])
-    civic = sys.argv[2].removeprefix('--civic-') if len(sys.argv)==3 else None
+    assert sys.argv[2:] in ([],['--civic-baseline'],['--civic-candidate'],['--floor-cuts'])
+    floor_cuts = sys.argv[2:]==['--floor-cuts']
+    civic = sys.argv[2].removeprefix('--civic-') if len(sys.argv)==3 and not floor_cuts else None
     output.mkdir(parents=True, exist_ok=bool(civic))
-    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
-    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'main-reference',text=True).strip()=='4ae1042d99fb837abbbd8ddfb613bd34d7981ec1'
+    if not floor_cuts:
+        assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
+        assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'main-reference',text=True).strip()=='4ae1042d99fb837abbbd8ddfb613bd34d7981ec1'
     chrome, driver = matching_binaries()
     http = ThreadingHTTPServer(('127.0.0.1',0), partial(SimpleHTTPRequestHandler,directory=ROOT))
     threading.Thread(target=http.serve_forever,daemon=True).start()
@@ -1017,7 +1102,7 @@ def main():
                 session=remote.request('/session',{'capabilities':{'alwaysMatch':options}})
                 browser=Browser(driver_url,'/session/'+session['sessionId'])
                 try:
-                    run(browser,f'http://127.0.0.1:{http.server_port}',output,civic)
+                    run(browser,f'http://127.0.0.1:{http.server_port}',output,civic,floor_cuts)
                 finally:
                     browser.request('',method='DELETE')
             finally:

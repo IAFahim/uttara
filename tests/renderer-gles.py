@@ -5,8 +5,13 @@ from pathlib import Path
 os.environ.setdefault('EGL_PLATFORM', 'surfaceless')
 os.environ.setdefault('LIBGL_ALWAYS_SOFTWARE', 'true')
 ROOT = Path(__file__).resolve().parents[1]
-SRC = "import {vertexSource,fragmentSource} from './site/render-program.js'; console.log(JSON.stringify([vertexSource,fragmentSource(false),fragmentSource(true)]))"
-vx, plain, deriv = json.loads(subprocess.check_output(['node','--input-type=module','-e', SRC], cwd=ROOT))
+SRC = """
+import {vertexSource,fragmentSource,opaqueColorPass} from './site/render-program.js';
+const ops=[],enums={POLYGON_OFFSET_FILL:0x8037,STENCIL_TEST:0xb90,NOTEQUAL:0x205,KEEP:0x1e00,REPLACE:0x1e01};
+opaqueColorPass(new Proxy(enums,{get(t,k){return t[k]??((...args)=>ops.push([k,...args]))}}));
+console.log(JSON.stringify([vertexSource,fragmentSource(false),fragmentSource(true),ops]));
+"""
+vx, plain, deriv, opaque_ops = json.loads(subprocess.check_output(['node','--input-type=module','-e', SRC], cwd=ROOT))
 egl = CDLL('libEGL.so.1')
 gl = CDLL('libGLESv2.so.2')
 I,U,P,F,S = c_int,c_uint,c_void_p,c_float,c_char_p
@@ -93,13 +98,15 @@ proc(gl,'glDepthFunc',None,U)(0x203)
 vb=U()
 proc(gl,'glGenBuffers',None,I,POINTER(U))(1,byref(vb))
 bind(0x8892,vb)
-def scene(pp,mode,reverse=False,angle=0):
+def scene(pp,mode,reverse=False,angle=0,layered=False,front_only=False):
     proc(gl,'glUseProgram',None,U)(pp)
     def u(name):return loc(pp,('u'+name).encode())
     for i,name in enumerate(['Base','Emit','Attr']):proc(gl,'glUniform1i',None,I,I)(u(name),i)
     sw=[.0664,.0664,.2539,.1445,.2852,.1992,.443,.896]+[.043,.561]*24
     proc(gl,'glUniform2fv',None,I,I,POINTER(F))(u('Swatches'),28,(F*56)(*sw))
     for name,pair in [('Glass',sw[2:4]),('Light',sw[4:6]),('Paint',sw[6:8]),('Grille',sw[4:6]),('Moss',sw[6:8]),('Shutter',sw[2:4])]:u2(u(name),*pair)
+    u2(u('PainterTransform'),0,1)
+    u2(u('StreetTurn'),1,0)
     u3(u('Eye'),angle,0,0)
     u3(u('Forward'),0,0,-1)
     u3(u('Right'),1,0,0)
@@ -107,16 +114,20 @@ def scene(pp,mode,reverse=False,angle=0):
     u3(u('Sun'),.65,.4,.64)
     u3(u('SunColor'),1,.87,.74)
     u3(u('Fog'),.72,.69,.55)
-    u4(u('Frustum'),1.3,1.65,1.0004,-.25)
+    u4(u('Frustum'),1.3,1.65,1.00008,-.320013) if layered else u4(u('Frustum'),1.3,1.65,1.0004,-.25)
     u1(u('Night'),mode)
     u1(u('Haze'),.000109)
     u1(u('Shade'),.24)
     data=[]
     def quad(x,y,z,w,h,mat,kind):
         for a,b in [(0,0),(1,0),(1,1),(0,0),(1,1),(0,1)]:
-            data.extend([x+a*w,y+b*h,z,0,0,1,mat,a*w,b*h,kind,3.1*64])
-    quad(-5,-2,-12,7,5,0,9)
-    quad(-1,-2,-12,7,5,1,12)
+            data.extend([x+a*w,y+b*h,z+(.35*x+.35*a*w if layered else 0),0,0,1,mat,a*w,b*h,kind,3.1*64])
+    if layered:
+        quad(-46,-30,-92,92,60,0,0)
+        quad(-46,-30,-91.995,92,60,3,0)
+    else:
+        quad(-5,-2,-12,7,5,0,9)
+        quad(-1,-2,-12,7,5,1,12)
     verts=(F*len(data))(*data)
     buffer(0x8892,4*len(data),verts,0x88e4)
     for name,sz,off in [('Position',3,0),('Normal',3,3),('Mat',1,6),('Local',2,7),('Kind',1,9),('Misc',1,10)]:
@@ -131,17 +142,13 @@ def scene(pp,mode,reverse=False,angle=0):
     disable(0xb90)
     disable(0x8037)
     u1(u('DepthPass'),1)
-    for start in ([6,0] if reverse else [0,6]):draw(4,start,6)
-    cmask(1,1,1,1)
-    depthMask(0)
+    for start in ([6] if front_only else [6,0] if reverse else [0,6]):draw(4,start,6)
     u1(u('DepthPass'),0)
-    enable(0x8037)
-    proc(gl,'glPolygonOffset',None,F,F)(-1,-3)
-    enable(0xb90)
-    stencilMask(1)
-    stencilFunc(0x205,1,1)
-    stencilOp(0x1e00,0x1e00,0x1e01)
-    for start in [0,6]:draw(4,start,6)
+    state={'colorMask':cmask,'depthMask':depthMask,'enable':enable,'disable':disable,'stencilMask':stencilMask,
+           'stencilFunc':stencilFunc,'stencilOp':stencilOp,'polygonOffset':proc(gl,'glPolygonOffset',None,F,F)}
+    for name,*values in opaque_ops:
+        state[name](*values)
+    for start in ([6] if front_only else [0,6]):draw(4,start,6)
     pixels=(c_ubyte*(W*H*4))()
     proc(gl,'glReadPixels',None,I,I,I,I,U,U,P)(0,0,W,H,0x1908,0x1401,pixels)
     assert proc(gl,'glGetError',U)()==0
@@ -157,3 +164,12 @@ for pp in [advanced,fallback]:
         assert c>2500 and len(set(zip(day[0::4],day[1::4],day[2::4])))>20,'scene must be visible and shaded'
         samples+=c
 print('PASS: original three uploaded palettes, 6 native facade draw-order controls,',samples,'covered pixel samples, distinct day/night shading.')
+
+for pp in [advanced,fallback]:
+    for a in [-1.4,0,1.4]:
+        near=scene(pp,0,angle=a,layered=True,front_only=True)
+        pair=scene(pp,0,angle=a,layered=True)
+        roi=lambda b:[b[(W*y+50)*4:(W*y+158)*4] for y in range(44,100)]
+        assert all(v==255 for row in roi(near) for v in row[3::4]), 'reference plate did not cover the witness area'
+        assert roi(pair)==roi(near), 'the rear plate stole pixels from a nearer surface only 5 mm forward'
+print('PASS: nearest color exclusive at 5 mm separation across six oblique camera/shader controls.')

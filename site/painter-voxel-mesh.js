@@ -4,7 +4,7 @@ import {hash,swatch,Mesh} from './render-geometry.js'
 import {emitBangladeshRoof} from './painter-bangladesh-roofs.js'
 import {balconyRight,emitBangladeshFrontage} from './painter-bangladesh-frontage.js'
 
-export const VOXEL_HEIGHT=3.2
+export const VOXEL_HEIGHT=3.2, PAINTER_TERRAIN_Y=-.42
 const BASE=.2, EPS=1e-9
 const BAYS=[.09,.125,.435,.465,.535,.565,.875,.91], SIMPLE=[.16,.31,.5,.69,.84]
 const reveal=i=>i===1||i===3||i===5||i===7
@@ -117,29 +117,47 @@ function returnElevation(seed,edge){
   masonry:['brick','plaster','bluegray','terracotta'][(seed>>>5)%4]}
 }
 
-function returnOpenings(draw,a,b,c,d,center,vent){
- const at=(u,v)=>[
-  a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v+(c[0]-b[0]-d[0]+a[0])*u*v,
-  a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v+(c[1]-b[1]-d[1]+a[1])*u*v,
-  a[2]+(b[2]-a[2])*u+(d[2]-a[2])*v+(c[2]-b[2]-d[2]+a[2])*u*v
- ]
- const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)
- if(len<.3)return
- const mark=(l,lo,r,hi,paint,depth)=>{
-  const f=(u,v)=>{const p=at(u,v);const x=p[0]-center[0],z=p[2]-center[1],r=Math.min(.03,depth/Math.max(.01,Math.hypot(x,z)));p[0]+=x*r;p[2]+=z*r;return p}
-  wall(draw,f(l,lo),f(r,lo),f(r,hi),f(l,hi),paint)
+function returnOpenings(draw,a,b,c,d,vent,tone,center){
+ const dx=b[0]-a[0],dz=b[2]-a[2],width=Math.hypot(dx,dz)
+ if(width<.3){wall(draw,a,b,c,d,tone);return}
+ const nx=dz/width,nz=-dx/width
+ const depth=-Math.min(.085,Math.abs((a[0]-center[0])*nx+(a[2]-center[1])*nz)*.5)
+ const cache=new Map()
+ const at=(u,v,offset=0)=>{
+  const key=u+':'+v+':'+offset
+  let p=cache.get(key)
+  if(!p){p=[
+   a[0]+(b[0]-a[0])*u+(d[0]-a[0])*v+(c[0]-b[0]-d[0]+a[0])*u*v+nx*offset,
+   a[1]+(b[1]-a[1])*u+(d[1]-a[1])*v+(c[1]-b[1]-d[1]+a[1])*u*v,
+   a[2]+(b[2]-a[2])*u+(d[2]-a[2])*v+(c[2]-b[2]-d[2]+a[2])*u*v+nz*offset
+  ];cache.set(key,p)}
+  return p
  }
+ const rect=(l,lo,r,hi,offset)=>[at(l,lo,offset),at(r,lo,offset),at(r,hi,offset),at(l,hi,offset)]
+ const border=(outer,inner,color,sill=color)=>{
+  for(let i=0;i<4;i++){
+   const j=(i+1)%4
+   wall(draw,outer[i],outer[j],inner[j],inner[i],i===0?sill:color)
+  }
+ }
+ const opening=vent?[.27,.53,.73,.90]:[.03,.04,.97,.98]
+ const back=vent?[.31,.56,.69,.875]:[.105,.155,.895,.91]
+ const rim=rect(...opening,0)
+ border([a,b,c,d],rim,tone)
+ border(rim,rect(...back,depth),vent?'dark':'stone',vent?'dark':'concrete')
+ const [l,lo,r,hi]=back
+ const panel=(l,lo,r,hi,mat)=>wall(draw,...rect(l,lo,r,hi,depth),mat)
  if(vent){
-  mark(.27,.53,.73,.9,'dark',.006)
-  for(const h of [.6,.7,.8])mark(.31,h,.69,h+.025,'metal',.009)
+  const bands=[lo,.643,.670,.765,.792,hi]
+  for(let i=1;i<bands.length;i++)panel(l,bands[i-1],r,bands[i],i%2?'dark':'metal')
   return
  }
- mark(.03,.04,.97,.98,'stone',.006)
- mark(.095,.13,.905,.91,'dark',.010)
- mark(.135,.18,.478,.86,'glass',.014)
- mark(.522,.18,.865,.86,'glass',.014)
- mark(.105,.62,.895,.655,'metal',.017)
- mark(.025,.045,.975,.13,'concrete',.019)
+ for(const [y,h] of [[lo,.62],[.655,hi]]){
+  panel(l,y,.478,h,'glass')
+  panel(.478,y,.522,h,'dark')
+  panel(.522,y,r,h,'glass')
+ }
+ panel(l,.62,r,.655,'metal')
 }
 
 function coherentFacade(style,level,slot,tag,seed,kind,above,front,side){
@@ -199,11 +217,11 @@ function cap(draw,rim,p,material,reverse=false){
  }
 }
 
-function support(draw,c,edge,y,seed){
- const a=c.corners[edge],b=c.corners[(edge+1)%4], y0=y-VOXEL_HEIGHT
+function support(draw,c,edge,y0,y,seed,tall){
+ const a=c.corners[edge],b=c.corners[(edge+1)%4]
  const at=(t,d,h)=>point3(mix(mix(a,b,t),c.center,d),h)
  const span=.64
- if(seed%2){
+ if(tall||seed%2){
   for(const t of [.23,.77]){
    const half=Math.min(.075,.50/len(a,b))
    const ring=[[t-half,.17],[t+half,.17],[t+half,.29],[t-half,.29]]
@@ -215,7 +233,7 @@ function support(draw,c,edge,y,seed){
   return
  }
  const t=[.09,.20,.28,.38,.50,.62,.72,.80,.91]
- const bottom=[0,0,.46,.66,.72,.66,.46,0,0].map(h=>y0+h*VOXEL_HEIGHT)
+ const bottom=[0,0,.46,.66,.72,.66,.46,0,0].map(h=>y0+h*(y-y0))
  for(let i=0;i<t.length-1;i++){
   const l=t[i],r=t[i+1],lo=bottom[i],hi=bottom[i+1],f=.13,k=.13+span*.2
   wall(draw,at(l,f,lo),at(r,f,hi),at(r,f,y),at(l,f,y),'brick')
@@ -247,7 +265,7 @@ export function createGroundPlaceCompiler(cells,baseY=BASE){
  }
 }
 
-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache}={}){
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,supportGroundY=baseY+(PAINTER_TERRAIN_Y-BASE),frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
  const {nodes,knots}=topology(cells), stock=new Map(),ground=new Map()
@@ -275,6 +293,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
   const detail=allDetail||detailCells?.has(c.id)===true
   const front=typeof frontEdges==='function'?frontEdges(c):(frontEdges?.get?.(c.id)??c.frontEdges)
   const fronts=new Set(front??[0,1,2,3].filter(e=>!c.near[e]))
+  let lower=-1
   for(const [level,kind] of [...levels].sort(([a],[b])=>a-b)){
    const y=baseY+VOXEL_HEIGHT*level, hi=baseY+VOXEL_HEIGHT*(level+1)
    const above=on(c,level+1), below=on(c,level-1)
@@ -334,15 +353,15 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
        const j=(i+1)%tags.length
        const slot=surfaceRows[k]
        const opening=side&&slot.name==='window'&&!tag.corner&&(tag.bay===side.window||tag.bay===side.vent)
-       const material=opening&&decorated?tone:facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
+       if(opening&&openings){openings.push([lo[i],lo[j],high[j],high[i],tag.bay===side.vent]);continue}
+       const material=facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
         facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed)
        wall(draw,lo[i],lo[j],high[j],high[i],material)
-       if(opening&&openings)openings.push([lo[i],lo[j],high[j],high[i],tag.bay===side.vent])
       }
      }
     })
     if(openings?.length)append(parts,{...group,face:'side',edge,accessory:true},()=>{
-     for(const [a,b,c1,d,vent] of openings)returnOpenings(draw,a,b,c1,d,c.center,vent)
+     for(const [a,b,c1,d,vent] of openings)returnOpenings(draw,a,b,c1,d,vent,tone,c.center)
     })
     if(decorated&&!local[edge])append(parts,{...group,face:'side',edge,accessory:true},()=>
      emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed:facadeStreet&&level?buildingSeed:seed,facadeStreet}))
@@ -365,10 +384,12 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
     const exposed=[0,1,2,3].filter(i=>!local[i])
     if(exposed.length){
      const edge=exposed[seed%exposed.length]
-     append(parts,{...group,face:'side',edge},()=>support(draw,c,edge,y,seed>>>5))
+     const foot=lower<0?Math.min(baseY,Number.isFinite(supportGroundY)?supportGroundY:baseY):baseY+VOXEL_HEIGHT*(lower+1)-.6
+     append(occluders,{...group,face:'occluder'},()=>support(draw,c,edge,foot,y,seed>>>5,level-lower>2))
     }
    }
    maxHeight=Math.max(maxHeight,hi)
+   lower=level
   }
  }
  if(groundCache)for(const id of groundCache.keys())if(!ground.has(nodes.get(id))||stock.has(nodes.get(id)))groundCache.delete(id)

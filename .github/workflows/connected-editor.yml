@@ -61,6 +61,10 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 tests/painter-voxel-browser.py "$RUNNER_TEMP/painter-visual-proof"
+      - name: Carve two lower floors and reload the edited draft
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 tests/painter-voxel-browser.py "$RUNNER_TEMP/painter-visual-proof/floor-cuts" --floor-cuts
       - name: Capture the civic baseline in a fresh Chrome session
         if: ${{ !cancelled() }}
         env:

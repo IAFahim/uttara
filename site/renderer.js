@@ -6,9 +6,9 @@ import { iubatStudy, isIubatStudy, emitIubatStudy } from './iubat-study.js';
 import {cityProfile,emitCityFacades,cityInsetWalls} from './city-building.js'
 import {createUtilityLayer,emitUtilityDetail} from './utility-streets.js'
 import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad} from './render-geometry.js';
-import {program,loadPalette} from './render-program.js';
+import {program,loadPalette,opaqueColorPass} from './render-program.js';
 import {buildPainterGrid,PAINTER_AERIAL_CENTER,PAINTER_ROAD_ANCHOR} from './painter-grid.js'
-import {createGroundPlaceCompiler,emitPainterVoxels} from './painter-voxel-mesh.js'
+import {createGroundPlaceCompiler,emitPainterVoxels,PAINTER_TERRAIN_Y} from './painter-voxel-mesh.js'
 import {createVoxelPainter,isGroundPlace,VOXEL_HEIGHT} from './painter-voxels.js'
 import {makeVoxelPicker,makeVoxelOccluder,pickPainterLayers} from './painter-voxel-pick.js'
 import {painterMotionBounds,rayBlockedByMotion} from './painter-voxel-motion.js'
@@ -100,7 +100,7 @@ export async function createUttaraRenderer(canvas,options){
  function add(el,ev,fn,opt){el.addEventListener(ev,fn,opt);listeners.push(()=>el.removeEventListener(ev,fn,opt))}
  function stage(mesh,layer,b,kind='main',key=''){const gpu=surfaceGL(gl,mesh,can32,kind==='shadow');if(!gpu.length)return null;const s={gpu,layer,b,kind,key};surfaces.push(s);for(const q of gpu){stats.triangles+=q.count/3;stats.gpuBytes+=q.bytes}return s}
  function retire(s){if(!s)return;const i=surfaces.indexOf(s);if(i>=0)surfaces.splice(i,1);for(const q of s.gpu){stats.triangles-=q.count/3;stats.gpuBytes-=q.bytes}clearSurface(gl,s.gpu)}
- const ground=new Mesh(),pad=Math.max(650,span*.1);ground.face([[[x0-pad,n0-pad],[x1+pad,n0-pad],[x1+pad,n1+pad],[x0-pad,n1+pad]]],-.42,swatch('ground'));stage(ground,'ground',[x0-pad,n0-pad,x1+pad,n1+pad]);
+ const ground=new Mesh(),pad=Math.max(650,span*.1);ground.face([[[x0-pad,n0-pad],[x1+pad,n0-pad],[x1+pad,n1+pad],[x0-pad,n1+pad]]],PAINTER_TERRAIN_Y,swatch('ground'));stage(ground,'ground',[x0-pad,n0-pad,x1+pad,n1+pad]);
  if(mapDraft){
   const lots=new Mesh(),mat=swatch('light')
   for(const c of painterCells){
@@ -322,7 +322,7 @@ export async function createUttaraRenderer(canvas,options){
  }
  for(const pass of [0,1,2]){gl.uniform1f(un.DepthPass,pass===0?1:0);
  if(pass===0){gl.colorMask(false,false,false,false);gl.depthMask(true);gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.STENCIL_TEST)}
- if(pass===1){gl.colorMask(true,true,true,true);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1,-3);gl.enable(gl.STENCIL_TEST);gl.stencilMask(1);gl.stencilFunc(gl.NOTEQUAL,1,1);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)}
+ if(pass===1)opaqueColorPass(gl)
  if(pass===2){gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.stencilMask(2);gl.stencilFunc(gl.NOTEQUAL,2,2);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)}
  for(const s of visible)if((s.kind==='shadow')===(pass===2)&&s.kind!=='painter-overlay')drawSurface(s,now)}
  gl.disable(gl.STENCIL_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4)
