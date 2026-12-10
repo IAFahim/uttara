@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import math
 import os
@@ -110,3 +111,44 @@ need(picks(blocked) == remaining and blocked["summary"]["excluded"] == {"road": 
 print("38 road faces, 389 admitted lots, 102 occupied lots, 508 floors; 531 mapped buildings retained")
 print(f"{len(remaining)} surviving floors kept IDs and variants after removal; dense rekey changed {rekeyed} IDs and {repicked} variants")
 print("Order/reintroduction stable; moved handle rejected; planted road contact safely excluded")
+
+world_path = Path(__file__).resolve().parents[2] / "site" / "data" / "world.json"
+snap_cmd = ["dotnet", str(dll), str(source_path), "--world", str(world_path)]
+packed = subprocess.run(snap_cmd, capture_output=True, check=True, timeout=90)
+snapshot = json.loads(packed.stdout)
+need(snapshot["proof"] == result, "snapshot changed the headless solve")
+district_rows = snapshot["snapshot"]["buildings"]
+with world_path.open("rb") as f:
+    raw_buildings = {row["id"]: row for row in json.load(f)["buildings"]}
+need((snapshot["snapshot"]["retained"], snapshot["snapshot"]["fitted"], snapshot["snapshot"]["floors"]) ==
+     (538, 102, 508), "snapshot lost or added mapped buildings or floors")
+need(len({row["id"] for row in district_rows}) == len(district_rows) == 640, "incomplete raw census")
+census = sorted((row["id"], row["classification"], sorted(row["faces"])) for row in district_rows)
+need(hashlib.sha256(json.dumps(census, separators=(",", ":")).encode()).hexdigest() ==
+     "5e719ac61c4a1e794b7848bce5b63104a59b8e9f0fa7738116e5b1b2f7f2e7b7", "raw building IDs or road-face memberships changed")
+need(all(row["source"] == raw_buildings[row["id"]] for row in district_rows), "raw geometry or metadata changed")
+by_handle = {c["handle"]: c["building"] for c in occupied}
+flatten = {(f["handle"], f["level"]): (row["id"], f["lotId"], f["variantId"])
+           for row in district_rows for f in row["generated"] or []}
+need(flatten == {key: (by_handle[key[0]], *value) for key, value in canonical.items()}, "snapshot reassigned a fitted floor")
+outside_fit_selector = {"w1432467034", "w1432585843", "w1432585846", "w1432585876",
+                        "w1432949164", "w1450322929", "w351312965"}
+need(outside_fit_selector <= {row["id"] for row in district_rows if row["generated"] is None}, "raw-only footprint dropped")
+(evidence / "complete-district.json").write_bytes(packed.stdout)
+
+def rejects(cmd, cause):
+    p = subprocess.run(cmd, capture_output=True, timeout=90)
+    need(p.returncode == 2 and not p.stdout and cause in p.stderr, "snapshot accepted changed input")
+
+variant_source = evidence / "snapshot-wrong-fit.json"
+original_source = source_path.read_bytes()
+pattern = b'"building":"w502051101"'
+need(original_source.count(pattern) == 1, "missing canonical fit plant")
+variant_source.write_bytes(original_source.replace(pattern, b'"building":"w1017622622"'))
+rejects([*snap_cmd[:2], str(variant_source), *snap_cmd[3:]], b"canonical fitted adapter geometry or associations changed")
+
+variant_world = evidence / "snapshot-wrong-world.json"
+variant_world.write_bytes(world_path.read_bytes() + b" ")
+rejects([*snap_cmd[:-1], str(variant_world)], b"raw atlas bytes changed")
+variant_world.unlink()
+print("Complete snapshot: 640 raw buildings, 538 retained and 102 fitted; mismatched map and fit rejected")

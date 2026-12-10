@@ -43,5 +43,5 @@ for(const r of JSON.parse(provenance).reservations){
  if(r.geometry.type!=='Polygon'||r.geometry.coordinates.length!==1)throw Error('unexpected reservation ring')
  masks.push({id:r.id,kind:r.id==='w32561594'?'rail':r.kind==='airport'?'airport':'metro',points:r.geometry.coordinates[0].slice(0,-1)})
 }
-const data={masks,version:1,frame:t.id,bounds:t.bounds,worldSha256:SECTOR3_ROAD_FRAME.worldSha256,perimeter:t.perimeterRoadIds,roads:t.roadIds,faces:t.faces.map(f=>({id:f.id,roads:f.roadIds,reservations:f.reservations.map(r=>r.id)})),starter:starter.length,candidates:wide.candidates,rejected:wide.rejected,ordinary:ordinary.length,aligned:cells.filter(c=>c.mappedId).length,coverage:plan.coverage,cells:rows}
+const data={masks,version:1,frame:t.id,outline:t.boundary,bounds:t.bounds,worldSha256:SECTOR3_ROAD_FRAME.worldSha256,perimeter:t.perimeterRoadIds,roads:t.roadIds,faces:t.faces.map(f=>({id:f.id,boundary:f.boundary,wet:f.wet,roads:f.roadIds,reservations:f.reservations.map(r=>r.id)})),starter:starter.length,candidates:wide.candidates,rejected:wide.rejected,ordinary:ordinary.length,aligned:cells.filter(c=>c.mappedId).length,coverage:plan.coverage,cells:rows}
 process.stdout.write(JSON.stringify(data)+'\n')

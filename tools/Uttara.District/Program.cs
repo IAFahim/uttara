@@ -4,11 +4,15 @@ using System.Text.Json;
 using Uttara.Blocks;
 
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-if (args.Length is < 1 or > 2) { Console.Error.WriteLine("Usage: Uttara.District <source.json> [previous-registry.json]"); return 2; }
+var snapshotMode = args.Length >= 3 && args[^2] == "--world";
+var inputCount = args.Length - (snapshotMode ? 2 : 0);
+if (inputCount is < 1 or > 2)
+{ Console.Error.WriteLine("Usage: Uttara.District <source.json> [previous-registry.json] [--world <pinned-world.json>]"); return 2; }
 try
 {
     var d = JsonSerializer.Deserialize<District>(File.ReadAllBytes(args[0]), json) ?? throw new InvalidDataException("No district");
-    var registry = args.Length == 2 ? JsonSerializer.Deserialize<Registry>(File.ReadAllBytes(args[1]), json) : new Registry(1, d.Frame, [], []);
+    using var rawWorld = snapshotMode ? DistrictSnapshot.Open(d, args[^1]) : null;
+    var registry = inputCount == 2 ? JsonSerializer.Deserialize<Registry>(File.ReadAllBytes(args[1]), json) : new Registry(1, d.Frame, [], []);
     if (d.Version != 1 || registry is null || registry.Version != 1 || registry.Frame != d.Frame) throw new InvalidDataException("Incompatible frame or registry");
     var cells = d.Cells.OrderBy(c => c.Handle, StringComparer.Ordinal).ToArray();
     var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -58,7 +62,7 @@ try
                         (byte)(role is 2 or 3 ? 1 : 0), (byte)(role is 1 or 2 ? 1 : 0))).ToArray();
     if (QuadAdjacency.Assign(board, variants, 42, out var placements) != AssignmentStatus.Success) throw new InvalidDataException("District solve failed");
     var byId = admitted.ToDictionary(c => lotKeys[c.Handle]);
-    var witness = placements.Select(p => new { handle = byId[p.LotId].Handle, p.LotId, p.Level, p.VariantId }).ToArray();
+    var witness = placements.Select(p => new SnapshotFloor(byId[p.LotId].Handle, p.LotId, p.Level, p.VariantId)).ToArray();
     var replay = new {
         version = 1, vertices = topology.Vertices.Select(v => new {v.Id, v.X, v.Z}),
         lots = topology.Lots.Select(l => new { l.Id, corners = new[]{l.A,l.B,l.C,l.D} }),
@@ -68,7 +72,13 @@ try
     var summary = new { source = d.Frame, d.WorldSha256, sourceCells=cells.Length, knownMasks=d.Masks.GroupBy(m=>m.Kind).ToDictionary(g=>g.Key,g=>g.Select(m=>m.Id).Distinct().Count()),
         excluded, faces, occupiedLots = seed.Count(b=>b.Level==0), blocks = placements.Length,
         digest = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(witness,json))).ToLowerInvariant() };
-    Console.WriteLine(JsonSerializer.Serialize(new {summary, registry = new Registry(1,d.Frame,lotKeys.Entries(),vertexKeys.Entries()), replay, palette, witness}, json));
+    var proof = new {summary, registry = new Registry(1,d.Frame,lotKeys.Entries(),vertexKeys.Entries()), replay, palette, witness};
+    if (rawWorld is null) Console.WriteLine(JsonSerializer.Serialize(proof, json));
+    else
+    {
+        var snapshot = DistrictSnapshot.Build(rawWorld.RootElement, d, admitted, witness);
+        Console.WriteLine(JsonSerializer.Serialize(new { proof, snapshot }, json));
+    }
     return 0;
 }
 catch (Exception e) when (e is ArgumentException or InvalidDataException or OverflowException or JsonException or IOException)
@@ -79,8 +89,8 @@ static double Setback(string kind) => kind switch { "road" or "water" => 1.5, "m
 
 record Cell(string Handle,string Face,string[] Corners,double[][] Points,bool Blocked,string? Building,int Levels,string? Swatch);
 record Mask(string Kind,string Id,double[][] Points);
-record Face(string Id);
-record District(int Version,string Frame,string WorldSha256,Face[] Faces,Mask[] Masks,Cell[] Cells);
+record Face(string Id, double[][]? Boundary, bool Wet);
+record District(int Version,string Frame,string WorldSha256,Face[] Faces,Mask[] Masks,Cell[] Cells,double[][]? Outline,double[]? Bounds);
 record Key(string Handle,int Id,string Shape);
 record Registry(int Version,string Frame,Key[] Lots,Key[] Vertices);
 class Counts { public int Candidates {get;set;} public int RetainedConflict {get;set;} public int MaskConflict {get;set;} public int Admitted {get;set;} public int Occupied {get;set;} public int Floors {get;set;} }
