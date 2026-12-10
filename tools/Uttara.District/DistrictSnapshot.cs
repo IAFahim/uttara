@@ -3,7 +3,7 @@ using System.Text.Json;
 
 record SnapshotFloor(string Handle, int LotId, int Level, int VariantId);
 record SnapshotBuilding(string Id, string[] Faces, string Classification, JsonElement Source, SnapshotFloor[]? Generated);
-record Snapshot(string Frame, string WorldSha256, double[][] Outline, Face[] Faces, SnapshotBuilding[] Buildings, int Retained, int Fitted, int Floors);
+record Snapshot(string Frame, string WorldSha256, double[][] Outline, Face[] Faces, SnapshotBuilding[] Buildings, int Retained, int Fitted, int Floors, DistrictContext Context);
 
 static class DistrictSnapshot
 {
@@ -78,7 +78,7 @@ static class DistrictSnapshot
             || output.Count(row => row.Generated is not null) != fitted.Count)
             throw new InvalidDataException("Raw footprint census or fitted IDs do not match the pinned road frame");
         return new Snapshot(district.Frame,WorldSha,outline,district.Faces,output.OrderBy(row => row.Id,StringComparer.Ordinal).ToArray(),
-            output.Count-fitted.Count,fitted.Count,unique.Count);
+            output.Count-fitted.Count,fitted.Count,unique.Count,DistrictContext.Build(world,outline));
     }
 
     static long Microns(double x) => checked((long)Math.Round(x*1_000_000d, MidpointRounding.AwayFromZero));

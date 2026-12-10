@@ -20,3 +20,25 @@ Snapshot coordinates are consumed at the same micrometre precision used by the p
 selector. The snapshot preserves each original footprint and metadata; 538
 buildings remain unchanged and 102 have generated floor stacks. It does not
 estimate new cadastral limits, replace the JavaScript fit adapter, or drive Painter.
+
+For designers, `snapshot.context` holds `roads`, `water`, `waterways` and
+`green`, each sorted by atlas ID. Each row is `{id, source}`, with the complete
+original atlas record. Roads and waterways use their centerlines; road widths
+are not used to widen selection. Water and greenery use polygon areas:
+a hole's interior is excluded, but shell and hole boundaries count. A line
+crossing the outline is included even when both ends are outside it; touching
+the outline also counts. Features are selected, not clipped, so included
+geometry may continue beyond the frame. Fit masks are unchanged and serve
+a different purpose.
+
+The pinned frame intersects 139 mapped road segments, including Raj Laxmi
+Over Bridge, and one unnamed mapped water area. No mapped waterways or green
+areas intersect this frame; those arrays are empty, not a claim that parks or
+waterways are absent from Uttara. This is not a transport inventory or terrain
+survey. No metro, rail, parks, or other missing features are inferred.
+
+`context.reference` carries the atlas's origin and metres-per-degree for the
+local X-east, Z-north metre coordinates, plus original source and attribution.
+`layer` describes relative stack order, not measured road, bridge or terrain
+elevation. Widths retain their original source and may be estimates.
+Map data: © OpenStreetMap contributors, [ODbL 1.0](../../data/ODbL.md).
