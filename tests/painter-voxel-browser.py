@@ -154,6 +154,161 @@ def check_change(browser, before, added=None, removed=None):
         assert after[added]=='residence', 'The real selected swatch was not retained'
     return after
 
+def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, road):
+    reduce_motion(True)
+    edit()
+    def quiet():
+        header=browser.js("const r=document.querySelector('#panelToggle').getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}")
+        browser.mouse(header,'hover')
+        stable(browser)
+        wait(lambda: not browser.snapshot()['preview'], 'Ground proof pointer still covers its subject')
+        browser.request('/execute/async',{'script':'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))','args':[]})
+
+    def find_pair():
+        return browser.js("""
+            const p=window.__voxelProof,s=p.snapshot(),used=new Set(s.voxels.map(v=>v.cellId));
+            const c=document.querySelector('#world canvas'), candidates=[];
+            for(const a of s.cells){
+                if(used.has(a.id))continue;
+                const q=a.corners.map(([x,z])=>p.project([x,0,z]));
+                if(q.some(v=>!v||v.x<2||v.y<2||v.x>=innerWidth-2||v.y>=innerHeight-2))continue;
+                const [x,z]=a.centroid, center=p.project([x,0,z]);
+                if(!center||[center,...q].some(t=>document.elementFromPoint(t.x,t.y)!==c))continue;
+                const h=p.pick(center.x,center.y);
+                if(!h||h.face!=='ground'||h.cellId!==a.id)continue;
+                const area=Math.abs(q.reduce((v,k,i)=>{const n=q[(i+1)%q.length];return v+k.x*n.y-n.x*k.y},0))/2;
+                candidates.push({id:a.id,corners:a.cornerIds,poly:q.map(k=>[k.x,k.y]),point:center,area});
+            }
+            let best=null,score=-1;
+            for(const a of candidates)for(const b of candidates){
+                if(a.id>=b.id||a.corners.filter(k=>b.corners.includes(k)).length!==2)continue;
+                const n=Math.min(a.area,b.area);if(n>score){score=n;best=[a,b]}
+            }
+            return best;
+        """)
+
+    initial=browser.snapshot()
+    blank=census(initial)
+    assert blank==draft and not any(v in ('green','open') for v in blank.values()), 'Expected the earlier custom building edits'
+    def brush(k):
+        browser.click(f'[data-painter-brush="{k}"]')
+        assert browser.js("return document.querySelector('[data-painter-brush='+arguments[0]+']').getAttribute('aria-pressed')",k)=='true'
+    brush('green')
+    assert not browser.pick(road), 'Mapped asphalt unexpectedly became selectable'
+    browser.mouse(road,'click','left')
+    assert census(browser.snapshot())==blank, 'Green overwrote mapped asphalt'
+    pair=find_pair()
+    frames=0
+    while not pair and frames<2:
+        browser.click('#painterNextBlock')
+        quiet()
+        frames+=1
+        pair=find_pair()
+    assert pair,'No adjacent vacant, actually pickable cells in the starter pilot'
+    a,b=pair
+    pose=browser.snapshot()['pose']
+    clicks=[]
+    def press(cell,face,expected,remove=False):
+        if remove:
+            pt=browser.pick_point(face='top',cellId=cell['id'],level=0,removing=True)
+        else:
+            pt=browser.js("""
+                const p=window.__voxelProof,id=arguments[0],c=p.snapshot().cells.find(v=>v.id===id);
+                const dom=document.querySelector('#world canvas'),[cx,cz]=c.centroid;
+                for(const t of [0,.35,.65,.82])for(const [x,z] of c.corners){
+                    const q=p.project([cx+(x-cx)*t,0,cz+(z-cz)*t]);
+                    if(!q||document.elementFromPoint(q.x,q.y)!==dom)continue;
+                    const h=p.pick(q.x,q.y);if(h?.face==='ground'&&h.cellId===id)return q;
+                }return null;
+            """,cell['id'])
+        assert pt, ('No real pointer target remains on the required tile',cell['id'])
+        h=browser.pick(pt)
+        assert h and h['cellId']==cell['id'] and h['face']==face, (cell['id'],face,h)
+        browser.mouse(pt,'click','right' if remove else 'left')
+        wait(lambda:census(browser.snapshot())==expected, 'A ground click did not make the one expected edit')
+        clicks.append([cell['id'],face,'remove' if remove else expected[(cell['id'],0)]])
+    def shot(label):
+        quiet()
+        assert browser.snapshot()['pose']==pose, 'Camera moved between ground-edit captures'
+        take('ground-'+label)
+    def image_diff(label1,label2):
+        imgs=[base64.b64encode((output/('ground-'+name+'.png')).read_bytes()).decode() for name in (label1,label2)]
+        result=browser.request('/execute/async',{'args':[imgs,[a['poly'],b['poly']]],'script':"""
+            const [images,polys,done]=arguments;
+            (async()=>{
+                const frames=await Promise.all(images.map(async b=>{
+                    const img=new Image();img.src='data:image/png;base64,'+b;await img.decode();
+                    const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+                    const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,c.width,c.height);
+                }));
+                const [a,b]=frames;if(a.width!==b.width||a.height!==b.height)throw Error('Unmatched frame sizes');
+                return polys.map(poly=>{
+                    const pts=poly.map(([x,y])=>[x*a.width/innerWidth,y*a.height/innerHeight]);
+                    const mx=pts.reduce((z,p)=>z+p[0],0)/4,my=pts.reduce((z,p)=>z+p[1],0)/4;
+                    const path=new Path2D();pts.forEach(([x,y],i)=>path[i?'lineTo':'moveTo'](mx+.94*(x-mx),my+.94*(y-my)));path.closePath();
+                    const canvas=document.createElement('canvas');canvas.width=a.width;canvas.height=a.height;
+                    const ctx=canvas.getContext('2d');
+                    let changed=0,total=0;
+                    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+                    for(let y=Math.max(0,Math.floor(Math.min(...ys)));y<=Math.min(a.height-1,Math.ceil(Math.max(...ys)));y++)
+                        for(let x=Math.max(0,Math.floor(Math.min(...xs)));x<=Math.min(a.width-1,Math.ceil(Math.max(...xs)));x++){
+                            if(!ctx.isPointInPath(path,x+.5,y+.5))continue;
+                            total++;const i=4*(y*a.width+x);
+                            if([0,1,2].some(k=>a.data[i+k]!==b.data[i+k]))changed++;
+                        }
+                    return {changed,total};
+                });
+            })().then(done,e=>done({error:String(e)}));
+        """})
+        assert isinstance(result,list) and len(result)==2 and all(v['total']>0 for v in result), result
+        return result
+
+    ga={**blank,(a['id'],0):'green'}
+    gg={**ga,(b['id'],0):'green'}
+    go={**ga,(b['id'],0):'open'}
+    shot('00-empty')
+    press(a,'ground',ga)
+    shot('01-one')
+    press(b,'ground',gg)
+    shot('02-joined')
+    growth=image_diff('01-one','02-joined')
+    assert all(v['changed']>0 for v in growth), ('Only the new tile changed; missing visible neighbor response',growth)
+    for control,state,name,reference in [('Undo',ga,'03-undo','01-one'),('Redo',gg,'04-redo','02-joined')]:
+        browser.click('#painter'+control)
+        wait(lambda:census(browser.snapshot())==state,control+' did not restore the exact ground state')
+        shot(name)
+        assert all(v['changed']==0 for v in image_diff(reference,name)), control+' did not restore the rendered cells'
+    browser.request('/refresh',{})
+    wait(startup,'Reload failed for joined Green')
+    wait(lambda:browser.snapshot() and census(browser.snapshot())==gg,'Reload lost the joined ground layout')
+    edit()
+    for _ in range(frames):
+        browser.click('#painterNextBlock')
+    brush('green')
+    shot('05-reload')
+    assert all(v['changed']==0 for v in image_diff('02-joined','05-reload')), 'Reload changed the joined ground appearance'
+    press(b,'top',ga,True)
+    shot('06-reopened')
+    assert all(v['changed']==0 for v in image_diff('01-one','06-reopened')), 'Removing a neighbor did not restore the exposed edge'
+    brush('open')
+    press(b,'ground',go)
+    shot('07-open')
+    opened=image_diff('02-joined','07-open')
+    assert opened[1]['changed']>0,'Open Ground rendered like a planted neighbor'
+    assert browser.snapshot()['cells']==initial['cells'], 'Ground brushes unexpectedly changed the protected cell grid'
+    placed=clicks.copy()
+    press(b,'top',ga,True)
+    press(a,'top',draft,True)
+    quiet()
+    assert census(browser.snapshot())==draft, 'A ground operation changed an unrelated building edit'
+    brush('residence')
+    reduce_motion(False)
+    return {'pair':pair,'camera':pose,'optionalCameraSteps':frames,'clicks':placed,'firstToJoinedPixels':growth,
+            'greenToOpenPixels':opened,'undoRedoAndReloadExact':True,'protectedGridUnchanged':True,
+            'protectedAsphalt':road['world'],'preservedPriorDraftEntries':len(draft)}
+
+
+
 def run(browser, root_url, output):
     shots = {}
     events = {}
@@ -387,6 +542,7 @@ def run(browser, root_url, output):
     browser.mouse(road, 'click', 'left')
     assert census(browser.snapshot())==n3, 'Clicking real asphalt edited the city'
     events['08-no-asphalt'] = {'anchor': road['world'], 'count': len(n3)}
+    events['ground-intents']=ground_intents(browser,output,take,startup,edit,reduce_motion,n3,road)
     browser.click('#painterArea')
     wait(startup,'Map (auto) could not initialize')
     auto=wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'The wider road frame did not open')

@@ -1,4 +1,4 @@
-const labels={residence:'Residence',shop:'Shop',apartment:'Apartment',mall:'Mall'}
+const labels={residence:'Residence',shop:'Shop',apartment:'Apartment',mall:'Mall',green:'Green',open:'Open Ground'}
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
 const entryKey=({cellId,level})=>JSON.stringify([cellId,level])
 const editingText='Arrow keys aim; Enter builds; Delete erases. Shift-drag or middle-drag moves; scroll zooms.'
@@ -59,9 +59,9 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   const animating=()=>!reduced.matches&&ctl.isPainterAnimating?.()===true
   function preview(pos,remove=tool==='erase'||!!pos?.altKey){
     const eligible=enabled&&tool!=='move'&&!!pos
-    const hit=eligible?pick(pos):null,target=hit?model.target(hit,remove):null
+    const hit=eligible?pick(pos):null,target=hit?model.target(hit,remove,brush):null
     if(eligible&&!hit&&animating())afterFrame()
-    const id=hit?JSON.stringify([hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,remove]):''
+    const id=hit?JSON.stringify([hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,remove,brush]):''
     if(id===shown)return
     shown=id
     tools.dataset.hoverFace=hit?.face??''
@@ -69,7 +69,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     tools.dataset.previewCell=target?.cellId??''
     tools.dataset.previewLevel=target?String(target.level):''
     tools.dataset.previewAction=target?(remove?'remove':'add'):''
-    ctl.setPainterPreview(hit,target,remove)
+    ctl.setPainterPreview(hit,target,remove,brush)
   }
   function cancelPreviewFrame(){
     if(previewFrame!==null){win.cancelAnimationFrame(previewFrame);previewFrame=null}
@@ -85,7 +85,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     })
   }
   function edit(pos,remove){
-    const hit=pick(pos),target=hit?model.target(hit,remove):null
+    const hit=pick(pos),target=hit?model.target(hit,remove,brush):null
     if(!target)return false
     const key=entryKey(target)
     if(stroke&&(stroke.seen.has(key)||remove&&stroke.changed>0||!remove&&stroke.level!==null&&target.level!==stroke.level))return false
@@ -136,7 +136,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   for(const b of brushes)b.addEventListener('click',()=>{
     finish(false);brush=b.dataset.painterBrush;setTool('paint')
     for(const q of brushes)q.setAttribute('aria-pressed',String(b===q))
-    mark(labels[brush]+' selected');preview(aim??hover)
+    mark(brush==='green'?'Green: click neighboring empty plots to join a park':brush==='open'?'Open Ground: click an empty plot to leave it flat':labels[brush]+' selected');preview(aim??hover)
   })
   erase.addEventListener('click',()=>{
     finish(false);setTool(tool==='erase'?'paint':'erase')

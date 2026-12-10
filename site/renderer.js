@@ -9,7 +9,7 @@ import {Mesh,makeFeatures,geometry,nearestFeature,swatch,findRoad} from './rende
 import {program,loadPalette} from './render-program.js';
 import {buildPainterGrid,PAINTER_AERIAL_CENTER,PAINTER_ROAD_ANCHOR} from './painter-grid.js'
 import {emitPainterVoxels} from './painter-voxel-mesh.js'
-import {createVoxelPainter,VOXEL_HEIGHT} from './painter-voxels.js'
+import {createVoxelPainter,isGroundPlace,VOXEL_HEIGHT} from './painter-voxels.js'
 import {makeVoxelPicker,makeVoxelOccluder} from './painter-voxel-pick.js'
 import {painterMotionBounds,rayBlockedByMotion} from './painter-voxel-motion.js'
 import {emitPainterStreetFurniture} from './painter-street-furniture.js'
@@ -117,6 +117,7 @@ export async function createUttaraRenderer(canvas,options){
   const lotGuide=stage(lots,'buildings',painterBounds,'painter-overlay','painter-lot-guide')
   if(lotGuide)lotGuide.tint=[.31,.88,.73,.56]
  }
+ const groundCache=new Map()
  const voxelKey=({cellId,level})=>JSON.stringify([cellId,level])
  const voxelY=level=>.2+VOXEL_HEIGHT*level
  function submesh(source,ranges){
@@ -134,7 +135,7 @@ export async function createUttaraRenderer(canvas,options){
   if(!painterBounds)return
   retire(painterSurface)
   if(changed){
-   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft,detailCells:road16Detail,widePalette:mapDraft,facadeStreet}),all=[...parts,...occluders]
+   const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,painter.entries(),{detail:!mapDraft,detailCells:road16Detail,widePalette:mapDraft,facadeStreet,groundCache}),all=[...parts,...occluders]
    picker=makeVoxelPicker(mesh,all,painterCells);painterSource=mesh;painterRanges=new Map();painterMeshBuilds++
    for(const p of all){if(p.cellId===undefined)continue;const k=voxelKey(p),arr=painterRanges.get(k)||[];arr.push(p);painterRanges.set(k,arr)}
   }
@@ -159,19 +160,19 @@ export async function createUttaraRenderer(canvas,options){
   for(const s of overlays)retire(s)
   overlays.length=0
   if(!painterEdit||!preview||!painterBounds)return
-  const {hit,target,remove}=preview
-  if(hit.face!=='ground'&&painterSource){
+  const {hit,target,remove,brush}=preview
+  if(hit.face!=='ground'&&(!isGroundPlace(brush)||target||remove)&&painterSource){
    const ranges=(painterRanges.get(voxelKey(hit))||[]).filter(p=>p.face===hit.face&&(p.face!=='side'||p.edge===hit.edge))
    const s=stage(submesh(painterSource,ranges),'buildings',painterBounds,'painter-overlay','painter-face')
    if(s){s.tint=remove?[1,.30,.26,.51]:[.98,.80,.38,.43];overlays.push(s)}
   }
   const c=target&&cellById.get(target.cellId)
   if(c&&!remove){
-   const mesh=new Mesh(),ring=c.corners.map(([x,z])=>[x+(c.centroid[0]-x)*.055,z+(c.centroid[1]-z)*.055]),lo=voxelY(target.level)+.035,hi=voxelY(target.level+1)-.035,mat=swatch('light')
+   const mesh=new Mesh(),ring=c.corners.map(([x,z])=>[x+(c.centroid[0]-x)*.055,z+(c.centroid[1]-z)*.055]),lo=voxelY(target.level)+.035,hi=isGroundPlace(brush)?lo+.12:voxelY(target.level+1)-.035,mat=swatch('light')
    mesh.face([ring],hi,mat)
    for(let i=0;i<4;i++)mesh.wall(ring[i],ring[(i+1)%4],lo,hi,mat)
    ghost=stage(mesh,'buildings',painterBounds,'painter-overlay','painter-ghost')
-   if(ghost)ghost.tint=[.45,.99,.83,.52]
+   if(ghost)ghost.tint=brush==='green'?[.42,.95,.48,.65]:brush==='open'?[.93,.80,.61,.62]:[.45,.99,.83,.52]
    for(const [inner,outer,dy,tint,key] of [[.105,0,.015,[.045,.19,.17,.91],'outer'],[.070,.025,.027,[.72,1,.93,.96],'inner']]){
     const border=new Mesh(),make=(k,t)=>ring.map(([x,z])=>border.vert(x+(c.centroid[0]-x)*k,hi+dy,z+(c.centroid[1]-z)*k,0,1,0,mat,t,t,0,0)),a=make(outer,0),b=make(inner,1)
     for(let i=0;i<4;i++){const j=(i+1)%4;border.quad(a[i],a[j],b[j],b[i])}
@@ -347,10 +348,10 @@ export async function createUttaraRenderer(canvas,options){
    for(const fx of motions.values())if(rayBlockedByMotion(eye,ray,fx,hit.t))return null
    return hit
   },
-  setPainterPreview(hit,target,remove=false){
-   const tag=hit?[hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,!!remove].join('|'):''
+  setPainterPreview(hit,target,remove=false,brush){
+   const tag=hit?[hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,!!remove,brush].join('|'):''
    if(tag===previewKey)return
-   previewKey=tag;preview=hit?{hit,target,remove:!!remove}:null;refreshPreview();invalidate()
+   previewKey=tag;preview=hit?{hit,target,remove:!!remove,brush}:null;refreshPreview();invalidate()
   },
   painterAnimate,isPainterAnimating:()=>motions.size>0,clearPainterAnimations(){for(const fx of motions.values())retire(fx.surface);motions.clear();painterSurfaceDirty=true;invalidate()},redrawPainter(){painterDirty=true;invalidate()},
   setMode(v){if(v==='street'&&mode!=='street')streetStart(x,n);else if(v==='orbit'&&mode!=='orbit'){mode='orbit';distance=260;pitch=.67;invalidate()}},

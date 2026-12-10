@@ -103,7 +103,7 @@ footer a{pointer-events:auto}
 .painter-swatches button[aria-pressed=true]:hover{background:#f3d4a4}
 .painter-actions button:disabled{cursor:default;opacity:.44;background:transparent}
 .painter-swatches i{width:.83rem;height:.83rem;border-radius:.25rem;display:block;border:1px solid #27201d88}
-.paint-house{background:#deb593}.paint-shop{background:#b47c61}.paint-apartment{background:#a9b599}.paint-mall{background:#d0a776}
+.paint-house{background:#deb593}.paint-shop{background:#b47c61}.paint-apartment{background:#a9b599}.paint-mall{background:#d0a776}.paint-green{background:#79a765}.paint-open{background:#d9cdb1}
 .painter-reticle{position:absolute;z-index:2;width:.7rem;height:.7rem;transform:translate(-50%,-50%);border:2px solid #f7e6c5;border-radius:50%;box-shadow:0 0 0 1px #1c2622;pointer-events:none}
 .is-painting #world canvas.painter-erasing{cursor:cell!important}
 #painterHelp,#painterStatus{margin:.3rem 0 0;font-size:.72rem}

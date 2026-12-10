@@ -18,7 +18,7 @@ test('a ground click builds a voxel; side and top extend exactly once', () => {
  const p = fresh()
  assert.equal(VOXEL_HEIGHT,3.2)
  assert.equal(VOXEL_MAX_LEVEL,9)
- assert.deepEqual(VOXEL_SWATCHES,['residence','shop','apartment','mall'])
+ assert.deepEqual(VOXEL_SWATCHES,['residence','shop','apartment','mall','green','open'])
  assert.deepEqual(p.target(hit(a,0,'ground')),at(a,0))
  assert.equal(p.target(hit(a,0,'ground'),true),null)
  assert.equal(p.apply(p.target(hit(a,0,'ground')),'residence'),true)
