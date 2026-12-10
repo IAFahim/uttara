@@ -1,4 +1,6 @@
-import {hash,swatch} from './render-geometry.js'
+import {emitGroundPlace} from './painter-ground.js'
+import {isGroundPlace} from './painter-voxels.js'
+import {hash,swatch,Mesh} from './render-geometry.js'
 import {emitBangladeshRoof} from './painter-bangladesh-roofs.js'
 import {balconyRight,emitBangladeshFrontage} from './painter-bangladesh-frontage.js'
 
@@ -225,12 +227,36 @@ function support(draw,c,edge,y,seed){
  wall(draw,at(r,f,y0),at(r,k,y0),at(r,k,y),at(r,f,y),'concrete')
 }
 
-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false}={}){
+export function createGroundPlaceCompiler(cells,baseY=BASE){
+ const {nodes}=topology(cells),source=new Map(cells.map(c=>[c.id,c]))
+ return (entries,patches,replace,remove)=>{
+  const ground=new Map(entries.filter(e=>e.level===0&&isGroundPlace(e.swatch)).map(e=>[e.cellId,e.swatch]))
+  for(const [id,patch] of patches)if(!ground.has(id)){remove(patch);patches.delete(id)}
+  for(const [id,kind] of ground){
+   const c=nodes.get(id)
+   if(!c)continue
+   const joined=c.near.map(n=>ground.get(n?.id)==='green')
+   const mask=kind==='green'?joined.reduce((bits,on,e)=>on?bits|1<<e:bits,0):0
+   const key=kind+':'+mask,old=patches.get(id)
+   if(old?.key===key)continue
+   const mesh=new Mesh()
+   emitGroundPlace(triangles(mesh),c,kind,joined,baseY)
+   if(old)remove(old)
+   patches.set(id,{key,...replace(mesh,source.get(id))})
+  }
+ }
+}
+
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
- const {nodes,knots}=topology(cells), stock=new Map()
+ const {nodes,knots}=topology(cells), stock=new Map(),ground=new Map()
  for(const e of entries){
   const cell=nodes.get(e?.cellId)
+  if(cell&&e.level===0&&isGroundPlace(e.swatch)){
+   if(!ground.has(cell)||compare(e.swatch,ground.get(cell))<0)ground.set(cell,e.swatch)
+   continue
+  }
   if(!cell||!Number.isSafeInteger(e.level)||e.level<0||e.level>4096||!Object.hasOwn(styles,e.swatch))continue
   if(!stock.has(cell))stock.set(cell,new Map())
   const levels=stock.get(cell), old=levels.get(e.level)
@@ -344,6 +370,26 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    }
    maxHeight=Math.max(maxHeight,hi)
   }
+ }
+ if(groundCache)for(const id of groundCache.keys())if(!ground.has(nodes.get(id))||stock.has(nodes.get(id)))groundCache.delete(id)
+ const planted=c=>c&&!stock.has(c)&&ground.get(c)==='green'
+ for(const [c,kind] of [...ground].sort(([a],[b])=>compare(a.id,b.id))){
+  if(stock.has(c))continue
+  const joined=c.near.map(planted)
+  append(parts,{cellId:c.id,level:0,face:'top'},()=>{
+   if(!groundCache){maxHeight=Math.max(maxHeight,emitGroundPlace(draw,c,kind,joined,baseY));return}
+   const mask=joined.reduce((bits,on,e)=>on?bits|1<<e:bits,0),key=[kind,mask,baseY].join(':')
+   let patch=groundCache.get(c.id)
+   if(!patch||patch.key!==key||patch.corners!==c.corners){
+    const local=new Mesh(),height=emitGroundPlace(triangles(local),c,kind,joined,baseY)
+    patch={key,corners:c.corners,height,v:Float64Array.from(local.v),i:Uint16Array.from(local.i)}
+    groundCache.set(c.id,patch)
+   }
+   const offset=mesh.v.length/11
+   for(const n of patch.v)mesh.v.push(n)
+   for(const i of patch.i)mesh.i.push(i+offset)
+   maxHeight=Math.max(maxHeight,patch.height)
+  })
  }
  return {parts,occluders,maxHeight}
 }

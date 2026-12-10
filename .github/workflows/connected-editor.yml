@@ -61,6 +61,16 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 tests/painter-voxel-browser.py "$RUNNER_TEMP/painter-visual-proof"
+      - name: Capture the civic baseline in a fresh Chrome session
+        if: ${{ !cancelled() }}
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 tests/painter-voxel-browser.py "$RUNNER_TEMP/painter-visual-proof" --civic-baseline
+      - name: Capture the civic candidate in a fresh Chrome session
+        if: ${{ !cancelled() }}
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 tests/painter-voxel-browser.py "$RUNNER_TEMP/painter-visual-proof" --civic-candidate
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -1,6 +1,7 @@
 export const VOXEL_HEIGHT = 3.2
 export const VOXEL_MAX_LEVEL = 9
-export const VOXEL_SWATCHES = Object.freeze(['residence', 'shop', 'apartment', 'mall'])
+export const VOXEL_SWATCHES = Object.freeze(['residence', 'shop', 'apartment', 'mall', 'green', 'open'])
+export const isGroundPlace = s => s === 'green' || s === 'open'
 
 const LEVELS = VOXEL_MAX_LEVEL + 1
 const STORE = 'uttara.painter.voxels.v1'
@@ -71,7 +72,7 @@ export function createVoxelPainter(cells, options = {}) {
  const revision = options.revision ?? 'sector3-voxels-v1-' + hash(signature).toString(16).padStart(8,'0')
  if (!validText(revision, 120)) throw new TypeError('Invalid voxel revision')
  const maxHistory = Number.isInteger(options.historyLimit) ? Math.max(1,Math.min(64,options.historyLimit)) : 48
- const storage = options.storage, storageKey = options.storageKey ?? STORE
+ const {storage,legacyStorageKey}=options, storageKey=options.storageKey??STORE
  const onChange = typeof options.onChange === 'function' ? options.onChange : () => {}
  const baseline = options.seed === false || Array.isArray(options.seed) ? new Map() : makeSeed(grid, places)
  if(Array.isArray(options.seed)){
@@ -82,12 +83,27 @@ export function createVoxelPainter(cells, options = {}) {
    baseline.set(k,row.swatch)
   }
  }
+ if (!validGround(baseline)) throw new TypeError('Invalid map seed')
  const past = [], future = []
  let current = baseline, draft = null, status = storage ? 'empty' : 'disabled'
  const textLimit = 128 + JSON.stringify(revision).length + grid.reduce((n,c) => n + LEVELS * (JSON.stringify(c.id).length + 60), 0)
 
  function key(cellId, level) {
   return places.has(cellId) && validLevel(level) ? places.get(cellId) * LEVELS + level : -1
+ }
+ function hasUpper(state,base) {
+  for (let i=1;i<LEVELS;i++) if (state.has(base+i)) return true
+  return false
+ }
+ function validGround(state) {
+  for (const [k,v] of state) if (isGroundPlace(v) && (k%LEVELS || hasUpper(state,k))) return false
+  return true
+ }
+ function fits(state,k,brush) {
+  if (k < 0) return false
+  const old=state.get(k),level=k%LEVELS
+  if (isGroundPlace(brush)) return level===0 && (!old || isGroundPlace(old)) && !hasUpper(state,k)
+  return level===0 || !isGroundPlace(state.get(k-level))
  }
  function entries(state = draft ?? current) {
   return [...state].sort((a,b) => a[0]-b[0]).map(([k,swatch]) =>
@@ -106,14 +122,14 @@ export function createVoxelPainter(cells, options = {}) {
    if (k < 0 || decoded.has(k)) return null
    decoded.set(k,row.swatch)
   }
-  return decoded
+  return validGround(decoded) ? decoded : null
  }
  function load(input) {
   try { return decode(input) } catch { return null }
  }
  if (storage) {
   try {
-   const saved = storage.getItem(storageKey)
+   const saved = storage.getItem(storageKey)??(legacyStorageKey?storage.getItem(legacyStorageKey):null)
    if (saved != null) {
     const parsed = load(saved)
     if (parsed) { current = parsed; status = 'restored' } else status = 'invalid'
@@ -154,22 +170,26 @@ export function createVoxelPainter(cells, options = {}) {
   get,
   entries: () => entries(),
   neighbor,
-  target(hit,remove = false) {
+  target(hit,remove = false,brush) {
    if (!hit || !places.has(hit.cellId)) return null
-   const {cellId,level,face,edge} = hit
-   if (face === 'ground')
-    return !remove && !get(cellId,0) ? {cellId,level:0} : null
-   if (!(face === 'top' || face === 'side' && validEdge(edge)) || !get(cellId,level)) return null
+   const {cellId,level,face,edge} = hit, state=draft??current
+   const place=(cellId,level)=>{
+    const k=key(cellId,level),old=state.get(k)
+    return fits(state,k,brush) && (!old || isGroundPlace(old) && brush && old!==brush) ? {cellId,level} : null
+   }
+   if (face === 'ground') return remove ? null : place(cellId,0)
+   const old=get(cellId,level)
+   if (!(face === 'top' || face === 'side' && validEdge(edge)) || !old) return null
    if (remove) return {cellId,level}
-   const cell = face === 'top' ? cellId : neighbor(cellId,edge)?.id
-   const next = face === 'top' ? level+1 : level
-   return cell && validLevel(next) && !get(cell,next) ? {cellId:cell,level:next} : null
+   if (face==='top') return place(cellId,isGroundPlace(old)?0:level+1)
+   const cell=neighbor(cellId,edge)
+   return cell ? place(cell.id,level) : null
   },
   apply(target,swatch) {
    if (!target || !(swatch === null || swatch === 'clear' || VOXEL_SWATCHES.includes(swatch))) return false
    const k = key(target.cellId,target.level), state = draft ?? current
    const value = swatch === 'clear' ? null : swatch
-   if (k < 0 || (state.get(k) ?? null) === value) return false
+   if (k < 0 || value!==null && !fits(state,k,value) || (state.get(k) ?? null) === value) return false
    const next = draft ?? new Map(current)
    if (value === null) next.delete(k); else next.set(k,value)
    if (!draft) return replace(next)

@@ -154,12 +154,223 @@ def check_change(browser, before, added=None, removed=None):
         assert after[added]=='residence', 'The real selected swatch was not retained'
     return after
 
-def run(browser, root_url, output):
+def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, road):
+    reduce_motion(True)
+    edit()
+    def quiet():
+        header=browser.js("const r=document.querySelector('#panelToggle').getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}")
+        browser.mouse(header,'hover')
+        stable(browser)
+        wait(lambda: not browser.snapshot()['preview'], 'Ground proof pointer still covers its subject')
+        browser.request('/execute/async',{'script':'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))','args':[]})
+
+    def find_pair():
+        return browser.js("""
+            const p=window.__voxelProof,s=p.snapshot(),used=new Set(s.voxels.map(v=>v.cellId));
+            const c=document.querySelector('#world canvas'), candidates=[];
+            for(const a of s.cells){
+                if(used.has(a.id))continue;
+                const q=a.corners.map(([x,z])=>p.project([x,0,z]));
+                if(q.some(v=>!v))continue;
+                const [cx,cz]=a.centroid;
+                const hits=[];
+                for(const t of [0,.35,.65,.82])for(const [x,z] of a.corners){
+                    const point=p.project([cx+(x-cx)*t,0,cz+(z-cz)*t]);
+                    if(!point||document.elementFromPoint(point.x,point.y)!==c)continue;
+                    const h=p.pick(point.x,point.y);
+                    if(h?.face==='ground'&&h.cellId===a.id)hits.push(point);
+                }
+                if(!hits.length)continue;
+                const area=Math.abs(q.reduce((v,k,i)=>{const n=q[(i+1)%q.length];return v+k.x*n.y-n.x*k.y},0))/2;
+                candidates.push({id:a.id,corners:a.cornerIds,poly:q.map(k=>[k.x,k.y]),point:hits[0],hits:hits.length,area});
+            }
+            let best=null,score=-1;
+            for(const a of candidates)for(const b of candidates){
+                if(a.id>=b.id||a.corners.filter(k=>b.corners.includes(k)).length!==2)continue;
+                const n=Math.min(a.area,b.area)*Math.min(a.hits,b.hits);if(n>score){score=n;best=[a,b]}
+            }
+            return best;
+        """)
+
+    initial=browser.snapshot()
+    blank=census(initial)
+    assert blank==draft and not any(v in ('green','open') for v in blank.values()), 'Expected the earlier custom building edits'
+    def brush(k):
+        browser.click(f'[data-painter-brush="{k}"]')
+        assert browser.js("return document.querySelector('[data-painter-brush='+arguments[0]+']').getAttribute('aria-pressed')",k)=='true'
+    brush('green')
+    assert not browser.pick(road), 'Mapped asphalt unexpectedly became selectable'
+    browser.mouse(road,'click','left')
+    assert census(browser.snapshot())==blank, 'Green overwrote mapped asphalt'
+    pair=find_pair()
+    frames=0
+    while not pair and frames<2:
+        browser.click('#painterNextBlock')
+        quiet()
+        frames+=1
+        pair=find_pair()
+    if not pair: take('ground-no-selectable-pair')
+    assert pair,'No adjacent vacant, actually pickable cells in the starter pilot'
+    a,b=pair
+    pose=browser.snapshot()['pose']
+    clicks=[]
+    def press(cell,face,expected,remove=False):
+        if remove:
+            pt=browser.pick_point(face='top',cellId=cell['id'],level=0,removing=True)
+        else:
+            pt=browser.js("""
+                const p=window.__voxelProof,id=arguments[0],c=p.snapshot().cells.find(v=>v.id===id);
+                const dom=document.querySelector('#world canvas'),[cx,cz]=c.centroid;
+                for(const t of [0,.35,.65,.82])for(const [x,z] of c.corners){
+                    const q=p.project([cx+(x-cx)*t,0,cz+(z-cz)*t]);
+                    if(!q||document.elementFromPoint(q.x,q.y)!==dom)continue;
+                    const h=p.pick(q.x,q.y);if(h?.face==='ground'&&h.cellId===id)return q;
+                }return null;
+            """,cell['id'])
+        assert pt, ('No real pointer target remains on the required tile',cell['id'])
+        h=browser.pick(pt)
+        assert h and h['cellId']==cell['id'] and h['face']==face, (cell['id'],face,h)
+        browser.mouse(pt,'click','right' if remove else 'left')
+        wait(lambda:census(browser.snapshot())==expected, 'A ground click did not make the one expected edit')
+        clicks.append([cell['id'],face,'remove' if remove else expected[(cell['id'],0)]])
+    def shot(label):
+        quiet()
+        assert browser.snapshot()['pose']==pose, 'Camera moved between ground-edit captures'
+        take('ground-'+label)
+    def image_diff(label1,label2):
+        imgs=[base64.b64encode((output/('ground-'+name+'.png')).read_bytes()).decode() for name in (label1,label2)]
+        result=browser.request('/execute/async',{'args':[imgs,[a['poly'],b['poly']]],'script':"""
+            const [images,polys,done]=arguments;
+            (async()=>{
+                const frames=await Promise.all(images.map(async b=>{
+                    const img=new Image();img.src='data:image/png;base64,'+b;await img.decode();
+                    const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+                    const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,c.width,c.height);
+                }));
+                const [a,b]=frames;if(a.width!==b.width||a.height!==b.height)throw Error('Unmatched frame sizes');
+                return polys.map(poly=>{
+                    const pts=poly.map(([x,y])=>[x*a.width/innerWidth,y*a.height/innerHeight]);
+                    const mx=pts.reduce((z,p)=>z+p[0],0)/4,my=pts.reduce((z,p)=>z+p[1],0)/4;
+                    const path=new Path2D();pts.forEach(([x,y],i)=>path[i?'lineTo':'moveTo'](mx+.94*(x-mx),my+.94*(y-my)));path.closePath();
+                    const canvas=document.createElement('canvas');canvas.width=a.width;canvas.height=a.height;
+                    const ctx=canvas.getContext('2d');
+                    let changed=0,total=0;
+                    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+                    for(let y=Math.max(0,Math.floor(Math.min(...ys)));y<=Math.min(a.height-1,Math.ceil(Math.max(...ys)));y++)
+                        for(let x=Math.max(0,Math.floor(Math.min(...xs)));x<=Math.min(a.width-1,Math.ceil(Math.max(...xs)));x++){
+                            if(!ctx.isPointInPath(path,x+.5,y+.5))continue;
+                            total++;const i=4*(y*a.width+x);
+                            if([0,1,2].some(k=>a.data[i+k]!==b.data[i+k]))changed++;
+                        }
+                    return {changed,total};
+                });
+            })().then(done,e=>done({error:String(e)}));
+        """})
+        assert isinstance(result,list) and len(result)==2 and all(v['total']>0 for v in result), result
+        return result
+
+    ga={**blank,(a['id'],0):'green'}
+    gg={**ga,(b['id'],0):'green'}
+    go={**ga,(b['id'],0):'open'}
+    shot('00-empty')
+    press(a,'ground',ga)
+    shot('01-one')
+    press(b,'ground',gg)
+    shot('02-joined')
+    joined=browser.snapshot()
+    assert joined['meshBuilds']==initial['meshBuilds'] and joined['buildingUploads']==initial['buildingUploads'], 'Unrelated buildings rebuilt or reuploaded for two green clicks'
+    assert joined['groundBuilds']==initial['groundBuilds']+3, 'Only the first ground plot and then the joined pair should need rebuilding'
+    def buildings_layer(on):
+        browser.click('#panelToggle')
+        disclosure='details:has([data-layer=buildings])'
+        if not browser.js("return document.querySelector(arguments[0]).open",disclosure):
+            browser.click(disclosure+' > summary')
+        assert browser.js("return document.querySelector(arguments[0]).open",disclosure), 'Visual layers did not open'
+        browser.click(disclosure+' label:has([data-layer=buildings])')
+        assert browser.js("return document.querySelector('[data-layer=buildings]').checked")==on
+        browser.click('#panelToggle')
+        quiet()
+    seam=browser.js("""
+        const p=window.__voxelProof,ids=arguments[0],cells=ids.map(id=>p.snapshot().cells.find(c=>c.id===id));
+        const [a,b]=cells,shared=a.cornerIds.flatMap((id,i)=>b.cornerIds.includes(id)?[a.corners[i]]:[]);
+        if(shared.length!==2)return null;
+        const mix=(q,r,t)=>q.map((n,i)=>n+(r[i]-n)*t);
+        return cells.map(c=>[.12,.22,.35,.48].map(t=>[.5,.25,.75].map(u=>{
+            const [x,z]=mix(mix(shared[0],shared[1],u),c.centroid,t);
+            return p.project([x,.27,z]);
+        })));
+    """,[a['id'],b['id']])
+    assert seam and all(len(rows)==4 for rows in seam), 'Missing projected path samples'
+    frame=base64.b64encode((output/'ground-02-joined.png').read_bytes()).decode()
+    contrast=browser.request('/execute/async',{'args':[frame,seam],'script':"""
+        const [png,samples,done]=arguments;
+        (async()=>{
+            const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+            const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+            const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+            const warm=p=>{
+                if(!p)return 0;
+                const x=Math.floor(p.x*c.width/innerWidth),y=Math.floor(p.y*c.height/innerHeight);
+                if(x<1||y<1||x>=c.width-1||y>=c.height-1)return 0;
+                const d=ctx.getImageData(x-1,y-1,3,3).data,values=[];
+                for(let i=0;i<d.length;i+=4)values.push(d[i]-d[i+1]);
+                return values.sort((a,b)=>a-b)[4];
+            };
+            return samples.map(side=>side.map(row=>row.map(warm)));
+        })().then(done,e=>done({error:String(e)}));
+    """})
+    assert isinstance(contrast,list) and all(any(path>=6 and shoulder1<=-6 and shoulder2<=-6
+        for path,shoulder1,shoulder2 in side) for side in contrast), ('The joined path does not read against the turf on both plots',contrast)
+    buildings_layer(False)
+    assert browser.snapshot()['visibleGround']>=2, 'Hiding map buildings also hid editable Green ground'
+    buildings_layer(True)
+    growth=image_diff('01-one','02-joined')
+    assert all(v['changed']>0 for v in growth), ('Only the new tile changed; missing visible neighbor response',growth)
+    for control,state,name,reference in [('Undo',ga,'03-undo','01-one'),('Redo',gg,'04-redo','02-joined')]:
+        browser.click('#painter'+control)
+        wait(lambda:census(browser.snapshot())==state,control+' did not restore the exact ground state')
+        shot(name)
+        assert all(v['changed']==0 for v in image_diff(reference,name)), control+' did not restore the rendered cells'
+    browser.request('/refresh',{})
+    wait(startup,'Reload failed for joined Green')
+    wait(lambda:browser.snapshot() and census(browser.snapshot())==gg,'Reload lost the joined ground layout')
+    edit()
+    for _ in range(frames):
+        browser.click('#painterNextBlock')
+    brush('green')
+    shot('05-reload')
+    assert all(v['changed']==0 for v in image_diff('02-joined','05-reload')), 'Reload changed the joined ground appearance'
+    press(b,'top',ga,True)
+    shot('06-reopened')
+    assert all(v['changed']==0 for v in image_diff('01-one','06-reopened')), 'Removing a neighbor did not restore the exposed edge'
+    brush('open')
+    press(b,'ground',go)
+    shot('07-open')
+    opened=image_diff('02-joined','07-open')
+    assert opened[1]['changed']>0,'Open Ground rendered like a planted neighbor'
+    assert browser.snapshot()['cells']==initial['cells'], 'Ground brushes unexpectedly changed the protected cell grid'
+    placed=clicks.copy()
+    press(b,'top',ga,True)
+    press(a,'top',draft,True)
+    quiet()
+    assert census(browser.snapshot())==draft, 'A ground operation changed an unrelated building edit'
+    brush('residence')
+    reduce_motion(False)
+    return {'pair':pair,'camera':pose,'optionalCameraSteps':frames,'clicks':placed,'firstToJoinedPixels':growth,
+            'greenToOpenPixels':opened,'joinedPathContrast':contrast,'unrelatedBuildingRebuilds':0,'unrelatedBuildingUploads':0,'groundPatchBuilds':3,'undoRedoAndReloadExact':True,'protectedGridUnchanged':True,
+            'protectedAsphalt':road['world'],'preservedPriorDraftEntries':len(draft)}
+
+
+
+def run(browser, root_url, output, civic=None):
     shots = {}
     events = {}
     def take(label, previous=None, selector='#world canvas'):
         wait(lambda: browser.js("const c=document.querySelector(arguments[0]);return c?.width>100 && c.getBoundingClientRect().width>100", selector), 'No visible capture viewport')
-        png = base64.b64decode(browser.request('/screenshot'), validate=True)
+        try:
+            png = base64.b64decode(browser.request('/screenshot'), validate=True)
+        except TimeoutError as error:
+            raise TimeoutError(f'Chrome screenshot timed out: {label}') from error
         assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png)>4000, label
         sha = hashlib.sha256(png).hexdigest()
         if previous is not None:
@@ -246,16 +457,40 @@ def run(browser, root_url, output):
 
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
-    browser.request('/url', {'url':root_url + '/main-reference/site/index.html?voxel-proof=1'})
-    wait(startup, 'Current live baseline did not load')
-    panel(True)
-    assert not browser.js("return !!document.querySelector('#lakeWalk')")
-    take('11a-civic-live-baseline')
-    browser.request('/url', {'url':candidate})
-    wait(startup, 'Lake candidate did not load')
-    panel(True)
-    wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
-    take('11b-civic-candidate','11a-civic-live-baseline')
+    head = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    if civic:
+        reduce_motion(True)
+        reference = civic=='baseline'
+        url = root_url + '/main-reference/site/index.html?voxel-proof=1' if reference else candidate
+        browser.request('/url', {'url':url})
+        wait(startup, f'Civic {civic} did not load')
+        panel(True)
+        if reference:
+            assert not browser.js("return !!document.querySelector('#lakeWalk')")
+        else:
+            wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
+        browser.request('/execute/async', {'script':'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))', 'args':[]})
+        label = '11a-civic-live-baseline' if reference else '11b-civic-candidate'
+        viewport = browser.js("return [innerWidth,innerHeight,devicePixelRatio]")
+        take(label)
+        side = output/f'civic-{civic}-receipt.json'
+        side.write_text(json.dumps({'head':head, 'viewport':viewport, 'screenshot_sha256':shots},indent=2)+'\n')
+        if not reference:
+            prior = json.loads((output/'civic-baseline-receipt.json').read_text())
+            assert prior['head']==head and prior['viewport']==viewport, 'Mismatched civic source or viewport'
+            ref_png = (output/'11a-civic-live-baseline.png').read_bytes()
+            ref_sha = hashlib.sha256(ref_png).hexdigest()
+            assert ref_sha==prior['screenshot_sha256']['11a-civic-live-baseline'], 'Civic baseline screenshot changed'
+            assert shots[label]!=ref_sha, 'No rendered change: civic candidate vs baseline'
+            shots = {**prior['screenshot_sha256'], **shots}
+            (output/'civic-reference-receipt.json').write_text(json.dumps({'head':head, 'viewport':viewport, 'screenshot_sha256':shots},indent=2)+'\n')
+            full = output/'receipt.json'
+            if full.exists():
+                receipt = json.loads(full.read_text())
+                assert receipt['head']==head
+                receipt['screenshot_sha256'].update(shots)
+                full.write_text(json.dumps(receipt,indent=2)+'\n')
+        return
     reduce_motion(True)
     paired = []
     for name, page in [('before', baseline), ('after', candidate+'&painter-area=sector3-road-frame')]:
@@ -387,6 +622,11 @@ def run(browser, root_url, output):
     browser.mouse(road, 'click', 'left')
     assert census(browser.snapshot())==n3, 'Clicking real asphalt edited the city'
     events['08-no-asphalt'] = {'anchor': road['world'], 'count': len(n3)}
+    events['ground-intents']=ground_intents(browser,output,take,startup,edit,reduce_motion,n3,road)
+    (output/'ground-receipt.json').write_text(json.dumps({
+        'head':head, 'events':events['ground-intents'],
+        'screenshot_sha256':{name:sha for name,sha in shots.items() if name.startswith('ground-')}
+    },indent=2)+'\n')
     browser.click('#painterArea')
     wait(startup,'Map (auto) could not initialize')
     auto=wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'The wider road frame did not open')
@@ -744,14 +984,16 @@ def run(browser, root_url, output):
         """, mode), ('Road 16 minimap remained scoped after leaving tour',trigger)
     events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'plantedTrayInterceptRejected':True,'plantedLateClickReadRejected':True,
                               'cleanup':['jump','map','orbit','reset','road6']}
-    receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
+    receipt = {'baseline_commit': BASELINE, 'head': head,
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}
     (output/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 
 def main():
     output = Path(sys.argv[1])
-    output.mkdir(parents=True)
+    assert sys.argv[2:] in ([],['--civic-baseline'],['--civic-candidate'])
+    civic = sys.argv[2].removeprefix('--civic-') if len(sys.argv)==3 else None
+    output.mkdir(parents=True, exist_ok=bool(civic))
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'main-reference',text=True).strip()=='4ae1042d99fb837abbbd8ddfb613bd34d7981ec1'
     chrome, driver = matching_binaries()
@@ -759,7 +1001,7 @@ def main():
     threading.Thread(target=http.serve_forever,daemon=True).start()
     port = free_port()
     driver_url = f'http://127.0.0.1:{port}'
-    with TemporaryDirectory(prefix='uttara-voxel-') as tmp, (output/'driver.log').open('w') as log:
+    with TemporaryDirectory(prefix='uttara-voxel-') as tmp, (output/(f'driver-civic-{civic}.log' if civic else 'driver.log')).open('w') as log:
         with subprocess.Popen([str(driver),'--port='+str(port),'--allowed-ips=127.0.0.1'],stdout=log,stderr=subprocess.STDOUT) as proc:
             try:
                 remote = Browser(driver_url,'')
@@ -775,7 +1017,7 @@ def main():
                 session=remote.request('/session',{'capabilities':{'alwaysMatch':options}})
                 browser=Browser(driver_url,'/session/'+session['sessionId'])
                 try:
-                    run(browser,f'http://127.0.0.1:{http.server_port}',output)
+                    run(browser,f'http://127.0.0.1:{http.server_port}',output,civic)
                 finally:
                     browser.request('',method='DELETE')
             finally:
