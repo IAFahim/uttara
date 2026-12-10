@@ -72,7 +72,7 @@ export function createVoxelPainter(cells, options = {}) {
  const revision = options.revision ?? 'sector3-voxels-v1-' + hash(signature).toString(16).padStart(8,'0')
  if (!validText(revision, 120)) throw new TypeError('Invalid voxel revision')
  const maxHistory = Number.isInteger(options.historyLimit) ? Math.max(1,Math.min(64,options.historyLimit)) : 48
- const {storage,legacyStorageKey}=options, storageKey=options.storageKey??STORE
+ const {storage,legacyStorageKey,readFallback,permits,readOnly,structurePreview}=options, storageKey=options.storageKey??STORE
  const onChange = typeof options.onChange === 'function' ? options.onChange : () => {}
  const baseline = options.seed === false || Array.isArray(options.seed) ? new Map() : makeSeed(grid, places)
  if(Array.isArray(options.seed)){
@@ -85,7 +85,7 @@ export function createVoxelPainter(cells, options = {}) {
  }
  if (!validGround(baseline)) throw new TypeError('Invalid map seed')
  const past = [], future = []
- let current = baseline, draft = null, status = storage ? 'empty' : 'disabled'
+ let refused=false, current = baseline, draft = null, status = storage ? 'empty' : 'disabled'
  const textLimit = 128 + JSON.stringify(revision).length + grid.reduce((n,c) => n + LEVELS * (JSON.stringify(c.id).length + 60), 0)
 
  function key(cellId, level) {
@@ -129,7 +129,7 @@ export function createVoxelPainter(cells, options = {}) {
  }
  if (storage) {
   try {
-   const saved = storage.getItem(storageKey)??(legacyStorageKey?storage.getItem(legacyStorageKey):null)
+   const saved = storage.getItem(storageKey)??(legacyStorageKey?storage.getItem(legacyStorageKey):null)??readFallback?.()
    if (saved != null) {
     const parsed = load(saved)
     if (parsed) { current = parsed; status = 'restored' } else status = 'invalid'
@@ -166,7 +166,7 @@ export function createVoxelPainter(cells, options = {}) {
  const neighbor = (cell,edge) => validEdge(edge) ? neighbors[places.get(cell)]?.[edge] ?? null : null
 
  return {
-  revision,
+  revision,structurePreview,
   get,
   entries: () => entries(),
   neighbor,
@@ -185,11 +185,13 @@ export function createVoxelPainter(cells, options = {}) {
    const cell=neighbor(cellId,edge)
    return cell ? place(cell.id,level) : null
   },
+  takeRefusal(){const value=refused;refused=false;return value},
   apply(target,swatch) {
-   if (!target || !(swatch === null || swatch === 'clear' || VOXEL_SWATCHES.includes(swatch))) return false
+   if (readOnly || !target || !(swatch === null || swatch === 'clear' || VOXEL_SWATCHES.includes(swatch))) return false
    const k = key(target.cellId,target.level), state = draft ?? current
    const value = swatch === 'clear' ? null : swatch
    if (k < 0 || value!==null && !fits(state,k,value) || (state.get(k) ?? null) === value) return false
+   if(permits&&!permits(entries(state),target,value)){refused=true;return false}
    const next = draft ?? new Map(current)
    if (value === null) next.delete(k); else next.set(k,value)
    if (!draft) return replace(next)
@@ -218,10 +220,10 @@ export function createVoxelPainter(cells, options = {}) {
   canRedo: () => !draft && future.length > 0,
   undo: () => travel(past,future),
   redo: () => travel(future,past),
-  reset: () => draft ? false : replace(baseline),
+  reset: () => readOnly || draft ? false : replace(baseline),
   exportState,
   importState(input) {
-   if (draft) return false
+   if (readOnly || draft) return false
    const state = load(input)
    if (!state) return false
    replace(state)

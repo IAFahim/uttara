@@ -70,8 +70,17 @@ export async function createUttaraRenderer(canvas,options){
  let storage
  try{storage=window.localStorage}catch{}
  const legacyStorageKey=mapDraft?'uttara-painter-sector3-road-frame-v1':'uttara-painter-m2'
+ const previewRequested=mapDraft&&new URLSearchParams(location.search).get('structure-preview')==='1'
+ let permits,structurePreview
+ if(previewRequested){
+  try{permits=await (await import('./painter-structure-preview.js')).startStructurePreview(painterCells,createVoxelPainter(painterCells,{seed:false}).revision);structurePreview='ready'}
+  catch(e){console.error('C# preview unavailable',e);structurePreview='unavailable'}
+ }
  const painter=createVoxelPainter(painterCells,{storage:painterCells.length&&(!roadFrameRequested||mapDraft)?storage:undefined,
-  storageKey:legacyStorageKey+'-ground-v2',legacyStorageKey,
+  storageKey:legacyStorageKey+(previewRequested?'-structure-preview-v1':'-ground-v2'),
+  legacyStorageKey:previewRequested?undefined:legacyStorageKey,
+  readFallback:previewRequested?()=>storage.getItem(legacyStorageKey+'-ground-v2')??storage.getItem(legacyStorageKey):undefined,
+  permits,readOnly:structurePreview==='unavailable',structurePreview,
   seed:mapDraft?seedPlan.entries:undefined,onChange:()=>{painterDirty=true;queueMicrotask(invalidate)}})
  const replaced=new Set()
  if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})

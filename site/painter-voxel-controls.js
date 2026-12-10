@@ -18,14 +18,15 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   const centers=[...blocks.values()].map(([x,z,n])=>[x/n,z/n])
   const reduced=win.matchMedia('(prefers-reduced-motion: reduce)')
-  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=-1,previewFrame=null
+  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=-1,previewFrame=null,refused=false
   const mountedLabel=canvas.getAttribute('aria-label')
   function mark(action){
     const count=model.entries().length,save=model.storageStatus()
     const saved=save==='saved'?'Saved in this browser':save==='restored'?'Browser draft restored':save==='invalid'?'Saved draft could not be read':save==='disabled'||save==='unavailable'?'Not saved: browser storage unavailable':'Browser autosave'
     tools.dataset.voxelCount=String(count)
     undo.disabled=!model.canUndo();redo.disabled=!model.canRedo()
-    status.textContent=action+' · '+count+' '+(count===1?'piece':'pieces')+' · '+saved
+    const prefix=model.structurePreview==='unavailable'&&!action.startsWith('C# preview unavailable')?'C# preview unavailable · read-only · ':''
+    status.textContent=prefix+action+' · '+count+' '+(count===1?'piece':'pieces')+' · '+saved
   }
   function tone(remove){
     if(muted)return
@@ -60,7 +61,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   const animating=()=>!reduced.matches&&ctl.isPainterAnimating?.()===true
   function preview(pos,remove=tool==='erase'||!!pos?.altKey){
-    const eligible=enabled&&tool!=='move'&&!!pos
+    const eligible=model.structurePreview!=='unavailable'&&enabled&&tool!=='move'&&!!pos
     const hit=eligible?pick(pos):null,target=hit?model.target(hit,remove,brush):null
     if(eligible&&!hit&&animating())afterFrame()
     const id=hit?JSON.stringify([hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,remove,brush]):''
@@ -87,12 +88,17 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     })
   }
   function edit(pos,remove){
+    refused=false
+    if(model.structurePreview==='unavailable')return false
     const hit=pick(pos),target=hit?model.target(hit,remove,brush):null
     if(!target)return false
     const key=entryKey(target)
     if(stroke&&(stroke.seen.has(key)||remove&&stroke.changed>0||!remove&&stroke.level!==null&&target.level!==stroke.level))return false
     const previous=model.get(target.cellId,target.level)
-    if(!model.apply(target,remove?null:brush))return false
+    if(!model.apply(target,remove?null:brush)){
+      if(model.takeRefusal?.()){refused=true;if(stroke)stroke.refused=true;mark('Edit refused: connect the floors to ground first')}
+      return false
+    }
     if(stroke){stroke.seen.add(key);stroke.level??=target.level;stroke.changed++}
     ctl.redrawPainter()
     if(!reduced.matches&&!isGroundPlace(previous)&&(remove||!isGroundPlace(brush)))ctl.painterAnimate?.(target,remove)
@@ -110,7 +116,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   function finish(commit){
     if(!stroke)return
     const group=stroke;stroke=null
-    if(commit){model.commit();if(group.changed)mark(group.remove?'Removed':'Built '+labels[brush]);else mark('No piece changed')}
+    if(commit){model.commit();if(group.changed)mark(group.remove?'Removed':'Built '+labels[brush]);else if(!group.refused)mark('No piece changed')}
     else{model.cancel();if(group.changed){ctl.clearPainterAnimations?.();ctl.redrawPainter();mark('Stroke canceled')}}
     if(canvas.hasPointerCapture(group.id))canvas.releasePointerCapture(group.id)
   }
@@ -127,7 +133,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(value){
       canvas.setAttribute('aria-label','Uttara voxel painter. '+editingText)
       canvas.setAttribute('aria-describedby','painterHelp')
-      mark(labels[brush]+' selected')
+      mark(model.structurePreview==='ready'?'C# structure preview · separate draft':model.structurePreview==='unavailable'?'C# preview unavailable · read-only':labels[brush]+' selected')
     }else{
       finish(false);preview(null)
       if(mountedLabel!==null)canvas.setAttribute('aria-label',mountedLabel)
@@ -164,7 +170,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   })
   canvas.addEventListener('contextmenu',e=>{if(enabled)e.preventDefault()})
   canvas.addEventListener('pointerdown',e=>{
-    if(!enabled||tool==='move'||e.button>2||e.button===1||e.button===0&&e.shiftKey&&!e.altKey)return
+    if(!enabled||model.structurePreview==='unavailable'||tool==='move'||e.button>2||e.button===1||e.button===0&&e.shiftKey&&!e.altKey)return
     if(stroke){if(stroke.touch&&stroke.id!==e.pointerId){finish(false);preview(null)}return}
     if(e.isPrimary===false)return
     const remove=e.button===2||e.altKey||tool==='erase',point=pos(e)
@@ -225,7 +231,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     const remove=tool==='erase'||e.altKey||e.key==='Delete'||e.key==='Backspace'
     const here=keyAim(null,e.altKey,0)
     if(edit(here,remove)){mark(remove?'Removed':'Built '+labels[brush]);preview(here,remove);afterFrame()}
-    else{mark('Nothing to '+(remove?'erase':'build')+' here');preview(here,remove)}
+    else{if(!refused&&model.structurePreview!=='unavailable')mark('Nothing to '+(remove?'erase':'build')+' here');preview(here,remove)}
   })
   win.addEventListener('keydown',e=>{
     if(!enabled||e.defaultPrevented||e.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable=false])'))return
