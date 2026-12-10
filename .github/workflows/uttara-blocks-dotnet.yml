@@ -1,7 +1,7 @@
 name: Uttara Blocks .NET
 on:
   push:
-    branches: [100x/uttara-csharp-core]
+    branches: [main, 100x/uttara-csharp-core]
   pull_request:
     branches: [main]
     paths:

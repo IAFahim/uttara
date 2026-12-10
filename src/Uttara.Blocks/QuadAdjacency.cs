@@ -111,7 +111,7 @@ namespace Uttara.Blocks
                 for (int peerSide = 0; peerSide < 6; peerSide++)
                     for (int v = 0; v < n; v++)
                         support[(side * 6 + peerSide) * n + v] = bySocket[peerSide, variants[v].Socket(side)];
-            var status = new Search(domains, links, support, n, seed).Run(decisionLimit);
+            var status = new Search(domains, links, support, blocks, variants, seed).Run(decisionLimit);
             if (status != AssignmentStatus.Success) return status;
             result = new Placement[blocks.Length];
             for (int i = 0; i < blocks.Length; i++) result[i] = new Placement(blocks[i], variants[OneIndex(domains[i])].Id);
@@ -142,20 +142,23 @@ namespace Uttara.Blocks
             private readonly ulong[] domains;
             private readonly (int Node, int Side)[,] links;
             private readonly ulong[] support;
-            private readonly int width;
+            private readonly Block[] blocks;
+            private readonly Variant[] variants;
+            private readonly ulong seedKey;
             private readonly Queue<int> queue = new Queue<int>();
             private readonly bool[] queued;
             private readonly List<(int Node, ulong Previous)> trail = new List<(int, ulong)>();
-            private ulong random;
 
-            public Search(ulong[] domains, (int Node, int Side)[,] links, ulong[] support, int width, int seed)
+            public Search(ulong[] domains, (int Node, int Side)[,] links, ulong[] support,
+                Block[] blocks, Variant[] variants, int seed)
             {
                 this.domains = domains;
                 this.links = links;
                 this.support = support;
-                this.width = width;
+                this.blocks = blocks;
+                this.variants = variants;
+                seedKey = Mix(unchecked((uint)seed));
                 queued = new bool[domains.Length];
-                random = unchecked((uint)seed);
             }
 
             public AssignmentStatus Run(int limit)
@@ -188,7 +191,7 @@ namespace Uttara.Blocks
                         }
                         if (limit == 0) return AssignmentStatus.DecisionLimit;
                         limit--;
-                        ulong one = Choose(choice.Pending);
+                        ulong one = Choose(choice.Node, choice.Pending);
                         choices[last] = (choice.Node, choice.Pending ^ one, choice.Mark);
                         Set(choice.Node, one, true);
                         if (Propagate(record: true)) break;
@@ -206,7 +209,7 @@ namespace Uttara.Blocks
                     {
                         var to = links[from, side];
                         if (to.Node < 0) continue;
-                        int start = (side * 6 + to.Side) * width;
+                        int start = (side * 6 + to.Side) * variants.Length;
                         ulong keep = 0;
                         ulong before = domains[to.Node];
                         for (ulong options = domains[from]; options != 0 && (keep & before) != before;
@@ -254,20 +257,31 @@ namespace Uttara.Blocks
                 return best;
             }
 
-            private ulong Choose(ulong options)
+            private ulong Choose(int node, ulong options)
             {
-                ulong mixed;
-                unchecked
+                var block = blocks[node];
+                ulong slot = ((ulong)(uint)block.LotId << 32) | (uint)block.Level;
+                ulong key = Mix(slot ^ seedKey);
+                ulong best = 0, bestRank = ulong.MaxValue;
+                for (; options != 0; options &= options - 1)
                 {
-                    random += 0x9E3779B97F4A7C15UL;
-                    mixed = random;
-                    mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9UL;
-                    mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBUL;
-                    mixed ^= mixed >> 31;
+                    ulong bit = Lowest(options);
+                    ulong rank = Mix(key ^ unchecked((uint)variants[OneIndex(bit)].Id));
+                    if (best != 0 && rank >= bestRank) continue;
+                    best = bit;
+                    bestRank = rank;
                 }
-                int ordinal = (int)(mixed % (ulong)Count(options));
-                while (ordinal-- > 0) options &= options - 1;
-                return Lowest(options);
+                return best;
+            }
+        }
+
+        private static ulong Mix(ulong value)
+        {
+            unchecked
+            {
+                value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
+                value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
+                return value ^ (value >> 31);
             }
         }
 

@@ -41,7 +41,7 @@ For `solve`, `assignment` requires an integer `seed` and `palette` (1–64 uniqu
 
 ## Output and exits
 
-The receipt includes blocks sorted by `lotId` then `level`, per-edit actual codes and exclusions, and invariant counts checked again over the final board. A solve receipt also includes sorted placements and their own hash. The same normalized inputs produce the same receipt, including when vertex, lot or palette array order changes.
+The receipt includes blocks sorted by `lotId` then `level`, per-edit actual codes and exclusions, and invariant counts checked again over the final board. A solve receipt also includes sorted placements and their own hash. The same normalized inputs produce the same receipt, including when vertex, lot or palette array order changes. Choice order is seeded per lot and level, so an edit to a disconnected part cannot reshuffle unrelated slots in a successful solve. An edit that changes a slot's constraints can still select a different compatible variant.
 
 - `blocksSha256`: binary little-endian signed Int32 triples `(lotId, level, kind)`, in output order; no padding or headers.
 - `topologySha256`: Int32 vertex count, triples `(id,x,z)` in vertex ID order, Int32 lot count, records `(id,a,b,c,d,exclusion)` in lot ID order. Exclusion flags are road 1, water 2 and metro 4.
