@@ -157,6 +157,8 @@ def run(m, b, url, out, label, brush):
         hover_out()
         assert b.js("return !document.querySelector('#painterTools').hidden")
     def begin_street():
+        nav('orbit')
+        b.click('#reset')
         nav('street')
         panel_close()
         mini_jump((1648.5, 193.1252))
