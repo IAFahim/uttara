@@ -10,24 +10,23 @@ export function emitGroundPlace(draw,c,kind,joined,y){
  const quad=(a,b,c,d,mat)=>{draw(a,b,c,mat);draw(a,c,d,mat)}
  const rectangle=(u,v,s,t,h,mat)=>quad(at(u,v,h),at(s,v,h),at(s,t,h),at(u,t,h),mat)
  const turf=.035
- rectangle(0,0,1,1,turf,kind==='green'?'green':'stone')
- if(kind==='open')return y+turf
- const inner=.5-width,outer=.5+width,walk=turf+.035
- rectangle(inner,inner,outer,outer,walk,'sand')
+ if(kind==='open'){rectangle(0,0,1,1,turf,'stone');return y+turf}
+ const inner=.5-width,outer=.5+width,walk=turf+.035,lo=turf+.004,hi=walk+.028,rim=.035
  const tx=(seed&1)?.25:.75,tz=(seed&2)?.25:.75,bx=1-tx,bz=tz<.5?.65:.35
- const seatEdge=bx<.5?3:1
+ const seatEdge=bx<.5?3:1,cuts=[0,rim,.14,inner,outer,.86,1-rim,1]
+ for(let j=1;j<cuts.length;j++)for(let i=1;i<cuts.length;i++){
+  const l=cuts[i-1],b=cuts[j-1],r=cuts[i],t=cuts[j],u=(l+r)*.5,v=(b+t)*.5
+  const crossU=u>inner&&u<outer,crossV=v>inner&&v<outer
+  const path=crossU&&(crossV||v<inner&&joined[0]||v>outer&&joined[2])||
+             crossV&&(u<inner&&(joined[3]||seatEdge===3&&u>.14)||u>outer&&(joined[1]||seatEdge===1&&u<.86))
+  const curb=(!joined[0]&&v<rim||!joined[1]&&u>1-rim||!joined[2]&&v>1-rim||!joined[3]&&u<rim)&&!(joined[0]&&v<rim||joined[1]&&u>1-rim||joined[2]&&v>1-rim||joined[3]&&u<rim)
+  rectangle(l,b,r,t,path?walk:curb?hi:turf,path?'sand':curb?'cream':'green')
+ }
  for(let e=0;e<4;e++){
-  const a=uv[e],b=uv[(e+1)%4]
-  const point=(t,d,h)=>at(lerp(a[0],b[0],t)+(uv[(e+2)%4][0]-b[0])*d,lerp(a[1],b[1],t)+(uv[(e+2)%4][1]-b[1])*d,h)
-  const edge=(t,d,h)=>point(lerp(t,.5,d),d*.5,h)
-  if(joined[e]||e===seatEdge){
-   const start=joined[e]?0:.14
-   quad(point(inner,start,walk),point(outer,start,walk),point(outer,inner,walk),point(inner,inner,walk),'sand')
-  }
   if(joined[e])continue
-  const lo=turf+.004,hi=walk+.028
-  quad(edge(0,0,hi),edge(1,0,hi),edge(1,.07,hi),edge(0,.07,hi),'cream')
-  quad(edge(0,.07,hi),edge(1,.07,hi),edge(1,.07,lo),edge(0,.07,lo),'brick')
+  const a=uv[e],b=uv[(e+1)%4],advance=uv[(e+2)%4]
+  const point=(t,h)=>at(lerp(a[0],b[0],t)+(advance[0]-b[0])*rim,lerp(a[1],b[1],t)+(advance[1]-b[1])*rim,h)
+  quad(point(rim,hi),point(1-rim,hi),point(1-rim,lo),point(rim,lo),'brick')
  }
  const span=Math.min(...p.map((a,i)=>Math.hypot(a[0]-p[(i+1)%4][0],a[1]-p[(i+1)%4][1])))
  const scale=Math.min(1,span/8)

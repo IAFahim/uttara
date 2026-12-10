@@ -290,6 +290,37 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
         assert browser.js("return document.querySelector('[data-layer=buildings]').checked")==on
         browser.click('#panelToggle')
         quiet()
+    seam=browser.js("""
+        const p=window.__voxelProof,ids=arguments[0],cells=ids.map(id=>p.snapshot().cells.find(c=>c.id===id));
+        const [a,b]=cells,shared=a.cornerIds.flatMap((id,i)=>b.cornerIds.includes(id)?[a.corners[i]]:[]);
+        if(shared.length!==2)return null;
+        const mix=(q,r,t)=>q.map((n,i)=>n+(r[i]-n)*t);
+        return cells.map(c=>[.12,.22,.35,.48].map(t=>[.5,.25,.75].map(u=>{
+            const [x,z]=mix(mix(shared[0],shared[1],u),c.centroid,t);
+            return p.project([x,.27,z]);
+        })));
+    """,[a['id'],b['id']])
+    assert seam and all(len(rows)==4 for rows in seam), 'Missing projected path samples'
+    frame=base64.b64encode((output/'ground-02-joined.png').read_bytes()).decode()
+    contrast=browser.request('/execute/async',{'args':[frame,seam],'script':"""
+        const [png,samples,done]=arguments;
+        (async()=>{
+            const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+            const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+            const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+            const warm=p=>{
+                if(!p)return 0;
+                const x=Math.floor(p.x*c.width/innerWidth),y=Math.floor(p.y*c.height/innerHeight);
+                if(x<1||y<1||x>=c.width-1||y>=c.height-1)return 0;
+                const d=ctx.getImageData(x-1,y-1,3,3).data,values=[];
+                for(let i=0;i<d.length;i+=4)values.push(d[i]-d[i+1]);
+                return values.sort((a,b)=>a-b)[4];
+            };
+            return samples.map(side=>side.map(row=>row.map(warm)));
+        })().then(done,e=>done({error:String(e)}));
+    """})
+    assert isinstance(contrast,list) and all(any(path>=6 and shoulder1<=-6 and shoulder2<=-6
+        for path,shoulder1,shoulder2 in side) for side in contrast), ('The joined path does not read against the turf on both plots',contrast)
     buildings_layer(False)
     assert browser.snapshot()['visibleGround']>=2, 'Hiding map buildings also hid editable Green ground'
     buildings_layer(True)
@@ -326,7 +357,7 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
     brush('residence')
     reduce_motion(False)
     return {'pair':pair,'camera':pose,'optionalCameraSteps':frames,'clicks':placed,'firstToJoinedPixels':growth,
-            'greenToOpenPixels':opened,'unrelatedBuildingRebuilds':0,'unrelatedBuildingUploads':0,'groundPatchBuilds':3,'undoRedoAndReloadExact':True,'protectedGridUnchanged':True,
+            'greenToOpenPixels':opened,'joinedPathContrast':contrast,'unrelatedBuildingRebuilds':0,'unrelatedBuildingUploads':0,'groundPatchBuilds':3,'undoRedoAndReloadExact':True,'protectedGridUnchanged':True,
             'protectedAsphalt':road['world'],'preservedPriorDraftEntries':len(draft)}
 
 

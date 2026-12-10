@@ -47,7 +47,9 @@ test('two clicks on vacant, real Sector 3 lots open both curbs into one continuo
  const initial=p.exportState(),[e0,e1]=[a.corners[1],a.corners[2]]
  assert.ok(put(p,a,'green'))
  const one=p.exportState(), single=geom(shape(p,[a,b]),a.id)
- assert.deepEqual(edgeSegments(single,e0,e1,'cream'),[[[0,.298],[1,.298]]])
+ const curb=edgeSegments(single,e0,e1,'cream').sort((a,b)=>a[0][0]-b[0][0])
+ assert.equal(curb[0][0][0],0);assert.equal(curb.at(-1)[1][0],1)
+ assert.ok(curb.every(([a,b],i)=>a[1]===.298&&b[1]===.298&&(i===0||curb[i-1][1][0]===a[0])))
  assert.deepEqual(edgeSegments(single,e0,e1,'sand'),[])
  assert.ok(put(p,b,'green'))
  const two=p.exportState(), scene=shape(p,[a,b]), ga=geom(scene,a.id),gb=geom(scene,b.id)
@@ -55,6 +57,17 @@ test('two clicks on vacant, real Sector 3 lots open both curbs into one continuo
   assert.deepEqual(edgeSegments(g,e0,e1,'sand'),[[[.39,.27],[.61,.27]]],'both halves must meet across the full path at the same height')
   assert.deepEqual(edgeSegments(g,e0,e1,'cream'),[],'no internal raised curb')
   for(const [x,y,z] of g)for(let e=0;e<4;e++)assert.ok(side(c.corners[e],c.corners[(e+1)%4],[x,z])>=-1e-7,'detail escaped a protected lot')
+  const point=lerp(lerp(e0,e1,.5),c.centroid,.51)
+  const hasTop=code=>{
+   const verts=material(g,code)
+   for(let i=0;i<verts.length;i+=3){
+    const tri=verts.slice(i,i+3).map(([x,,z])=>[x,z])
+    const turns=tri.map((v,j)=>side(v,tri[(j+1)%3],point))
+    if(turns.every(x=>x>=-1e-8)||turns.every(x=>x<=1e-8))return true
+   }
+   return false
+  }
+  assert.ok(hasTop('sand')&&!hasTop('green'),'path replaces the turf instead of drawing over it')
   assert.ok(material(g,'terracotta').length>0,'automatically seated')
   assert.ok(material(g,'leaf').length>0,'automatically planted')
   assert.ok(!material(g,'glass').length,'ground plots are not buildings')
