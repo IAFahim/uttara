@@ -12,7 +12,7 @@ export function emitGroundPlace(draw,c,kind,joined,y){
  const turf=.035
  if(kind==='open'){rectangle(0,0,1,1,turf,'stone');return y+turf}
  const inner=.5-width,outer=.5+width,walk=turf+.035,lo=turf+.004,hi=walk+.028,rim=.035
- const tx=(seed&1)?.25:.75,tz=(seed&2)?.25:.75,bx=1-tx,bz=tz<.5?.65:.35
+ const tx=(seed&1)?.20:.80,tz=(seed&2)?.20:.80,bx=1-tx,bz=tz<.5?.65:.35
  const seatEdge=bx<.5?3:1,cuts=[0,rim,.14,inner,outer,.86,1-rim,1]
  for(let j=1;j<cuts.length;j++)for(let i=1;i<cuts.length;i++){
   const l=cuts[i-1],b=cuts[j-1],r=cuts[i],t=cuts[j],u=(l+r)*.5,v=(b+t)*.5
@@ -46,14 +46,14 @@ export function emitGroundPlace(draw,c,kind,joined,y){
   layers([[0,.16],[.26,.91],[.64,1],[.87,.69],[1,.17]].map(([h,f])=>ring(x,z,bottom+h*(high-bottom),r*f,r*.86*f,7,angle)),(j,i)=>j===1?'moss':j===4&&i%4===0?'green':'leaf','leaf')
  }
  const tree=(seed>>>5)%5!==0
- const bed=ring(tx,tz,.02,.202,.17,10,angle)
+ const bed=ring(tx,tz,.02,.148,.135,10,angle)
  for(let i=1;i+1<bed.length;i++)draw(bed[0],bed[i],bed[i+1],'moss')
- const height=tree?3.8+(seed%5)*.13:1.18
+ const height=tree?2.35+(seed%5)*.13:1.04
  if(tree){
-  layers([ring(tx,tz,0,.036,.033,7,angle),ring(tx,tz,1.05,.024,.021,7,angle),ring(tx+.019,tz,2.63,.014,.014,7,angle)],'trunk','trunk')
-  canopy(tx+.012,tz,1.91,height,.198)
-  canopy(tx-.09,tz+.044,1.70,height-.56,.13)
- }else canopy(tx,tz,.10,height,.156)
+  layers([ring(tx,tz,0,.036,.033,7,angle),ring(tx,tz,.71,.020,.018,7,angle),ring(tx+.012,tz,1.79,.012,.012,7,angle)],'trunk','trunk')
+  canopy(tx+.006,tz,1.23,height,.122)
+  canopy(tx-.042,tz+.025,1.12,height-.37,.091)
+ }else canopy(tx,tz,.10,height,.115)
  const box=(l,b,r,t,lo,hi,mat)=>{
   const row=h=>[[l,b],[r,b],[r,t],[l,t]].map(([u,v])=>at(u,v,turf+h*scale))
   layers([row(lo),row(hi)],mat,mat)

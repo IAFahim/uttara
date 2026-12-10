@@ -73,7 +73,7 @@ test('two clicks on vacant, real Sector 3 lots open both curbs into one continuo
   assert.ok(!material(g,'glass').length,'ground plots are not buildings')
  }
  assert.ok(material(ga,'trunk').length>0)
- assert.ok(ga.some(v=>v[1]>3.5))
+ assert.ok(ga.some(v=>v[1]>2.3))
  const picker=makeVoxelPicker(scene.mesh,scene.parts,[a,b]),point=lerp(e0,e1,.5)
  for(const c of [a,b]){
   const [x,z]=lerp(point,c.centroid,.002),r=picker([x,5,-z],[0,-1,0])
@@ -84,6 +84,25 @@ test('two clicks on vacant, real Sector 3 lots open both curbs into one continuo
  const replay=shape(fresh(storage),[b,a],[...p.entries()].reverse())
  assert.deepEqual([geom(replay,a.id),geom(replay,b.id)],[ga,gb])
  assert.ok(p.undo()&&p.undo());assert.equal(p.exportState(),initial)
+})
+
+test('the paired starter Green lots expose the path from the actual Edit view',()=>{
+ const p=fresh(),left=grid.find(c=>c.id===a.id.replace(/:2:2$/,':3:2')),right=p.neighbor(left.id,1)
+ assert.ok(put(p,left,'green')&&put(p,right,'green'))
+ const {mesh,parts}=shape(p,[left,right]),pick=makeVoxelPicker(mesh,parts,[left,right])
+ const shared=left.corners.filter((_,i)=>right.cornerIds.includes(left.cornerIds[i]))
+ assert.equal(shared.length,2)
+ const pitch=1.06,heading=.15,distance=140
+ const eye=[1878.2625-Math.sin(heading)*Math.cos(pitch)*distance,5+Math.sin(pitch)*distance,
+  -126.025+Math.cos(heading)*Math.cos(pitch)*distance]
+ for(const c of [left,right]){
+  const hits=[.12,.22,.35,.48].map(t=>{
+   const [x,z]=lerp(lerp(...shared,.5),c.centroid,t),delta=[x-eye[0],.27-eye[1],-z-eye[2]]
+   const h=pick(eye,delta.map(v=>v/Math.hypot(...delta)))
+   return h?.cellId===c.id&&close(h.point[1],.27)
+  })
+  assert.ok(hits.every(Boolean),'tree canopy obscures the joined walk from the starting view')
+ }
 })
 
 test('Open Ground is flat, no taller buildings or old floors get overwritten, and save/import fails closed',()=>{
