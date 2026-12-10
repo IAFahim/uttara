@@ -282,9 +282,11 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
     assert joined['groundBuilds']==initial['groundBuilds']+3, 'Only the first ground plot and then the joined pair should need rebuilding'
     def buildings_layer(on):
         browser.click('#panelToggle')
-        if not browser.js("return document.querySelector('details.options').open"):
-            browser.click('details.options summary')
-        browser.click('[data-layer="buildings"]')
+        disclosure='details:has([data-layer=buildings])'
+        if not browser.js("return document.querySelector(arguments[0]).open",disclosure):
+            browser.click(disclosure+' > summary')
+        assert browser.js("return document.querySelector(arguments[0]).open",disclosure), 'Visual layers did not open'
+        browser.click(disclosure+' label:has([data-layer=buildings])')
         assert browser.js("return document.querySelector('[data-layer=buildings]').checked")==on
         browser.click('#panelToggle')
         quiet()
