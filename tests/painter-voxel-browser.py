@@ -362,7 +362,7 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
 
 
 
-def run(browser, root_url, output, civic_only=False):
+def run(browser, root_url, output, civic=None):
     shots = {}
     events = {}
     def take(label, previous=None, selector='#world canvas'):
@@ -458,24 +458,38 @@ def run(browser, root_url, output, civic_only=False):
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
     head = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
-    if civic_only:
-        browser.request('/url', {'url':root_url + '/main-reference/site/index.html?voxel-proof=1'})
-        wait(startup, 'Current live baseline did not load')
+    if civic:
+        reduce_motion(True)
+        reference = civic=='baseline'
+        url = root_url + '/main-reference/site/index.html?voxel-proof=1' if reference else candidate
+        browser.request('/url', {'url':url})
+        wait(startup, f'Civic {civic} did not load')
         panel(True)
-        assert not browser.js("return !!document.querySelector('#lakeWalk')")
-        take('11a-civic-live-baseline')
-        browser.request('/url', {'url':candidate})
-        wait(startup, 'Lake candidate did not load')
-        panel(True)
-        wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
-        take('11b-civic-candidate','11a-civic-live-baseline')
-        (output/'civic-reference-receipt.json').write_text(json.dumps({'head':head, 'screenshot_sha256':shots},indent=2)+'\n')
-        full = output/'receipt.json'
-        if full.exists():
-            receipt = json.loads(full.read_text())
-            assert receipt['head']==head
-            receipt['screenshot_sha256'].update(shots)
-            full.write_text(json.dumps(receipt,indent=2)+'\n')
+        if reference:
+            assert not browser.js("return !!document.querySelector('#lakeWalk')")
+        else:
+            wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
+        browser.request('/execute/async', {'script':'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))', 'args':[]})
+        label = '11a-civic-live-baseline' if reference else '11b-civic-candidate'
+        viewport = browser.js("return [innerWidth,innerHeight,devicePixelRatio]")
+        take(label)
+        side = output/f'civic-{civic}-receipt.json'
+        side.write_text(json.dumps({'head':head, 'viewport':viewport, 'screenshot_sha256':shots},indent=2)+'\n')
+        if not reference:
+            prior = json.loads((output/'civic-baseline-receipt.json').read_text())
+            assert prior['head']==head and prior['viewport']==viewport, 'Mismatched civic source or viewport'
+            ref_png = (output/'11a-civic-live-baseline.png').read_bytes()
+            ref_sha = hashlib.sha256(ref_png).hexdigest()
+            assert ref_sha==prior['screenshot_sha256']['11a-civic-live-baseline'], 'Civic baseline screenshot changed'
+            assert shots[label]!=ref_sha, 'No rendered change: civic candidate vs baseline'
+            shots = {**prior['screenshot_sha256'], **shots}
+            (output/'civic-reference-receipt.json').write_text(json.dumps({'head':head, 'viewport':viewport, 'screenshot_sha256':shots},indent=2)+'\n')
+            full = output/'receipt.json'
+            if full.exists():
+                receipt = json.loads(full.read_text())
+                assert receipt['head']==head
+                receipt['screenshot_sha256'].update(shots)
+                full.write_text(json.dumps(receipt,indent=2)+'\n')
         return
     reduce_motion(True)
     paired = []
@@ -977,9 +991,9 @@ def run(browser, root_url, output, civic_only=False):
 
 def main():
     output = Path(sys.argv[1])
-    assert sys.argv[2:] in ([],['--civic-reference'])
-    civic_only = bool(sys.argv[2:])
-    output.mkdir(parents=True, exist_ok=civic_only)
+    assert sys.argv[2:] in ([],['--civic-baseline'],['--civic-candidate'])
+    civic = sys.argv[2].removeprefix('--civic-') if len(sys.argv)==3 else None
+    output.mkdir(parents=True, exist_ok=bool(civic))
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'main-reference',text=True).strip()=='4ae1042d99fb837abbbd8ddfb613bd34d7981ec1'
     chrome, driver = matching_binaries()
@@ -987,7 +1001,7 @@ def main():
     threading.Thread(target=http.serve_forever,daemon=True).start()
     port = free_port()
     driver_url = f'http://127.0.0.1:{port}'
-    with TemporaryDirectory(prefix='uttara-voxel-') as tmp, (output/('driver-civic.log' if civic_only else 'driver.log')).open('w') as log:
+    with TemporaryDirectory(prefix='uttara-voxel-') as tmp, (output/(f'driver-civic-{civic}.log' if civic else 'driver.log')).open('w') as log:
         with subprocess.Popen([str(driver),'--port='+str(port),'--allowed-ips=127.0.0.1'],stdout=log,stderr=subprocess.STDOUT) as proc:
             try:
                 remote = Browser(driver_url,'')
@@ -1003,7 +1017,7 @@ def main():
                 session=remote.request('/session',{'capabilities':{'alwaysMatch':options}})
                 browser=Browser(driver_url,'/session/'+session['sessionId'])
                 try:
-                    run(browser,f'http://127.0.0.1:{http.server_port}',output,civic_only)
+                    run(browser,f'http://127.0.0.1:{http.server_port}',output,civic)
                 finally:
                     browser.request('',method='DELETE')
             finally:
