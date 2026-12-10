@@ -521,6 +521,117 @@ def run(browser, root_url, output):
         assert before['camera']==after['camera'], ('Road 16 camera mismatch',name,before,after)
         assert before['sha256']!=after['sha256'], ('No Road 16 geometry change',name)
     events['road16-matched']=road16
+    def road16_street():
+        panel(True)
+        browser.click('#road16Street')
+        wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Road 16 Street did not open')
+        lighting('day')
+        time.sleep(.4)
+
+    def hud_frame():
+        return browser.js("""
+            const p=window.__voxelProof, map=document.querySelector('#mini');
+            const box=e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height]};
+            const s=p.snapshot(), world=document.querySelector('#world canvas');
+            const entries=['w167772861','w167772873'].map(id=>{
+                const c=s.cells.find(c=>c.mappedId===id), i=c.frontEdges[0], a=c.corners[i], b=c.corners[(i+1)%4];
+                return [.18,.5].map(t=>{
+                    const where=p.project([a[0]+t*(b[0]-a[0]),1.25,a[1]+t*(b[1]-a[1])]);
+                    const hit=document.elementFromPoint(where.x,where.y);
+                    return {where,hit:hit===world?'world':hit===map?'mini':hit?.id??null};
+                });
+            });
+            return {entry:entries[0],left:entries[1],pose:s.pose,map:box(map),reset:box(document.querySelector('#reset')),
+                    view:box(world),art:map.toDataURL(),north:!!document.querySelector('.mini-card .north')?.getBoundingClientRect().width};
+        """)
+
+    def old_dock(on):
+        browser.js("""
+            document.getElementById('judge-old-dock')?.remove();
+            if(arguments[0]){
+                const s=document.createElement('style');s.id='judge-old-dock';
+                s.textContent='.is-road16-street #panel[hidden] ~ .navtray .mini-card{transform:none!important}';
+                document.head.append(s);
+            }
+        """, on)
+
+    def gate_visible(frame):
+        assert [v['hit'] for v in frame['entry']]==['world','world'], 'Road 16 wide right entry is still covered'
+
+    def map_click(frame):
+        browser.js("""
+            const m=document.querySelector('#mini');
+            m.addEventListener('click',e=>{
+                const r=m.getBoundingClientRect();
+                window.__judgeMapHit=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
+            },{once:true});
+        """)
+        browser.click('#mini')
+        hit=browser.js('return window.__judgeMapHit')
+        assert len(hit)==2 and all(abs(v-.5)<.01 for v in hit), hit
+        pose=browser.snapshot()['pose']
+        assert abs(pose['x']-frame['pose']['x'])+abs(pose['north']-frame['pose']['north'])>1, 'Minimap click did not navigate'
+        assert not browser.js("return document.querySelector('#scene').classList.contains('is-road16-street')"), 'Jump did not clear Road 16 dock'
+        return {'hit':hit,'pose':pose}
+
+    hud = {}
+    for size in [None,(390,844),(1180,480)]:
+        name='wide' if not size else f'{size[0]}x{size[1]}'
+        if size:
+            browser.request('/goog/cdp/execute',{'cmd':'Emulation.setDeviceMetricsOverride','params':{
+                'width':size[0],'height':size[1],'deviceScaleFactor':1,'mobile':False}})
+        road16_street()
+        old_dock(True)
+        before=hud_frame()
+        draft=census(browser.snapshot())
+        take('road16-hud-'+name+'-before')
+        if not size:
+            assert [v['hit'] for v in before['entry']]==['mini','mini'], 'Planted old dock did not cover its known entry points'
+            try:
+                gate_visible(before)
+            except AssertionError as e:
+                assert str(e)=='Road 16 wide right entry is still covered'
+            else:
+                raise AssertionError('Planted old dock escaped the wide visibility gate')
+        before_jump=map_click(before)
+        road16_street()
+        old_dock(False)
+        after=hud_frame()
+        assert all(before[k]==after[k] for k in ['pose','view','reset','art','north']), 'Road 16 changed the camera, Reset or navigation artwork'
+        assert before['north'] and before['map'][1:]==after['map'][1:], 'Minimap lost north, changed size or moved vertically'
+        assert all([v['where'] for v in before[k]]==[v['where'] for v in after[k]] for k in ['entry','left']), 'Entry projection moved'
+        if size:
+            assert after['view'][2:]==list(size) and before['map']==after['map'], 'Compact viewport changed its minimap'
+        else:
+            gate_visible(after)
+            assert [v['hit'] for v in after['left']]==['world','world'], 'Wide minimap covered a left-side entry'
+            assert before['map'][0]>before['view'][2]/2>after['map'][0], 'Wide minimap did not dock left'
+            panel(True)
+            assert hud_frame()['map']==before['map'], 'Minimap overlaid the open Explore panel'
+            panel(False)
+            assert hud_frame()['map']==after['map'], 'Closing Explore did not restore the wide minimap'
+        take('road16-hud-'+name+'-after',None if size else 'road16-hud-'+name+'-before')
+        after_jump=map_click(after)
+        assert before_jump==after_jump, ('Minimap click no longer reaches the same target',name,before_jump,after_jump)
+        assert census(browser.snapshot())==draft, 'Minimap or Road 16 tour changed the draft'
+        for frame in [before,after]:
+            frame['art']=hashlib.sha256(frame['art'].encode()).hexdigest()
+        hud[name]={'before':before,'after':after,'matchedJump':after_jump}
+
+    browser.request('/goog/cdp/execute',{'cmd':'Emulation.clearDeviceMetricsOverride','params':{}})
+    road16_street()
+    gate_visible(hud_frame())
+    for trigger,mode in [('[data-mode=map]','map'),('[data-mode=orbit]','orbit'),('#reset','orbit'),('#painterStreet','street')]:
+        road16_street()
+        if trigger=='#painterStreet':
+            panel(True)
+        browser.click(trigger)
+        assert browser.js("""
+            const q=document.querySelector('#scene'),m=document.querySelector('#mini'),r=m.getBoundingClientRect();
+            return !q.classList.contains('is-road16-street')&&r.left>innerWidth/2
+                &&document.querySelector('[data-mode='+arguments[0]+']').getAttribute('aria-pressed')==='true';
+        """, mode), ('Road 16 minimap remained scoped after leaving tour',trigger)
+    events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'cleanup':['jump','map','orbit','reset','road6']}
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}

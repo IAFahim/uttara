@@ -120,3 +120,7 @@ footer a{pointer-events:auto}
 .road-framed-painter.is-painting .mini-card{width:clamp(5.5rem,11vw,8.25rem)}
 .road-framed-painter .painter-tools{box-shadow:0 9px 24px #12171366}
 .road-framed-painter #painterStatus{color:#b1efdf;border-inline-start:2px solid #76bea5;padding-inline-start:.45rem}
+
+@media(min-width:70rem) and (min-height:32rem) and (min-aspect-ratio:8/5){
+ .is-road16-street #panel[hidden] ~ .navtray .mini-card{transform:translateX(calc(-100vw + 100% + 3.25rem))}
+}

@@ -74,6 +74,7 @@ function focusItem(item) {
   if (matchMedia('(max-width:680px)').matches) togglePanel(false)
 }
 function jump(p) {
+  $('scene').classList.remove('is-road16-street')
   state.map.x=p[0];state.map.z=p[1]
   if (state.mode==='map') {
     state.map.zoom=Math.max(state.map.zoom,3)
@@ -140,6 +141,7 @@ function setMode(mode) {
   if (mode!=='map'&&!state.ctl) mode='map'
   if(mode==='edit'&&!state.ctl?.painterCells.length)return
   const from=state.mode
+  $('scene').classList.remove('is-road16-street')
   if(from==='edit'&&mode!=='edit')state.painterControls?.setEditing(false)
   if(mode==='map'&&state.pose&&Number.isFinite(state.pose.x)&&Number.isFinite(state.pose.z))state.map={...state.map,x:state.pose.x,z:state.pose.z}
   state.mode=mode
@@ -178,7 +180,11 @@ function mountPainter(){
       ['road16Aerial','orbit',[1593,55],{distance:103,pitch:Math.PI/4,heading:2.9}],
     ]){
       show($(id),true)
-      $(id).addEventListener('click',()=>{setMode(mode);ctl.focus?.(...point,pose);togglePanel(false)})
+      $(id).addEventListener('click',()=>{
+        setMode(mode)
+        if(mode==='street')$('scene').classList.add('is-road16-street')
+        ctl.focus?.(...point,pose);togglePanel(false)
+      })
     }
   }
   if(cityStyle){
