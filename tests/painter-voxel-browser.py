@@ -574,21 +574,36 @@ def run(browser, root_url, output):
     def frame_summary(frame):
         return {k:v if k!='art' else hashlib.sha256(v.encode()).hexdigest() for k,v in frame.items()}
 
-    def map_click(frame):
+    def map_click(frame, *, planted_late_read=False):
         browser.js("""
-            const m=document.querySelector('#mini');
-            m.addEventListener('click',e=>{
+            const m=document.querySelector('#mini'), sample={};
+            const at=e=>{
                 const r=m.getBoundingClientRect();
-                window.__judgeMapHit=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
-            },{once:true});
+                return {normalized:[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height],
+                        client:[e.clientX,e.clientY],rect:[r.left,r.top,r.width,r.height],trusted:e.isTrusted&&e.target===m};
+            };
+            window.__judgeMapHit=sample;
+            m.addEventListener('click',e=>{sample.capture=at(e)},{once:true,capture:true});
+            m.addEventListener('click',e=>{sample.late=at(e)},{once:true});
         """)
         browser.click('#mini')
-        hit=browser.js('return window.__judgeMapHit')
-        assert len(hit)==2 and all(abs(v-.5)<.01 for v in hit), hit
+        sample=browser.js('return window.__judgeMapHit')
+        assert sample.keys()=={'capture','late'}, sample
+        capture,late=sample['capture'],sample['late']
+        hit=capture['normalized']
+        def centered(point):
+            return len(point)==2 and all(abs(v-.5)<.01 for v in point)
+        assert capture['trusted'] and late['trusted'] and capture['client']==late['client'], sample
+        assert capture['rect']==frame['map'] and centered(hit), sample
+        if planted_late_read:
+            assert capture['rect'][1:]==late['rect'][1:] and late['rect'][0]>capture['rect'][0], sample
+            assert not centered(late['normalized']), ('Late layout witness wrongly passed the centered check',sample)
+        else:
+            assert capture==late, sample
         pose=browser.snapshot()['pose']
         assert abs(pose['x']-frame['pose']['x'])+abs(pose['north']-frame['pose']['north'])>1, 'Minimap click did not navigate'
         assert not browser.js("return document.querySelector('#scene').classList.contains('is-road16-street')"), 'Jump did not clear Road 16 dock'
-        return {'hit':hit,'pose':pose}
+        return {'hit':hit,'pose':pose},sample
 
     hud = {}
     for size in [None,(390,844),(1180,480)]:
@@ -604,7 +619,7 @@ def run(browser, root_url, output):
         if not size:
             assert [v['hit'] for v in before['entry']]==['mini','mini'], 'Planted old dock did not cover its known entry points'
             reject_covered(before)
-        before_jump=map_click(before)
+        before_jump,before_click=map_click(before)
         road16_street()
         plant_hud()
         after=hud_frame()
@@ -634,10 +649,10 @@ def run(browser, root_url, output):
             assert hud_frame()['map']==before['map'], 'Minimap overlaid the open Explore panel'
             panel(False)
             assert hud_frame()['map']==after['map'], 'Closing Explore did not restore the wide minimap'
-        after_jump=map_click(after)
+        after_jump,after_click=map_click(after,planted_late_read=not size)
         assert before_jump==after_jump, ('Minimap click no longer reaches the same target',name,before_jump,after_jump)
         assert census(browser.snapshot())==draft, 'Minimap or Road 16 tour changed the draft'
-        hud[name]={**diag,'matchedJump':after_jump}
+        hud[name]={**diag,'matchedJump':after_jump,'beforeClick':before_click,'afterClick':after_click}
 
     browser.request('/goog/cdp/execute',{'cmd':'Emulation.clearDeviceMetricsOverride','params':{}})
     road16_street()
@@ -652,7 +667,7 @@ def run(browser, root_url, output):
             return !q.classList.contains('is-road16-street')&&r.left>innerWidth/2
                 &&document.querySelector('[data-mode='+arguments[0]+']').getAttribute('aria-pressed')==='true';
         """, mode), ('Road 16 minimap remained scoped after leaving tour',trigger)
-    events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'plantedTrayInterceptRejected':True,
+    events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'plantedTrayInterceptRejected':True,'plantedLateClickReadRejected':True,
                               'cleanup':['jump','map','orbit','reset','road6']}
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
