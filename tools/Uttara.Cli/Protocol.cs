@@ -139,10 +139,11 @@ internal static class Protocol
         var fields = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         foreach (var property in item.EnumerateObject())
         {
-            if (!Array.Exists(allowed, field => field == property.Name))
-                throw new InputError($"{path} has an unknown field.");
-            if (!fields.TryAdd(property.Name, property.Value))
-                throw new InputError($"{path}.{property.Name} is duplicated.");
+            string name;
+            try { name = property.Name; }
+            catch (InvalidOperationException) { throw new InputError($"{path} has a property name with invalid Unicode."); }
+            if (Array.IndexOf(allowed, name) < 0) throw new InputError($"{path} has an unknown field.");
+            if (!fields.TryAdd(name, property.Value)) throw new InputError($"{path}.{name} is duplicated.");
         }
         return fields;
     }
@@ -157,8 +158,12 @@ internal static class Protocol
         item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out int value)
             ? value : throw new InputError($"{path} must be a 32-bit integer.");
 
-    private static string StringValue(JsonElement item, string path) =>
-        item.ValueKind == JsonValueKind.String ? item.GetString()! : throw new InputError($"{path} must be a string.");
+    private static string StringValue(JsonElement item, string path)
+    {
+        if (item.ValueKind != JsonValueKind.String) throw new InputError($"{path} must be a string.");
+        try { return item.GetString()!; }
+        catch (InvalidOperationException) { throw new InputError($"{path} has invalid Unicode."); }
+    }
 
     private static T[] Items<T>(Dictionary<string, JsonElement> fields, string field, string path, bool optional,
         Func<JsonElement, string, T> parse)

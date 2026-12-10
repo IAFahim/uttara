@@ -154,6 +154,7 @@ def main():
                 p.write_bytes(raw)
                 proc = subprocess.run([args.dotnet, str(args.assembly), command, str(p)], capture_output=True, timeout=15)
         need(proc.returncode == exit_code, f"{command}: {proc.returncode}, {proc.stdout!r}, {proc.stderr!r}")
+        need(b"Unhandled exception" not in proc.stderr, f"uncaught CLI error: {proc.stderr!r}")
         need(contains.encode() in proc.stderr, f"missing diagnostic {contains}: {proc.stderr!r}")
         need(bool(proc.stdout) == (exit_code == 0), f"wrong stdout for {command} exit {exit_code}")
         return proc.stdout
@@ -184,6 +185,14 @@ def main():
     invoke("validate", doc, 2, "Only replay applies edits")
     invoke("replay", {**clean, "edits": [{**doc["edits"][2], "expect": "occupied"}]}, 3, "got missingBlock")
     invoke("replay", b'{"version":1,"version":1,"vertices":[],"lots":[]}', 2, "duplicated")
+    for malformed in (b'\xff', b'\\ud800'):
+        invoke("replay", b'{"version":1,"vertices":[],"lots":[],"' + malformed + b'":0}', 2,
+               "property name with invalid Unicode")
+        invoke("replay", b'{"version":1,"vertices":[],"lots":[],"edits":[{"op":"' + malformed + b'"}]}', 2,
+               "$.edits[0].op has invalid Unicode")
+    empty_path = subprocess.run([args.dotnet, str(args.assembly), "replay", ""], capture_output=True, timeout=15)
+    need(empty_path.returncode == 2 and not empty_path.stdout and b"Input path must not be empty" in empty_path.stderr
+         and b"Unhandled exception" not in empty_path.stderr, empty_path)
     invoke("replay", {**clean, "edits": [{"op": "undo", "kind": 0}]}, 2, "invalid for this operation")
     invoke("replay", {**clean, "lots": [{**doc["lots"][0], "exclusions": ["roads"]}]}, 2, "unknown label")
     invoke("solve", {**clean, "seed": expected}, 2, "assignment is required")

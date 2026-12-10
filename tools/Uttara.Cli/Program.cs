@@ -25,7 +25,7 @@ internal static class Program
         }
         try
         {
-            using Stream input = args[1] == "-" ? Console.OpenStandardInput() : File.OpenRead(args[1]);
+            using Stream input = OpenInput(args[1]);
             return Run(args[0], Protocol.Read(input));
         }
         catch (Exception error) when (error is InputError or JsonException or IOException or UnauthorizedAccessException)
@@ -33,6 +33,14 @@ internal static class Program
             Console.Error.WriteLine($"Invalid input: {error.Message}");
             return 2;
         }
+    }
+
+    private static Stream OpenInput(string path)
+    {
+        if (path.Length == 0) throw new InputError("Input path must not be empty.");
+        if (path == "-") return Console.OpenStandardInput();
+        try { return File.OpenRead(path); }
+        catch (ArgumentException) { throw new InputError("Input path is invalid."); }
     }
 
     private static int Run(string command, MapFile map)
