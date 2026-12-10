@@ -63,8 +63,12 @@ class Browser:
     def request(self, route, payload=None, method=None):
         data = None if payload is None else json.dumps(payload).encode()
         req = urllib.request.Request(self.endpoint + self.sid + route, data, {'Content-Type': 'application/json'}, method=method)
-        with urllib.request.urlopen(req, timeout=45) as response:
-            result = json.load(response)['value']
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                result = json.load(response)['value']
+        except urllib.error.HTTPError as err:
+            err.add_note(f'ChromeDriver {route} HTTP {err.code}: '+err.read().decode('utf-8','replace'))
+            raise
         if isinstance(result, dict) and 'error' in result:
             raise AssertionError(result)
         return result
@@ -521,12 +525,83 @@ def run(browser, root_url, output):
         assert before['camera']==after['camera'], ('Road 16 camera mismatch',name,before,after)
         assert before['sha256']!=after['sha256'], ('No Road 16 geometry change',name)
     events['road16-matched']=road16
-    def road16_street():
-        panel(True)
-        browser.click('#road16Street')
-        wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Road 16 Street did not open')
-        lighting('day')
-        time.sleep(.4)
+    def compact_tour_control():
+        return browser.js("""
+            const panel=document.querySelector('#panel'), b=document.querySelector('#road16Street');
+            const r=b.getBoundingClientRect(), p=panel.getBoundingClientRect(), root=document.documentElement;
+            const vw=root.clientWidth, vh=root.clientHeight, viewport=window.visualViewport;
+            const bounds=e=>[e.left,e.top,e.right,e.bottom];
+            const tag=e=>e?{tag:e.tagName,id:e.id,classes:[...e.classList]}:null;
+            const x=(r.left+r.right)/2, y=(r.top+r.bottom)/2, target=document.elementFromPoint(x,y);
+            const top=Math.max(0,p.top), bottom=Math.min(vh,p.bottom);
+            let wheel=null;
+            for(const f of [.5,.25,.75])for(const g of [.8,.65,.35,.2]){
+                const a=p.left+(p.right-p.left)*g, z=top+(bottom-top)*f, e=document.elementFromPoint(a,z);
+                if(!wheel&&top<bottom&&panel.contains(e)&&!e.closest('input,select,textarea,.results')){
+                    wheel={x:a,y:z,deltaY:y-(top+bottom)/2,target:tag(e)};
+                }
+            }
+            return {viewport:[innerWidth,innerHeight,vw,vh,viewport.width,viewport.height,viewport.scale],
+                    panelHidden:panel.hidden,buttonHidden:b.hidden,buttonDisabled:b.disabled,box:bounds(r),panel:bounds(p),
+                    scroll:[panel.scrollTop,panel.scrollHeight,panel.clientHeight],target:tag(target),wheel,
+                    pointer:!b.hidden&&!b.disabled&&b.contains(target)?{x,y}:null,
+                    pose:window.__voxelProof?.snapshot().pose??null};
+        """)
+
+    def road16_street(label=None, compact=None):
+        if not compact:
+            panel(True)
+            browser.click('#road16Street')
+            wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Road 16 Street did not open')
+            lighting('day')
+            time.sleep(.4)
+            return
+        evidence={'requested':compact,'states':[]}
+        path=output/f'road16-control-{label}.json'
+        def inspect(stage):
+            f=compact_tour_control()
+            evidence['states'].append({'stage':stage,**f})
+            path.write_text(json.dumps(evidence,indent=2)+'\n')
+            return f
+        try:
+            inspect('before-viewport-settles')
+            wait(lambda: browser.js('return [innerWidth,innerHeight]')==list(compact), 'Requested compact viewport did not settle',10)
+            panel(True)
+            f=inspect('explore-open')
+            for step in range(6):
+                if f['pointer']:
+                    break
+                wheel=f['wheel']
+                assert wheel and abs(wheel['deltaY'])>1, ('No scrollable user path to Road 16 Street',f)
+                browser.request('/goog/cdp/execute', {'cmd':'Input.dispatchMouseEvent','params':{
+                    'type':'mouseWheel','x':wheel['x'],'y':wheel['y'],'deltaX':0,'deltaY':wheel['deltaY']}})
+                initial=f['scroll'][0]
+                wait(lambda: (q:=compact_tour_control())['pointer'] or q['scroll'][0]!=initial, 'Explore wheel did not scroll to the Road 16 control',3)
+                f=inspect(f'after-wheel-{step+1}')
+            assert f['pointer'], ('Road 16 Street is not user-reachable in the compact viewport',f)
+            browser.js("""
+                const b=document.querySelector('#road16Street');
+                window.__judgeTourHit=null;
+                b.addEventListener('click',e=>{window.__judgeTourHit=e.isTrusted&&b.contains(e.target)},{capture:true,once:true});
+            """)
+            browser.mouse(f['pointer'],'click','left')
+            assert browser.js("""return window.__judgeTourHit===true&&document.querySelector('#panel').hidden
+                &&document.querySelector('#scene').classList.contains('is-road16-street')"""), 'Trusted compact Road 16 click did not open the tour'
+            assert browser.snapshot()['pose']['mode']=='street', 'Compact Road 16 did not enter Street'
+            if browser.snapshot()['pose']['lighting']!='day':
+                lighting('day')
+            assert browser.snapshot()['pose']['lighting']=='day', 'Compact Road 16 did not keep the matched day lighting'
+            time.sleep(.4)
+            inspect('street-open')
+        except Exception as err:
+            evidence['error']={'message':str(err),'notes':getattr(err,'__notes__',[])}
+            path.write_text(json.dumps(evidence,indent=2)+'\n')
+            try:
+                inspect('failure')
+                take(f'road16-control-{label}-failure')
+            except Exception:
+                pass
+            raise
 
     def hud_frame():
         return browser.js("""
@@ -611,7 +686,7 @@ def run(browser, root_url, output):
         if size:
             browser.request('/goog/cdp/execute',{'cmd':'Emulation.setDeviceMetricsOverride','params':{
                 'width':size[0],'height':size[1],'deviceScaleFactor':1,'mobile':False}})
-        road16_street()
+        road16_street(name+'-before',size)
         plant_hud('old-dock')
         before=hud_frame()
         draft=census(browser.snapshot())
@@ -620,7 +695,7 @@ def run(browser, root_url, output):
             assert [v['hit'] for v in before['entry']]==['mini','mini'], 'Planted old dock did not cover its known entry points'
             reject_covered(before)
         before_jump,before_click=map_click(before)
-        road16_street()
+        road16_street(name+'-after',size)
         plant_hud()
         after=hud_frame()
         take('road16-hud-'+name+'-after')
