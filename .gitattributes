@@ -1,0 +1,3 @@
+/site/data/world.json text eol=lf
+/site/data/street-evidence.json text eol=lf
+/tools/lot-compiler/fixtures/reservations-mapped.json text eol=lf

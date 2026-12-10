@@ -7,6 +7,14 @@ on:
     paths:
       - 'src/Uttara.Blocks/**'
       - 'tools/Uttara.Cli/**'
+      - 'tools/Uttara.District/**'
+      - 'tools/lot-compiler/fixtures/reservations-mapped.json'
+      - 'site/**/*.js'
+      - 'site/**/package.json'
+      - 'package.json'
+      - 'site/data/world.json'
+      - 'site/data/street-evidence.json'
+      - '.gitattributes'
       - 'tests/Uttara.Blocks.Tests/**'
       - 'tests/Uttara.Blocks.Solver.Tests/**'
       - 'tests/uttara-cli-acceptance.py'
@@ -38,6 +46,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Exercise exact topology and deterministic solver
         run: |
           dotnet run --project tests/Uttara.Blocks.Tests -c Release
@@ -51,6 +62,10 @@ jobs:
             --real-solve tests/fixtures/uttara-blocks/road15.solve.input.json \
             --real-solve-expected tests/fixtures/uttara-blocks/road15.solve.expected.json \
             --evidence "$RUNNER_TEMP/uttara-blocks-evidence"
+      - name: Check the mapped Sector 3 district
+        run: |
+          dotnet build tools/Uttara.District -c Release
+          python tools/Uttara.District/check.py tools/Uttara.District/bin/Release/net10.0/Uttara.District.dll "$RUNNER_TEMP/uttara-blocks-evidence/district"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
