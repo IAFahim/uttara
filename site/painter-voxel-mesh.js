@@ -84,13 +84,13 @@ function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingS
   const prev=c.corners[(i+3)%4], next=c.corners[(i+1)%4]
   const reach=facadeStreet?(slot.lid?.42:count>1?.48:.55):(slot.lid?.58:count>1?.73:.84)
   const a=mix(p,prev,Math.min(.18,reach/len(p,prev))), b=mix(p,next,Math.min(.18,reach/len(p,next)))
-  const q=mix(p,c.center,slot.lid ? .056 : .027)
+  const q=slot.parapet?mid(a,b):mix(p,c.center,slot.lid ? .056 : .027)
   return [a,mix(mid(a,b),q,.58),b]
  })
  const rim=[], tags=[]
  for(let i=0;i<4;i++){
   const [a,q,b]=cut[i], end=cut[(i+1)%4][0]
-  rim.push(...[a,q,b].map(p=>point3(p,slot.y)))
+  rim.push(...[a,q,b].map(p=>point3(slot.parapet?mix(p,c.center,slot.inset):p,slot.y)))
   const reverse=connected[i]&&c.pointIds[i]>c.pointIds[(i+1)%4]
   const walk=slot.lid&&walkway[i], shops=!c.near[i]&&fronts.has(i)
   const divisions=shops?BAYS:SIMPLE
@@ -225,7 +225,7 @@ function support(draw,c,edge,y,seed){
  wall(draw,at(r,f,y0),at(r,k,y0),at(r,k,y),at(r,f,y),'concrete')
 }
 
-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail=true,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false}={}){
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
  const {nodes,knots}=topology(cells), stock=new Map()
@@ -246,6 +246,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
  }
  let maxHeight=baseY
  for(const [c,levels] of [...stock].sort(([a],[b])=>compare(a.id,b.id))){
+  const detail=allDetail||detailCells?.has(c.id)===true
   const front=typeof frontEdges==='function'?frontEdges(c):(frontEdges?.get?.(c.id)??c.frontEdges)
   const fronts=new Set(front??[0,1,2,3].filter(e=>!c.near[e]))
   for(const [level,kind] of [...levels].sort(([a],[b])=>a-b)){
@@ -268,7 +269,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    const base={y,plane:'bottom',inset:.035,name:'base'}
    const coherentUpper=facadeStreet&&level>0
    const head={y:y+2.57,inset:coherentUpper?.035:.043,name:'head'}
-   const eave={y:tower?hi-.57:hi,plane:'top',lid:true,inset:above?.035:facadeStreet?.052:.067,name:'eave'}
+   const parapet=!!detailCells?.has(c.id)&&!above&&!local.some(Boolean)
+   const eave={parapet,y:tower&&!parapet?hi-.57:hi,plane:'top',lid:true,inset:above?.035:facadeStreet?.052:.067,name:'eave'}
    const rows=relief?[
     base,{y:y+.22,inset:.035,name:'base'},
     {y:y+.34,inset:.036,name:'threshold',recess:.115},
@@ -322,16 +324,16 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    if(!above)append(parts,{...group,face:'top'},()=>{
     const rim=rings.at(-1).rim
     if(!motifs){cap(draw,rim,point3(c.center,hi),roof);return}
-    const tier=tower?hi-.23:hi-.31
-    const inner=rim.map(p=>point3(mix([p[0],p[2]],c.center,tower ? .39 : .16),tier))
+    const tier=parapet?hi-.09:tower?hi-.23:hi-.31
+    const inner=rim.map(p=>point3(mix([p[0],p[2]],c.center,parapet ? .028 : tower ? .39 : .16),tier))
     for(let i=0;i<rim.length;i++){
      const j=(i+1)%rim.length
      wall(draw,rim[i],rim[j],inner[j],inner[i],walkway[tags[i].edge]?'stone':facadeStreet?tone:trim)
     }
-    cap(draw,inner,point3(c.center,tower?hi:tier),roof)
+    cap(draw,inner,point3(c.center,tower&&!parapet?hi:tier),roof)
    })
    if(!above&&decorated&&![...levels.keys()].some(other=>other>level))
-    append(parts,{...group,face:'top',accessory:true},()=>{maxHeight=Math.max(maxHeight,emitBangladeshRoof(draw,c,{seed,kind,level,hi,tower}))})
+    append(parts,{...group,face:'top',accessory:true},()=>{maxHeight=Math.max(maxHeight,emitBangladeshRoof(draw,c,{seed,kind,hi,tower,baseY:parapet?hi-(motifs?.13:.04):undefined}))})
    if(!below)append(occluders,group,()=>cap(draw,rings[0].rim,point3(c.center,y),'concrete',true))
    if(motifs&&level>0&&!below){
     const exposed=[0,1,2,3].filter(i=>!local[i])

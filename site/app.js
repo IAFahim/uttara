@@ -172,6 +172,15 @@ function mountPainter(){
     setMode('street');ctl.focus?.(...ctl.painterRoad,{street:true,lookAt:[1878.8,160.3]})
     togglePanel(false)
   })
+  if(ctl.painterScope==='sector3-road-frame'){
+    for(const [id,mode,point,pose] of [
+      ['road16Street','street',[1588.65,71],{street:true,laneHeading:Math.PI,streetPitch:.12,lookAt:[1595.8633,52.0264]}],
+      ['road16Aerial','orbit',[1593,55],{distance:103,pitch:Math.PI/4,heading:2.9}],
+    ]){
+      show($(id),true)
+      $(id).addEventListener('click',()=>{setMode(mode);ctl.focus?.(...point,pose);togglePanel(false)})
+    }
+  }
   if(cityStyle){
     ctl.focus(...ctl.painterCenter,{distance:ctl.painterDistance,pitch:Math.PI/4})
     const framed=ctl.painterScope==='sector3-road-frame', asked=new URLSearchParams(location.search).get('painter-area')==='sector3-road-frame', link=$('painterArea')

@@ -57,7 +57,7 @@ function sheet(draw,p,v){
   prev=row
  }
 }
-export function emitBangladeshRoof(draw,c,{seed,kind,hi,tower}){
+export function emitBangladeshRoof(draw,c,{seed,kind,hi,tower,baseY}){
  const corners=c.corners, [cx,cz]=c.center, [a,b]=corners
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]), dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length
  const radius=Math.min(...corners.map(([x,z],i)=>{
@@ -71,7 +71,7 @@ export function emitBangladeshRoof(draw,c,{seed,kind,hi,tower}){
   ['sheet','tank','dish','none','dish','sheet','tank','none'])[slot]
  if(mode==='none')return hi
  const s=Math.min(1,radius*.51/2.55),u=radius*((seed&1)?.17:-.17),w=radius*((seed&2)?.17:-.17)
- const base=tower?hi-.25:hi-.35
+ const base=baseY??(tower?hi-.25:hi-.35)
  let max=hi
  const point=(x,h,z)=>{
   const px=u+s*x,pz=w+s*z,y=base+s*h
