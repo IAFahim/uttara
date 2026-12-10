@@ -1,0 +1,81 @@
+name: Uttara 91 Street diagnostic (scratch only)
+on:
+  push:
+    branches: [dot/uttara91-street-diagnostic-v3]
+    paths: ['.proof/uttara91/**', '.github/workflows/dot-uttara91-street-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  witness:
+    if: github.repository == 'IAFahim/uttara' && github.event_name == 'push' && github.ref == 'refs/heads/dot/uttara91-street-diagnostic-v3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      BASE: 23499ee6f96d27e33b21e355bdb6ab8a06db9a7a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          fetch-tags: false
+          persist-credentials: false
+      - name: Validate unchanged parent and provision exact isolated fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset PYTHONOPTIMIZE
+          OUT="$RUNNER_TEMP/uttara91-receipts"
+          mkdir -p "$OUT"
+          printf "%s\n" "$GITHUB_SHA $BASE" > "$OUT/proof-head.log"
+          test "$(git rev-list --parents -n1 HEAD)" = "$GITHUB_SHA $BASE"
+          test "$(git rev-parse "$BASE:site")" = 7d124474185c0a2d8b3543ca281b0eccf7998e29
+          test -z "$(git diff --name-only --diff-filter=DMRTUXB "$BASE" "$GITHUB_SHA")"
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              .proof/uttara91/README.md|.proof/uttara91/*.py|.proof/uttara91/pin.json|.proof/uttara91/overlay/*.js|.github/workflows/dot-uttara91-street-diagnostic.yml) ;;
+              *) printf 'Unexpected tracked change: %s\n' "$f" >&2; exit 1 ;;
+            esac
+          done < <(git diff --name-only -z "$BASE" "$GITHUB_SHA")
+          mkdir -p "$RUNNER_TEMP/uttara91-base" "$RUNNER_TEMP/uttara91-site"
+          git archive "$BASE" site tests/painter-voxel-browser.py tests/kit-browser/proof.py tests/kit-browser/run.py tests/kit-browser/stage.py tests/fixtures/uttara-blocks/road15.preview-legacy.json | tar -xf - -C "$RUNNER_TEMP/uttara91-base"
+          python3 -B -E -s .proof/uttara91/run.py --baseline "$RUNNER_TEMP/uttara91-base" --site "$RUNNER_TEMP/uttara91-site" --chrome /dev/null --driver /dev/null --out "$OUT" --kit off --smoke-import-only | tee "$OUT/import-run.log"
+          python3 -B -E -s .proof/uttara91/control.py "$RUNNER_TEMP/uttara91-base" /dev/null /dev/null "$OUT" --smoke-import-only | tee "$OUT/import-control.log"
+          cp -a "$RUNNER_TEMP/uttara91-base/site/." "$RUNNER_TEMP/uttara91-site/"
+          cp .proof/uttara91/overlay/*.js "$RUNNER_TEMP/uttara91-site/"
+          python3 -B -E -s .proof/uttara91/host_browser.py "$OUT"
+          python3 -B -E -s .proof/uttara91/bootstrap.py "$RUNNER_TEMP/uttara91-input" | tee "$OUT/input.log"
+          cp -a "$RUNNER_TEMP/uttara91-input/framework" "$RUNNER_TEMP/uttara91-site/structure-preview/_framework"
+          CHROME=/opt/google/chrome/chrome
+          DRIVER=/usr/local/share/chromedriver-linux64/chromedriver
+          python3 -B -E -s .proof/uttara91/run.py --baseline "$RUNNER_TEMP/uttara91-base" --site "$RUNNER_TEMP/uttara91-site" --chrome "$CHROME" --driver "$DRIVER" --out "$OUT" --kit off --validate-only | tee "$OUT/identity.log"
+      - name: Require a real composited control and exact Street pairs
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT="$RUNNER_TEMP/uttara91-receipts"
+          CHROME=/opt/google/chrome/chrome
+          DRIVER=/usr/local/share/chromedriver-linux64/chromedriver
+          unset PYTHONOPTIMIZE
+          python3 -B -E -s .proof/uttara91/control.py "$RUNNER_TEMP/uttara91-base" "$CHROME" "$DRIVER" "$OUT" | tee "$OUT/control.log" || exit 1
+          failed=0
+          for kit in off on; do
+            python3 -B -E -s -u .proof/uttara91/run.py --baseline "$RUNNER_TEMP/uttara91-base" --site "$RUNNER_TEMP/uttara91-site" --chrome "$CHROME" --driver "$DRIVER" --out "$OUT/$kit" --kit "$kit" 2>&1 | tee "$OUT/$kit.log" || failed=1
+          done
+          test "$failed" = 0 || exit 1
+          python3 -B -E -s .proof/uttara91/pairs.py "$OUT/off" "$OUT/on" | tee "$OUT/pairs.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: uttara91-street-23499ee6-7b790929-chrome158-packaged-v3-linux64-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/uttara91-receipts/*.log
+            ${{ runner.temp }}/uttara91-receipts/*.json
+            ${{ runner.temp }}/uttara91-receipts/off/*.log
+            ${{ runner.temp }}/uttara91-receipts/off/*.json
+            ${{ runner.temp }}/uttara91-receipts/off/*.png
+            ${{ runner.temp }}/uttara91-receipts/on/*.log
+            ${{ runner.temp }}/uttara91-receipts/on/*.json
+            ${{ runner.temp }}/uttara91-receipts/on/*.png
