@@ -63,8 +63,12 @@ class Browser:
     def request(self, route, payload=None, method=None):
         data = None if payload is None else json.dumps(payload).encode()
         req = urllib.request.Request(self.endpoint + self.sid + route, data, {'Content-Type': 'application/json'}, method=method)
-        with urllib.request.urlopen(req, timeout=45) as response:
-            result = json.load(response)['value']
+        try:
+            with urllib.request.urlopen(req, timeout=45) as response:
+                result = json.load(response)['value']
+        except urllib.error.HTTPError as err:
+            err.add_note(f'ChromeDriver {route} HTTP {err.code}: '+err.read().decode('utf-8','replace'))
+            raise
         if isinstance(result, dict) and 'error' in result:
             raise AssertionError(result)
         return result
@@ -521,6 +525,225 @@ def run(browser, root_url, output):
         assert before['camera']==after['camera'], ('Road 16 camera mismatch',name,before,after)
         assert before['sha256']!=after['sha256'], ('No Road 16 geometry change',name)
     events['road16-matched']=road16
+    def compact_tour_control():
+        return browser.js("""
+            const panel=document.querySelector('#panel'), b=document.querySelector('#road16Street');
+            const r=b.getBoundingClientRect(), p=panel.getBoundingClientRect(), root=document.documentElement;
+            const vw=root.clientWidth, vh=root.clientHeight, viewport=window.visualViewport;
+            const bounds=e=>[e.left,e.top,e.right,e.bottom];
+            const tag=e=>e?{tag:e.tagName,id:e.id,classes:[...e.classList]}:null;
+            const x=(r.left+r.right)/2, y=(r.top+r.bottom)/2, target=document.elementFromPoint(x,y);
+            const top=Math.max(0,p.top), bottom=Math.min(vh,p.bottom);
+            let wheel=null;
+            for(const f of [.5,.25,.75])for(const g of [.8,.65,.35,.2]){
+                const a=p.left+(p.right-p.left)*g, z=top+(bottom-top)*f, e=document.elementFromPoint(a,z);
+                if(!wheel&&top<bottom&&panel.contains(e)&&!e.closest('input,select,textarea,.results')){
+                    wheel={x:a,y:z,deltaY:y-(top+bottom)/2,target:tag(e)};
+                }
+            }
+            return {viewport:[innerWidth,innerHeight,vw,vh,viewport.width,viewport.height,viewport.scale],
+                    panelHidden:panel.hidden,buttonHidden:b.hidden,buttonDisabled:b.disabled,box:bounds(r),panel:bounds(p),
+                    scroll:[panel.scrollTop,panel.scrollHeight,panel.clientHeight],target:tag(target),wheel,
+                    pointer:!b.hidden&&!b.disabled&&b.contains(target)?{x,y}:null,
+                    pose:window.__voxelProof?.snapshot().pose??null};
+        """)
+
+    def road16_street(label=None, compact=None):
+        if not compact:
+            panel(True)
+            browser.click('#road16Street')
+            wait(lambda: browser.snapshot()['pose']['mode']=='street', 'Road 16 Street did not open')
+            lighting('day')
+            time.sleep(.4)
+            return
+        evidence={'requested':compact,'states':[]}
+        path=output/f'road16-control-{label}.json'
+        def inspect(stage):
+            f=compact_tour_control()
+            evidence['states'].append({'stage':stage,**f})
+            path.write_text(json.dumps(evidence,indent=2)+'\n')
+            return f
+        try:
+            inspect('before-viewport-settles')
+            wait(lambda: browser.js('return [innerWidth,innerHeight]')==list(compact), 'Requested compact viewport did not settle',10)
+            panel(True)
+            f=inspect('explore-open')
+            for step in range(6):
+                if f['pointer']:
+                    break
+                wheel=f['wheel']
+                assert wheel and abs(wheel['deltaY'])>1, ('No scrollable user path to Road 16 Street',f)
+                browser.request('/goog/cdp/execute', {'cmd':'Input.dispatchMouseEvent','params':{
+                    'type':'mouseWheel','x':wheel['x'],'y':wheel['y'],'deltaX':0,'deltaY':wheel['deltaY']}})
+                initial=f['scroll'][0]
+                wait(lambda: (q:=compact_tour_control())['pointer'] or q['scroll'][0]!=initial, 'Explore wheel did not scroll to the Road 16 control',3)
+                f=inspect(f'after-wheel-{step+1}')
+            assert f['pointer'], ('Road 16 Street is not user-reachable in the compact viewport',f)
+            browser.js("""
+                const b=document.querySelector('#road16Street');
+                window.__judgeTourHit=null;
+                b.addEventListener('click',e=>{window.__judgeTourHit=e.isTrusted&&b.contains(e.target)},{capture:true,once:true});
+            """)
+            browser.mouse(f['pointer'],'click','left')
+            assert browser.js("""return window.__judgeTourHit===true&&document.querySelector('#panel').hidden
+                &&document.querySelector('#scene').classList.contains('is-road16-street')"""), 'Trusted compact Road 16 click did not open the tour'
+            assert browser.snapshot()['pose']['mode']=='street', 'Compact Road 16 did not enter Street'
+            if browser.snapshot()['pose']['lighting']!='day':
+                lighting('day')
+            assert browser.snapshot()['pose']['lighting']=='day', 'Compact Road 16 did not keep the matched day lighting'
+            time.sleep(.4)
+            inspect('street-open')
+        except Exception as err:
+            evidence['error']={'message':str(err),'notes':getattr(err,'__notes__',[])}
+            path.write_text(json.dumps(evidence,indent=2)+'\n')
+            try:
+                inspect('failure')
+                take(f'road16-control-{label}-failure')
+            except Exception:
+                pass
+            raise
+
+    def hud_frame():
+        return browser.js("""
+            const p=window.__voxelProof, map=document.querySelector('#mini'), tray=document.querySelector('.navtray');
+            const mini=map.parentElement, reset=document.querySelector('#reset');
+            const css=e=>getComputedStyle(e);
+            const box=e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height]};
+            const s=p.snapshot(), world=document.querySelector('#world canvas');
+            const entries=['w167772861','w167772873'].map(id=>{
+                const c=s.cells.find(c=>c.mappedId===id), i=c.frontEdges[0], a=c.corners[i], b=c.corners[(i+1)%4];
+                return [.18,.5].map(t=>{
+                    const where=p.project([a[0]+t*(b[0]-a[0]),1.25,a[1]+t*(b[1]-a[1])]);
+                    const hit=document.elementFromPoint(where.x,where.y);
+                    return {where,hit:hit===world?'world':hit===map?'mini':hit===tray?'navtray':hit?.id??null,
+                            target:hit?{tag:hit.tagName,id:hit.id,classes:[...hit.classList]}:null};
+                });
+            });
+            return {entry:entries[0],left:entries[1],pose:s.pose,map:box(map),reset:box(reset),tray:box(tray),
+                    input:[css(tray).pointerEvents,css(map).pointerEvents,css(reset).pointerEvents],transform:css(mini).transform,
+                    view:box(world),art:map.toDataURL(),north:!!document.querySelector('.mini-card .north')?.getBoundingClientRect().width};
+        """)
+
+    def plant_hud(kind=None):
+        browser.js("""
+            document.getElementById('judge-hud-plant')?.remove();
+            if(arguments[0]){
+                const s=document.createElement('style');s.id='judge-hud-plant';
+                const scope='.is-road16-street #panel[hidden] ~ .navtray';
+                s.textContent=scope+(arguments[0]==='old-dock'?' .mini-card{transform:none!important}':'{pointer-events:auto!important}');
+                document.head.append(s);
+            }
+        """, kind)
+
+    def gate_visible(frame):
+        assert [v['hit'] for v in frame['entry']]==['world','world'], 'Road 16 wide right entry is still covered'
+
+    def reject_covered(frame):
+        try:
+            gate_visible(frame)
+        except AssertionError as e:
+            assert str(e)=='Road 16 wide right entry is still covered'
+        else:
+            raise AssertionError('Planted HUD occlusion escaped the wide visibility gate')
+
+    def frame_summary(frame):
+        return {k:v if k!='art' else hashlib.sha256(v.encode()).hexdigest() for k,v in frame.items()}
+
+    def map_click(frame, *, planted_late_read=False):
+        browser.js("""
+            const m=document.querySelector('#mini'), sample={};
+            const at=e=>{
+                const r=m.getBoundingClientRect();
+                return {normalized:[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height],
+                        client:[e.clientX,e.clientY],rect:[r.left,r.top,r.width,r.height],trusted:e.isTrusted&&e.target===m};
+            };
+            window.__judgeMapHit=sample;
+            m.addEventListener('click',e=>{sample.capture=at(e)},{once:true,capture:true});
+            m.addEventListener('click',e=>{sample.late=at(e)},{once:true});
+        """)
+        browser.click('#mini')
+        sample=browser.js('return window.__judgeMapHit')
+        assert sample.keys()=={'capture','late'}, sample
+        capture,late=sample['capture'],sample['late']
+        hit=capture['normalized']
+        def centered(point):
+            return len(point)==2 and all(abs(v-.5)<.01 for v in point)
+        assert capture['trusted'] and late['trusted'] and capture['client']==late['client'], sample
+        assert capture['rect']==frame['map'] and centered(hit), sample
+        if planted_late_read:
+            assert capture['rect'][1:]==late['rect'][1:] and late['rect'][0]>capture['rect'][0], sample
+            assert not centered(late['normalized']), ('Late layout witness wrongly passed the centered check',sample)
+        else:
+            assert capture==late, sample
+        pose=browser.snapshot()['pose']
+        assert abs(pose['x']-frame['pose']['x'])+abs(pose['north']-frame['pose']['north'])>1, 'Minimap click did not navigate'
+        assert not browser.js("return document.querySelector('#scene').classList.contains('is-road16-street')"), 'Jump did not clear Road 16 dock'
+        return {'hit':hit,'pose':pose},sample
+
+    hud = {}
+    for size in [None,(390,844),(1180,480)]:
+        name='wide' if not size else f'{size[0]}x{size[1]}'
+        if size:
+            browser.request('/goog/cdp/execute',{'cmd':'Emulation.setDeviceMetricsOverride','params':{
+                'width':size[0],'height':size[1],'deviceScaleFactor':1,'mobile':False}})
+        road16_street(name+'-before',size)
+        plant_hud('old-dock')
+        before=hud_frame()
+        draft=census(browser.snapshot())
+        take('road16-hud-'+name+'-before')
+        if not size:
+            assert [v['hit'] for v in before['entry']]==['mini','mini'], 'Planted old dock did not cover its known entry points'
+            reject_covered(before)
+        before_jump,before_click=map_click(before)
+        road16_street(name+'-after',size)
+        plant_hud()
+        after=hud_frame()
+        take('road16-hud-'+name+'-after')
+        diag={'before':frame_summary(before),'after':frame_summary(after)}
+        (output/f'road16-hud-{name}-diagnostic.json').write_text(json.dumps(diag,indent=2)+'\n')
+        assert all(before[k]==after[k] for k in ['pose','view','reset','art','north','tray']), 'Road 16 changed the camera, Reset or navigation artwork'
+        assert before['north'] and before['map'][1:]==after['map'][1:], 'Minimap lost north, changed size or moved vertically'
+        assert all([v['where'] for v in before[k]]==[v['where'] for v in after[k]] for k in ['entry','left']), 'Entry projection moved'
+        if size:
+            assert after['view'][2:]==list(size) and before['map']==after['map'], 'Compact viewport changed its minimap'
+        else:
+            gate_visible(after)
+            assert shots['road16-hud-'+name+'-before']!=shots['road16-hud-'+name+'-after'], 'No rendered change in the wide HUD pair'
+            assert after['input']==['none','auto','auto'], 'Navigation controls lost input or the transparent tray captures input'
+            plant_hud('opaque-tray')
+            masked=hud_frame()
+            diag['plantedTray']=frame_summary(masked)
+            (output/f'road16-hud-{name}-diagnostic.json').write_text(json.dumps(diag,indent=2)+'\n')
+            assert masked['map']==after['map'] and [v['hit'] for v in masked['entry']]==['navtray','navtray'], 'Planted transparent tray did not reproduce the original Chrome blocker'
+            reject_covered(masked)
+            plant_hud()
+            gate_visible(hud_frame())
+            assert [v['hit'] for v in after['left']]==['world','world'], 'Wide minimap covered a left-side entry'
+            assert before['map'][0]>before['view'][2]/2>after['map'][0], 'Wide minimap did not dock left'
+            panel(True)
+            assert hud_frame()['map']==before['map'], 'Minimap overlaid the open Explore panel'
+            panel(False)
+            assert hud_frame()['map']==after['map'], 'Closing Explore did not restore the wide minimap'
+        after_jump,after_click=map_click(after,planted_late_read=not size)
+        assert before_jump==after_jump, ('Minimap click no longer reaches the same target',name,before_jump,after_jump)
+        assert census(browser.snapshot())==draft, 'Minimap or Road 16 tour changed the draft'
+        hud[name]={**diag,'matchedJump':after_jump,'beforeClick':before_click,'afterClick':after_click}
+
+    browser.request('/goog/cdp/execute',{'cmd':'Emulation.clearDeviceMetricsOverride','params':{}})
+    road16_street()
+    gate_visible(hud_frame())
+    for trigger,mode in [('[data-mode=map]','map'),('[data-mode=orbit]','orbit'),('#reset','orbit'),('#painterStreet','street')]:
+        road16_street()
+        if trigger=='#painterStreet':
+            panel(True)
+        browser.click(trigger)
+        assert browser.js("""
+            const q=document.querySelector('#scene'),m=document.querySelector('#mini'),r=m.getBoundingClientRect();
+            return !q.classList.contains('is-road16-street')&&r.left>innerWidth/2
+                &&document.querySelector('[data-mode='+arguments[0]+']').getAttribute('aria-pressed')==='true';
+        """, mode), ('Road 16 minimap remained scoped after leaving tour',trigger)
+    events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'plantedTrayInterceptRejected':True,'plantedLateClickReadRejected':True,
+                              'cleanup':['jump','map','orbit','reset','road6']}
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}
