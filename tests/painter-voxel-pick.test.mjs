@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {makeVoxelPicker} from '../site/painter-voxel-pick.js'
+import {Mesh} from '../site/render-geometry.js'
+import {emitPainterVoxels} from '../site/painter-voxel-mesh.js'
+import {createVoxelPainter} from '../site/painter-voxels.js'
 
 const quad=(id,x=0,z=0)=>({id,corners:[[x,z],[x+2,z],[x+2,z+2],[x,z+2]]})
 const roof=(x,y,z)=>[[x,y,-z],[x+2,y,-z],[x+2,y,-z-2],[x,y,-z-2]]
@@ -144,4 +147,33 @@ test('an untagged surface blocks both background ground and side without inventi
  assert.equal(pick([-5,2,-1],[1,0,0]),null)
  assert.equal(pick([4,8,-1],[0,-1,0]).face,'ground')
  assert.equal(pick([.5,2,-1],[1,0,0]).face,'side')
+})
+
+
+test('two real lower façades erase independently; an exposed support is never an upper-floor target',()=>{
+ const cell={id:'a',blockId:'sector',row:0,col:0,corners:[[0,0],[12,0],[12,12],[0,12]],cornerIds:['a','b','c','d'],centroid:[6,6]}
+ const model=createVoxelPainter([cell],{seed:[0,1,2,3].map(level=>({cellId:'a',level,swatch:'residence'}))})
+ const draw=()=>{
+  const mesh=new Mesh(),{parts,occluders}=emitPainterVoxels(mesh,[cell],model.entries())
+  return makeVoxelPicker(mesh,[...parts,...occluders],[cell],{blockers:true})
+ }
+ const erase=(pick,y,level)=>{
+  const hit=pick([6,y,15],[0,0,-1])
+  assert.equal(hit?.face,'side')
+  const target=model.target(hit,true)
+  assert.deepEqual(target,{cellId:'a',level})
+  assert.ok(model.apply(target,null))
+ }
+ erase(draw(),4.3,1)
+ let pick=draw()
+ const support=pick([10,4.1,-20],[0,0,1])
+ assert.equal(support?.blocked,true,'the visible arcade must not target the floor above it')
+ assert.equal(model.target(support,true),null)
+ erase(pick,1.3,0)
+ pick=draw()
+ assert.equal(pick([6,8.1,15],[0,0,-1])?.level,2)
+ assert.deepEqual(model.entries().map(v=>v.level),[2,3])
+ assert.ok(model.undo())
+ assert.ok(model.undo())
+ assert.deepEqual(model.entries().map(v=>v.level),[0,1,2,3])
 })

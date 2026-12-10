@@ -104,7 +104,7 @@ test('context changes the rendered material and profile, not the input footprint
  assert.ok(pick(p=>p.cellId==='a'&&p.level===0&&p.edge===0).includes(swatch('shutter')))
  assert.ok(pick(p=>p.cellId==='a'&&p.level===1&&p.edge===0).includes(swatch('concrete')))
  assert.ok(pick(p=>p.cellId==='a'&&p.level===1&&p.face==='top').includes(swatch('stone')))
- const over=out.parts.filter(p=>p.cellId==='d'&&p.level===3&&p.face==='side')
+ const over=out.occluders.filter(p=>p.cellId==='d'&&p.level===3&&p.face==='occluder')
  assert.ok(over.some(p=>Array.from({length:p.end-p.start},(_,i)=>coord(out.mesh,p.start+i)[1]).some(y=>y<BASE+3*W-.5)))
  assert.deepEqual([...new Set(out.parts.map(p=>p.cellId))],['a','b','d'])
 })
@@ -214,14 +214,37 @@ test('an exposed apartment return beside a vacant neighboring cell has framed gl
  for(let level=1;level<=2;level++){
   const side=view.parts.find(p=>p.accessory&&p.face==='side'&&p.edge===1&&p.level===level)
   assert.ok(side,'side elevation lost its framed openings')
-  const byMat=name=>Array.from({length:side.end-side.start},(_,i)=>side.start+i)
-   .filter(i=>view.mesh.v[view.mesh.i[i]*11+6]===swatch(name)).map(i=>coord(view.mesh,i))
-  assert.equal(byMat('glass').length,12,'the main window should have two framed panes')
-  const dark=byMat('dark')
-  assert.equal(dark.length,12,'main surround and separate air vent need their own panels')
-  const a=dark.slice(0,6).map(p=>p[1]),b=dark.slice(6).map(p=>p[1])
-  assert.ok(Math.abs(Math.min(...a)-Math.min(...b))>.35,'vent repeats the main window height')
+  const c=cells[0],a=c.corners[1],b=c.corners[2],dx=b[0]-a[0],dz=b[1]-a[1]
+  const along=([x,y,z])=>(dx*(x-a[0])+dz*(z-a[1]))/(dx*dx+dz*dz)
+  const facets=view.parts.filter(p=>p.cellId==='a'&&p.face==='side'&&p.edge===1&&p.level===level)
+  const tint=(u,h)=>{
+   const mats=[]
+   for(const {start,end} of facets)for(let i=start;i<end;i+=3){
+    const p=[i,i+1,i+2].map(j=>{const q=coord(view.mesh,j);return [along(q),q[1]-BASE-level*W]})
+    const side=(a,b)=>(b[0]-a[0])*(h-a[1])-(b[1]-a[1])*(u-a[0])
+    const ends=p.map((a,j)=>side(a,p[(j+1)%3]))
+    if(ends.every(t=>t>1e-9)||ends.every(t=>t< -1e-9))mats.push(view.mesh.v[view.mesh.i[i]*11+6])
+   }
+   return mats
+  }
+  for(const h of [.955,1.05,1.18,1.34,1.62,1.744,1.892,2.05,2.18])for(let i=0;i<79;i++){
+   const u=(i+.341)/79
+   if(u<.13||u>.87)continue
+   assert.equal(tint(u,h).length,1,'return wall has competing surfaces at '+u+','+h)
+  }
   for(const id of Object.values(mat))assert.ok(materialIn(side).has(id))
+  const normal=([x,,z])=>(dz*(x-a[0])-dx*(z-a[1]))/Math.hypot(dx,dz)
+  const jambs=Array.from({length:(side.end-side.start)/3},(_,i)=>side.start+i*3).filter(i=>{
+   if(view.mesh.v[view.mesh.i[i]*11+6]!==mat.stone)return false
+   const p=[i,i+1,i+2].map(j=>normal(coord(view.mesh,j)))
+   return Math.max(...p)-Math.min(...p)>.035
+  })
+  assert.ok(jambs.length>0,'the return is painted on rather than inset with real jambs')
+  const distinct=(u0,u1,h,id)=>{let n=0;for(let i=0;i<50;i++)if(tint(u0+(i+.341)*(u1-u0)/50,h).includes(id))n++;return n}
+  // The vent is higher and far narrower than the two glazing lights.
+  assert.ok(distinct(.2,.8,1.3,mat.glass)>7)
+  assert.ok(distinct(.2,.8,1.3,swatch('dark'))>0)
+  assert.ok(distinct(.2,.8,1.9,swatch('dark'))>3)
  }
  const filled=build([...set,v('b',1)],{facadeStreet:true,bangladesh:true,frontEdges})
  assert.equal(filled.parts.some(p=>p.cellId==='a'&&p.accessory&&p.face==='side'&&p.edge===1&&p.level===1),false)
@@ -241,4 +264,29 @@ test('both shipped Road 6 starter blocks contain actual framed upper returns',()
   p.face==='side'&&p.accessory&&p.level>0&&!cellsById.get(p.cellId).frontEdges.includes(p.edge)
  ).map(p=>cellsById.get(p.cellId).blockId))
  assert.equal(blocks.size,2,'shipped Road 6 geometry never renders upper returns in both blocks')
+})
+
+test('carving several floors runs visible supports to real ground or the occupied roof below',()=>{
+ const top=v('a',3), stack=[v('a',0),v('a',1),v('a',2),top]
+ const span=(entries,opts={})=>{
+  const {mesh,occluders}=build(entries,opts)
+  const capY=(opts.baseY??BASE)+3*W
+  const ranges=occluders.filter(p=>p.cellId==='a'&&p.level===3&&p.face==='occluder').map(p=>
+   Array.from({length:p.end-p.start},(_,i)=>coord(mesh,p.start+i)[1]))
+  return ranges.filter(ys=>ys.some(y=>y<capY-1e-7)).map(ys=>[Math.min(...ys),Math.max(...ys)])
+ }
+ assert.deepEqual(span(stack),[],'continuous occupied floors need no support overlay')
+ for(const entries of [stack.filter(p=>p.level!==2),[stack[0],top],[top]]){
+  const links=span(entries)
+  assert.equal(links.length,1)
+  assert.ok(Math.abs(links[0][1]-(BASE+3*W))<1e-7,'support does not meet underside')
+  const floor=entries.at(-2)?.level
+  if(floor===undefined)assert.ok(links[0][0]<=-.42,'support stops above terrain')
+  else{
+   const roof=BASE+(floor+1)*W
+   assert.ok(links[0][0]<=roof-.57&&links[0][0]>roof-.75,'support does not meet the sloped roof below')
+  }
+ }
+ const raised=span([top],{baseY:1,supportGroundY:.4})
+ assert.equal(raised[0][0],.4,'custom terrain elevation must be explicit and honored')
 })

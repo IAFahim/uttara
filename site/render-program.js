@@ -128,3 +128,8 @@ export async function loadPalette(gl,program,paths){const files=await Promise.al
  const {un}=program,tex=files.map((im,i)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);for(const s of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,s,gl.NEAREST);for(const s of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,s,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,im.data);return t});
  gl.uniform1i(un.Base,0);gl.uniform1i(un.Emit,1);gl.uniform1i(un.Attr,2);gl.uniform2fv(un.Swatches,out);for(const [k,v] of [['Glass','glass'],['Paint','paint'],['Light','light'],['Grille','grille'],['Moss','moss'],['Shutter','shutter']])gl.uniform2fv(un[k],byName[v]);return tex
 }
+
+export function opaqueColorPass(gl){
+ gl.colorMask(true,true,true,true);gl.depthMask(false);gl.disable(gl.POLYGON_OFFSET_FILL)
+ gl.enable(gl.STENCIL_TEST);gl.stencilMask(1);gl.stencilFunc(gl.NOTEQUAL,1,1);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)
+}
