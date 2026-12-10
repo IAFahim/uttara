@@ -11,6 +11,7 @@ if (inputCount is < 1 or > 2)
 try
 {
     var d = JsonSerializer.Deserialize<District>(File.ReadAllBytes(args[0]), json) ?? throw new InvalidDataException("No district");
+    if (snapshotMode) d = DistrictSnapshot.Normalize(d);
     using var rawWorld = snapshotMode ? DistrictSnapshot.Open(d, args[^1]) : null;
     var registry = inputCount == 2 ? JsonSerializer.Deserialize<Registry>(File.ReadAllBytes(args[1]), json) : new Registry(1, d.Frame, [], []);
     if (d.Version != 1 || registry is null || registry.Version != 1 || registry.Frame != d.Frame) throw new InvalidDataException("Incompatible frame or registry");

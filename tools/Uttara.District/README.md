@@ -15,7 +15,8 @@ For a reimport, use the original district CLI with the new source JSON and pass 
 
 The check also exercises the optional `--world <pinned-world.json>` output. This mode
 uses the same solver in one process and returns both the headless proof and
-the district snapshot. It accepts only the pinned raw map and canonical fitted adapter geometry and assignments. The 640-building raw census includes seven footprints outside the fit
+the district snapshot. It accepts only the pinned raw map and canonical fitted adapter geometry and assignments.
+Snapshot coordinates are consumed at the same micrometre precision used by the plan seal. The 640-building raw census includes seven footprints outside the fit
 selector. The snapshot preserves each original footprint and metadata; 538
 buildings remain unchanged and 102 have generated floor stacks. It does not
 estimate new cadastral limits, replace the JavaScript fit adapter, or drive Painter.

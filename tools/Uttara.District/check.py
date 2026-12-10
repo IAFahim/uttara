@@ -152,3 +152,21 @@ variant_world.write_bytes(world_path.read_bytes() + b" ")
 rejects([*snap_cmd[:-1], str(variant_world)], b"raw atlas bytes changed")
 variant_world.unlink()
 print("Complete snapshot: 640 raw buildings, 538 retained and 102 fitted; mismatched map and fit rejected")
+
+jitter = json.loads(original_source)
+corner = "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:8:7"
+occurrences = 0
+for cell in jitter["cells"]:
+    for index, key in enumerate(cell["corners"]):
+        if key == corner:
+            need(cell["points"][index][1] == 262.125, "half-centimetre test point drifted")
+            cell["points"][index][1] = 262.12499951
+            occurrences += 1
+need(occurrences == 4, "half-centimetre test lost a shared corner")
+jitter_path = evidence / "snapshot-same-seal-corner.json"
+jitter_path.write_text(json.dumps(jitter, separators=(",", ":")), encoding="utf-8")
+jittered = subprocess.run([*snap_cmd[:2], str(jitter_path), str(registry), *snap_cmd[3:]],
+                          capture_output=True, timeout=90)
+need(jittered.returncode == 0 and jittered.stdout == packed.stdout,
+     "equal sealed coordinates changed replay or falsely required migration")
+print("Shared half-centimetre corner: same sealed coordinates yield byte-identical snapshot")

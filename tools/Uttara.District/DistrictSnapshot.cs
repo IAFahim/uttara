@@ -10,11 +10,23 @@ static class DistrictSnapshot
     const string WorldSha = "4a8905eb73d510743220a513326040977dbab321e04bd6e67b61910bc7154cdc";
     const string PlanSha = "ddab89e656157b5fd821694d4cc3c0d819e3f01193070984c6b9edf9fbccfadc";
 
-    public static JsonDocument Open(District d, string worldPath)
+    public static District Normalize(District d)
     {
         if (d.Faces is null || d.Masks is null || d.Cells is null ||
             d.Faces.Any(f => f is null) || d.Masks.Any(m => m is null) || d.Cells.Any(c => c is null))
             throw new InvalidDataException("Invalid fitted adapter");
+        return d with
+        {
+            Outline = NormalizeRing(d.Outline),
+            Bounds = d.Bounds?.Select(NormalizePoint).ToArray(),
+            Faces = d.Faces.Select(f => f with { Boundary = NormalizeRing(f.Boundary) }).ToArray(),
+            Masks = d.Masks.Select(m => m with { Points = NormalizeRing(m.Points) ?? throw new InvalidDataException("Missing mask") }).ToArray(),
+            Cells = d.Cells.Select(c => c with { Points = NormalizeRing(c.Points) ?? throw new InvalidDataException("Missing lot") }).ToArray()
+        };
+    }
+
+    public static JsonDocument Open(District d, string worldPath)
+    {
         var seal = PlanSeal(d);
         if (seal != PlanSha)
             throw new InvalidDataException("Pinned canonical fitted adapter geometry or associations changed; seal " + seal);
@@ -70,6 +82,9 @@ static class DistrictSnapshot
     }
 
     static long Microns(double x) => checked((long)Math.Round(x*1_000_000d, MidpointRounding.AwayFromZero));
+    static double NormalizePoint(double x) => Microns(x)/1_000_000d;
+    static double[][]? NormalizeRing(double[][]? r) =>
+        r?.Select(p => (p ?? throw new InvalidDataException("Missing point")).Select(NormalizePoint).ToArray()).ToArray();
     static long[][]? SealRing(double[][]? r) => r?.Select(p => (p ?? throw new InvalidDataException("Missing point")).Select(Microns).ToArray()).ToArray();
     static string PlanSeal(District d)
     {
