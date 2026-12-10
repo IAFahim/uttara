@@ -259,7 +259,12 @@ def run(m, b, url, out, label, brush):
     def state_hash(rows):
         return SHA(json.dumps(sorted((c,l,k) for (c,l),k in rows.items()),separators=(',',':')).encode())
     def persist():
-        return b.js("return Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('uttara.painter')))")
+        raw = b.js("return localStorage.getItem('uttara-painter-sector3-road-frame-v1-ground-v2')")
+        assert isinstance(raw, str), 'The exact wider Painter draft must be persisted before measurement'
+        stored = json.loads(raw)
+        saved = {(x['cellId'],x['level']):x['swatch'] for x in stored['voxels']}
+        assert saved == state(), 'Persisted wider draft does not match rendered census'
+        return raw
     def status():
         return b.js("return document.querySelector('#painterStatus').textContent")
     def snap(stage):
@@ -310,7 +315,8 @@ def run(m, b, url, out, label, brush):
     snap('first-erase')
     if label=='base':
         assert state()=={**blank,(A,1):'residence'},('base unexpectedly prevented the regression',status())
-        assert persist()!=storage and sock()['buildingUploads']>uploads
+        assert persist()!=storage, 'Stock erase must change saved draft bytes'
+        assert sock()['buildingUploads']>uploads, ('Stock erase did not rebuild the displayed mesh',uploads,sock()['buildingUploads'])
     else:
         error="Can't erase: another floor would lose its support"
         assert blocked.startswith(error),blocked
