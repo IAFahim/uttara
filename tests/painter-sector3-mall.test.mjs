@@ -135,3 +135,53 @@ test('the commercial shell and its attached band stay closed across Mall and mix
   closed(scene,scene.parts.filter(r=>r.accessory&&r.edge===face&&(r.cellId===a.id||k===mall&&r.cellId===b.id)))
  }
 })
+
+test('the paired Road 15 mall has one glazed public portal with a graded entry and two smaller tenant bays',()=>{
+ const scene=compile([{cellId:a.id,level:0,swatch:mall},{cellId:b.id,level:0,swatch:mall}],[a,b])
+ const fitouts=scene.parts.filter(r=>r.fitout)
+ assert.deepEqual(fitouts.map(r=>r.fitout).sort(),['portal','tenant'])
+ const [portal,tenant]=['portal','tenant'].map(name=>fitouts.find(r=>r.fitout===name))
+ const cell=r=>r.cellId===a.id?a:b
+ const verts=r=>scene.mesh.i.slice(r.start,r.end).map(i=>{
+  const [x,y,z,,,,mat]=scene.mesh.v.slice(i*11,i*11+7)
+  return [x,y,-z,mat]
+ })
+ const along=(c,[x,,z])=>{
+  const [[l,d],[r,t]]=[c.corners[face],c.corners[(face+1)%4]]
+  return ((x-l)*(r-l)+(z-d)*(t-d))/Math.hypot(r-l,t-d)
+ }
+ const runs=(r,k,y)=>{
+  const points=verts(r),rows=[],mat=swatch(k)
+  for(let i=0;i<points.length;i+=3){
+   const tri=points.slice(i,i+3)
+   if(tri[0][3]!==mat||Math.min(...tri.map(p=>p[1]))>=y||Math.max(...tri.map(p=>p[1]))<=y)continue
+   const cut=[]
+   for(let j=0;j<3;j++){
+    const p=tri[j],q=tri[(j+1)%3]
+    if((p[1]<y)===(q[1]<y))continue
+    const width=along(cell(r),p)+(along(cell(r),q)-along(cell(r),p))*(y-p[1])/(q[1]-p[1])
+    cut.push(width)
+   }
+   if(cut.length===2)rows.push(cut.sort((x,z)=>x-z))
+  }
+  const merged=[]
+  for(const [l,r] of rows.sort((a,b)=>a[0]-b[0])){
+   const last=merged.at(-1)
+   if(last&&l-last[1]<.019)last[1]=Math.max(r,last[1]);else merged.push([l,r])
+  }
+  return merged
+ }
+ const door=runs(portal,'glass',1.21),jambs=runs(portal,'cream',1.21),glazing=runs(tenant,'glass',1.21),shutter=runs(tenant,'shutter',1.21)
+ assert.equal(door.length,4,'one public portal must read as four separately framed dark glass panes')
+ assert.ok(door.at(-1)[1]-door[0][0]>5,'the four panes together are a broad entrance')
+ assert.equal(jambs.length,2,'there must be two thick physical jambs at doorway height')
+ assert.ok(jambs[0][1]<door[0][0]&&jambs[1][0]>door.at(-1)[1])
+ assert.equal(runs(portal,'grille',1.21).length,5,'five visible mullions divide the public glazing')
+ assert.equal(glazing.length,1);assert.equal(shutter.length,1)
+ assert.ok(glazing[0][1]-glazing[0][0]<3.1&&shutter[0][1]-shutter[0][0]<3.1&&shutter[0][0]-glazing[0][1]>.66,'the second lot is two small retail units, not a second portal')
+ const sill=material(verts(portal),'concrete')
+ assert.ok(sill.some(p=>p[1]<.025&&distance(p,cell(portal))<.03),'graded threshold reaches near the front ground')
+ assert.ok(sill.some(p=>p[1]>.23&&distance(p,cell(portal))>.70),'graded threshold meets the recessed sill')
+ assert.ok(new Set(material(verts(tenant),'grille').map(v=>v[1])).size>=18,'shutter needs physical slats, not a color patch')
+ for(const part of fitouts)closed(scene,[part])
+})

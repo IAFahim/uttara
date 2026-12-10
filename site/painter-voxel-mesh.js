@@ -102,8 +102,8 @@ function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingS
    if(reverse)t=divisions[divisions.length-1-j]
    const p=reverse?mix(end,b,t):mix(b,end,t)
    const recessed=right?j===5||j===6:j===1||j===2
-   const entry=entryEdge===i&&['threshold','balcony','sill','window'].includes(slot.name)
-   const recess=entry?.095*Math.min(1,Math.max(0,(Math.min(t,1-t)-.09)/.035)):
+   const entry=entryEdge===i&&['base','threshold','balcony','sill','window'].includes(slot.name)
+   const recess=entry?.148*Math.min(1,Math.max(0,(Math.min(t,1-t)-.07)/.055)):
       depth&&recessed?depth:shops&&doorPoint(j)?slot.recess??0:0
    return point3(mix(p,c.center,connected[i]?0:slot.inset+recess),walk&&j>0&&j+1<divisions.length?slot.y-.31:slot.y)
   })
@@ -197,9 +197,9 @@ function mallElevation(tone,slot,{bay,corner},entry){
  if(corner)return tone
  if(slot.name==='window'){
   if(portal(bay))return entry?'glass':'bluegray'
-  if(bay>=3&&bay<=5)return 'metal'
+  if(bay>=3&&bay<=5)return entry?'dark':'concrete'
  }
- if((slot.name==='threshold'||slot.name==='balcony')&&bay>=2&&bay<=6)return 'stone'
+ if((slot.name==='threshold'||slot.name==='balcony')&&bay>=2&&bay<=6)return entry?'dark':'stone'
  return tone
 }
 
@@ -210,7 +210,7 @@ function emitMallBand(draw,c,edge,y,joint){
   const inward=end?c.corners[(edge+(t===0?3:2))%4]:c.center
   return point3(mix(mix(a,b,t),inward,end&&d===.009?0:d),y+h)
  }
- const range=[joint[0]?0:.09,.125,.875,joint[1]?1:.91],bands=[[2.17,2.23,'gold'],[2.23,2.58,'bluegray']]
+ const range=[joint[0]?0:.09,.125,.875,joint[1]?1:.91],bands=[[2.12,2.19,'dark'],[2.19,2.23,'gold'],[2.23,2.58,'bluegray']]
  for(let i=1;i<range.length;i++){
   const l=range[i-1],r=range[i]
   for(const [lo,hi,mat] of bands){
@@ -218,7 +218,7 @@ function emitMallBand(draw,c,edge,y,joint){
    wall(draw,at(r,lo,.060),at(l,lo,.060),at(l,hi,.060),at(r,hi,.060),'concrete')
   }
   wall(draw,at(l,2.58,.009),at(r,2.58,.009),at(r,2.58,.060),at(l,2.58,.060),'concrete')
-  wall(draw,at(l,2.17,.009),at(l,2.17,.060),at(r,2.17,.060),at(r,2.17,.009),'metal')
+  wall(draw,at(l,2.12,.009),at(l,2.12,.060),at(r,2.12,.060),at(r,2.12,.009),'metal')
  }
  for(const [i,t] of [[0,range[0]],[1,range.at(-1)]]){
   if(joint[i])continue
@@ -227,6 +227,46 @@ function emitMallBand(draw,c,edge,y,joint){
    if(i)rim.reverse()
    wall(draw,...rim,'concrete')
   }
+ }
+}
+
+function emitMallFitout(draw,c,edge,y,entry,join){
+ const a=c.corners[edge],b=c.corners[(edge+1)%4]
+ const at=(t,h,d)=>point3(mix(mix(a,b,t),c.center,d),y+h)
+ const prism=(l,r,bottom,front,back,d,D,mat,top=mat)=>{
+  const rim=(lo,hi)=>[at(l,lo,d),at(r,lo,d),at(r,hi,D),at(l,hi,D)]
+  const low=rim(bottom,bottom),high=rim(front,back)
+  for(let i=0;i<4;i++){const j=(i+1)%4;wall(draw,low[i],low[j],high[j],high[i],mat)}
+  wall(draw,high[0],high[1],high[2],high[3],top)
+  wall(draw,low[3],low[2],low[1],low[0],mat)
+ }
+ const box=(l,r,lo,hi,d,D,mat)=>prism(l,r,lo,hi,hi,d,D,mat)
+ if(entry){
+  const l=.122,r=join?.915:.878,q=l+.039,Q=r-.041
+  prism(q+.01,Q-.01,-.196,-.183,.046,.002,.178,'stone','concrete')
+  box(l,q,.014,2.15,.011,.167,'cream')
+  box(Q,r,.016,2.151,.012,.169,'cream')
+  box(l+.006,r-.005,1.955,2.166,.008,.168,'cream')
+  box(q+.003,Q-.002,.071,1.976,.140,.172,'dark')
+  const panes=[q+.016,.34,.50,.66,Q-.016]
+  for(let i=1;i<panes.length;i++)box(panes[i-1]+.008,panes[i]-.008,.107,1.913,.130,.142,'glass')
+  for(const t of panes)box(t-.005,t+.005,.089,1.936,.117,.136,'grille')
+  box(panes[0]-.009,panes.at(-1)+.008,1.566,1.623,.115,.135,'grille')
+  box(panes[0]-.005,panes.at(-1)+.006,.095,.148,.113,.134,'grille')
+  for(const t of [.483,.517])box(t-.004,t+.004,.869,1.123,.106,.124,'metal')
+  return
+ }
+ for(const [i,l,r] of [[0,join?.066:.123,.438],[1,.562,.891]]){
+  box(l-.012,l+.025,.061,1.998,.002,.033,'concrete')
+  box(r-.025,r+.012,.066,1.997,.003,.034,'concrete')
+  box(l-.009,r+.008,1.822,2.012,.001,.035,'stone')
+  box(l+.021,r-.022,.147,.367,.005,.024,'stone')
+  box(l+.029,r-.029,.373,1.841,.006,.020,i?'shutter':'glass')
+  if(!i){
+   const t=(l+r)*.5
+   box(t-.005,t+.005,.365,1.853,.002,.014,'grille')
+   box(l+.024,r-.023,1.48,1.524,.002,.013,'grille')
+  }else for(let j=0;j<9;j++){const h=.51+j*.139;box(l+.031,r-.031,h,h+.020,.002,.010,'grille')}
  }
 }
 
@@ -420,6 +460,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
      for(const [a,b,c1,d,vent] of openings)returnOpenings(draw,a,b,c1,d,c.center,vent)
     })
     if(mall)append(parts,{...group,face:'side',edge,accessory:true},()=>emitMallBand(draw,c,edge,y,mall.joint))
+    if(mall&&level===0)append(parts,{...group,face:'side',edge,accessory:true,fitout:mall.entry?'portal':'tenant'},()=>
+     emitMallFitout(draw,c,edge,y,mall.entry,mall.joint[mall.entry?1:0]))
     if(decorated&&!local[edge]&&!mall)append(parts,{...group,face:'side',edge,accessory:true},()=>
      emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed:facadeStreet&&level?buildingSeed:seed,facadeStreet}))
    }

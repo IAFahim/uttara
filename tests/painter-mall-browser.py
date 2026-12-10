@@ -18,6 +18,8 @@ PREFIX = 'sector3-road-frame:w24525346:11106946393:266684321:266684321:'
 IDS = [PREFIX + '0:0', PREFIX + '1:0']
 WIDTH, HEIGHT = 1280, 677
 EDIT_CENTER = (1657.77687, 186.70)
+FRONT_EDIT_CENTER = (1649.0, 193.12520)
+FRONT_EDIT_HEADING = 1.4205
 STREET_EYE = (1643.18768, 193.12520)
 FRONT = ((1653.53125, 183.64735), (1653.18774, 193.12520), (1652.84412, 202.60304))
 ANCHORS = [[x, y, n] for (x, n), y in zip(FRONT, [0, 1.65, 3.2])]
@@ -156,6 +158,25 @@ def run(m, b, url, out, label, brush):
         turn_to(.15, False)
         hover_out()
         assert b.js("return !document.querySelector('#painterTools').hidden")
+    def begin_front_edit(expected):
+        nav('orbit')
+        b.click('#reset')
+        nav('edit')
+        panel_close()
+        b.click('#painterMove')
+        assert b.js("return document.querySelector('#painterMove').getAttribute('aria-pressed')") == 'true'
+        mini_jump(FRONT_EDIT_CENTER)
+        assert abs(pose()['distance'] - 310) < .1, pose()
+        for delta in (-465, -465, -465, -405):
+            cdp('Input.dispatchMouseEvent', type='mouseWheel', x=650, y=210, deltaX=0, deltaY=delta)
+        m.wait(lambda: 24.9 < pose()['distance'] < 25.2, 'Facade-facing Edit camera did not zoom to 25 m', 10)
+        shift_to(FRONT_EDIT_CENTER, False)
+        turn_to(FRONT_EDIT_HEADING, False)
+        drag(0, 20, 'left')
+        hover_out()
+        assert b.js("return document.querySelector('[data-mode=edit]').getAttribute('aria-pressed')==='true'"
+                    "&&!document.querySelector('#painterTools').hidden")
+        assert state()==expected, 'Viewing the frontage changed the draft'
     def begin_street():
         nav('orbit')
         b.click('#reset')
@@ -252,7 +273,7 @@ def run(m, b, url, out, label, brush):
         tick()
     def crop_box(mode):
         rr = [point([x,y,n]) for x,n in FRONT for y in [0,3.3]]
-        if mode == 'edit':
+        if mode in ('edit','edit-front'):
             rr += [point([x,y,n]) for c in cells for x,n in c['corners'] for y in [0,3.3]]
         assert all(p and p['depth']>0 for p in rr)
         x = math.floor(min(p['x'] for p in rr)) - 7
@@ -266,6 +287,8 @@ def run(m, b, url, out, label, brush):
             return ui.filter(k=>{const z=k.getBoundingClientRect();return z.width&&z.height&&z.left<r&&z.right>l&&z.top<b&&z.bottom>t}).map(k=>k.id||k.className);
         """, [x,y,right,bottom])
         assert not skip, ('A label or UI would intrude in the no-label crop', mode, skip)
+        if mode == 'edit-front':
+            assert right-x >= 400 and bottom-y >= 175 and bottom < 420, ('Facade framing too small or near tray', x,y,right,bottom)
         return [x,y,right-x,bottom-y]
     def first_front():
         c = cells[0]
@@ -273,6 +296,22 @@ def run(m, b, url, out, label, brush):
         # Interior strips exclude border sharing, second-lot overlap, and edits outside this frontage.
         return [point([a[0]+(z[0]-a[0])*t+.085,y,a[1]+(z[1]-a[1])*t])
                 for t,y in [(0.04,.55),(.96,.55),(.96,2.75),(.04,2.75)]]
+    def visible_front_samples():
+        return b.js("""
+            const p=window.__voxelProof,{cells}=p.snapshot(),canvas=document.querySelector('#world canvas');
+            return arguments[0].map(id=>{
+                const lot=cells.find(c=>c.id===id),[a,b]=[lot.corners[3],lot.corners[0]];
+                let front=0, samples=0;
+                for(const t of [.05,.15,.25,.35,.45,.55,.65,.75,.85,.95])for(const y of [.55,1.35,2.38]){
+                    samples++;
+                    const q=p.project([a[0]+(b[0]-a[0])*t+.085,y,a[1]+(b[1]-a[1])*t]);
+                    if(!q||document.elementFromPoint(q.x,q.y)!==canvas)continue;
+                    const h=p.pick(q.x,q.y);
+                    if(h?.cellId===id&&h.face==='side'&&h.edge===3)front++;
+                }
+                return {id,front,samples};
+            });
+        """, IDS)
     def capture(mode, phase):
         hover_out()
         # Status text is never used in the image witness. Crops are taken unscaled from real compositor pages.
@@ -280,8 +319,12 @@ def run(m, b, url, out, label, brush):
         box = crop_box(mode)
         if mode not in views:
             views[mode] = {'camera':current, 'crop':box}
-            if mode == 'street':
+            if mode in ('street','edit-front'):
                 views[mode]['firstFront'] = first_front()
+            if mode == 'edit-front':
+                front_heights=[point([x,0,n])['y']-point([x,3.2,n])['y'] for x,n in FRONT]
+                assert min(front_heights)>=43, ('The facade is too foreshortened to judge', front_heights)
+                views[mode]['frontHeightsPx'] = front_heights
         else:
             assert views[mode]['camera']==current and views[mode]['crop']==box, (mode,phase,'pose/crop drift',current,views[mode])
         raw = base64.b64decode(cdp('Page.captureScreenshot',format='png',fromSurface=True)['data'], validate=True)
@@ -331,6 +374,7 @@ def run(m, b, url, out, label, brush):
     both={**one,(IDS[1],0):brush}
     edit_frames={}
     street_frames={}
+    front_frames={}
 
     begin_edit()
     # Real attempt to paint a known asphalt point, not a change to data.
@@ -341,13 +385,25 @@ def run(m, b, url, out, label, brush):
     b.mouse(protected, 'click', 'left')
     assert state()==blank
     edit_frames['empty']=capture('edit','empty')
+    begin_front_edit(blank)
+    front_frames['empty']=capture('edit-front','empty')
+    begin_edit()
     trusted_ground(IDS[0],one)
     edit_frames['one']=capture('edit','one')
+    begin_front_edit(one)
+    front_frames['one']=capture('edit-front','one')
     begin_street()
     street_frames['one']=capture('street','one')
     begin_edit()
     trusted_ground(IDS[1],both)
     edit_frames['two']=capture('edit','two')
+    begin_front_edit(both)
+    front_frames['two']=capture('edit-front','two')
+    visible_samples=visible_front_samples()
+    assert len(visible_samples)==2 and all(row['samples']==30 and row['front']>=18 for row in visible_samples), ('The Edit proof did not hit both real street-facing walls',visible_samples)
+    edit_changed=compare_pixels(b,out,front_frames['one'],front_frames['two'],views['edit-front']['firstFront'])
+    if label=='c':
+        assert edit_changed['changed']>=max(20,edit_changed['count']*.005), ('The first Mall did not visibly change in facade-facing Edit',edit_changed)
     begin_street()
     street_frames['two']=capture('street','two')
     changed=compare_pixels(b,out,street_frames['one'],street_frames['two'],views['street']['firstFront'])
@@ -368,10 +424,15 @@ def run(m, b, url, out, label, brush):
     begin_edit()
     replay=capture('edit','reload')
     assert shots[replay+'-unlabelled']==shots[edit_frames['two']+'-unlabelled'], 'Reload changed exact scene pixels'
+    begin_front_edit(both)
+    front_replay=capture('edit-front','reload')
+    assert shots[front_replay+'-unlabelled']==shots[front_frames['two']+'-unlabelled'], 'Reload changed facade-facing Edit pixels'
     assert sock()['cells']==initial['cells'] and all(state().get(k)==v for k,v in blank.items())
     return {'brush':brush,'initialCensus':census0,'gridSha256':SHA(json.dumps(initial['cells'],sort_keys=True).encode()),
             'map':tiles,'pointer':pointer,'protectedAsphalt':protected,'views':views,'shots':shots,
-            'secondClickFirstFrontPixels':changed,'untouchedDraftFloors':len(blank),
+            'secondClickFirstFrontPixels':changed,'editFrontSecondClickFirstFrontPixels':edit_changed,
+            'editFrontVisibleSamples':visible_samples,
+            'untouchedDraftFloors':len(blank),
             'savedCensus':snapshot_origin(),'undoRedoReloadPixelExact':True}
 
 
@@ -407,7 +468,8 @@ def main():
         assert a['initialCensus']==b['initialCensus']==c['initialCensus'], 'Different seed census between browser cases'
         assert a['gridSha256']==b['gridSha256']==c['gridSha256'] and a['savedCensus']==c['savedCensus']
         assert a['shots']['a-edit-empty-unlabelled']==b['shots']['b-edit-empty-unlabelled']==c['shots']['c-edit-empty-unlabelled'], 'Before scenes were not visually identical'
-        for view in ['edit','street']:
+        assert a['shots']['a-edit-front-empty-unlabelled']==b['shots']['b-edit-front-empty-unlabelled']==c['shots']['c-edit-front-empty-unlabelled'], 'Before front Edit scenes were not visually identical'
+        for view in ['edit','edit-front','street']:
             takes={x['shots'][f'{k}-{view}-two-unlabelled'] for k,x in result.items()}
             assert len(takes)==3, f'The unlabeled final {view} captures were not visually distinct'
     bundle={'baseline':BASE,'candidateCheckout':candidate,'mapSHA256':read_map(mounts['candidate']),'verifiedFullComparison':not args.case,'cases':result}
