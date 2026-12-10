@@ -69,8 +69,10 @@ return null;""",B)
  assert read()==[raw,repaired_raw,None] and writes()==[new]
  b.click('#painterUndo');match(newrows);assert read()==[raw,current,None] and writes()==[new]*2
  b.click('#painterRedo');match(repaired);assert read()==[raw,repaired_raw,None] and writes()==[new]*3
- refresh();match(repaired);assert read()==[raw,repaired_raw,None] and writes()==[]
+ assert b.js("return !document.querySelector('#painterTools').hidden")
+ b.request('/execute/async',{'script':'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))','args':[]})
  shot('preview-reconnected')
+ refresh();match(repaired);assert read()==[raw,repaired_raw,None] and writes()==[]
  return {'head':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'chromium':subprocess.check_output([chrome,'--version'],text=True).strip(),'oldRows':510,'afterRows':511,'writesOnUnrelatedClick':[new],'oldBytesUnchanged':True,'wouldFloatOnRealRoofClick':True,'writesOnRefusal':0,'message':message,'hit':hit,'repairClicked':True,'repairHit':ground,'repairedRows':len(repaired)}
 
 with tempfile.TemporaryDirectory(dir=here) as tmp, (here/'driver-preview.log').open('w') as log:
