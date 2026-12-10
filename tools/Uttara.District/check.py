@@ -119,7 +119,8 @@ snapshot = json.loads(packed.stdout)
 need(snapshot["proof"] == result, "snapshot changed the headless solve")
 district_rows = snapshot["snapshot"]["buildings"]
 with world_path.open("rb") as f:
-    raw_buildings = {row["id"]: row for row in json.load(f)["buildings"]}
+    world = json.load(f)
+raw_buildings = {row["id"]: row for row in world["buildings"]}
 need((snapshot["snapshot"]["retained"], snapshot["snapshot"]["fitted"], snapshot["snapshot"]["floors"]) ==
      (538, 102, 508), "snapshot lost or added mapped buildings or floors")
 need(len({row["id"] for row in district_rows}) == len(district_rows) == 640, "incomplete raw census")
@@ -134,6 +135,30 @@ need(flatten == {key: (by_handle[key[0]], *value) for key, value in canonical.it
 outside_fit_selector = {"w1432467034", "w1432585843", "w1432585846", "w1432585876",
                         "w1432949164", "w1450322929", "w351312965"}
 need(outside_fit_selector <= {row["id"] for row in district_rows if row["generated"] is None}, "raw-only footprint dropped")
+context = snapshot["snapshot"].get("context")
+need(context is not None, "missing district feature context")
+context_counts = {"roads": 139, "water": 1, "waterways": 0, "green": 0}
+context_ids = {}
+reference = context["reference"]
+need(reference == {"origin": world["origin"], "metersPerDegree": world["metersPerDegree"],
+                    **{k: world["metadata"][k] for k in ("source", "sourceTimestamp", "projection", "elevation",
+                                                       "attribution", "license", "licenseUrl", "copyrightUrl")}},
+     "missing or changed context source reference")
+for kind, count in context_counts.items():
+    rows = context[kind]
+    source_by_id = {row["id"]: row for row in world[kind]}
+    ids = [r["id"] for r in rows]
+    need(len(ids) == len(set(ids)) == count and ids == sorted(ids), f"wrong context count or order for {kind}")
+    need(all(row["source"] == source_by_id[row["id"]] for row in rows), f"changed source record: {kind}")
+    context_ids[kind] = ids
+need(hashlib.sha256("\n".join(context_ids["roads"]).encode()).hexdigest() ==
+     "50bfb8d5750c70cad73890da32ed1c6292f20159d41b649ff64531e50a14e07e", "intersecting road IDs changed")
+need("w141697308:1551032719:3572364443" in context_ids["roads"], "crossing road missing")
+need("w1061585920:266684839:9753401431" in context_ids["roads"], "point-touch road missing")
+need("w10101976:12852854781:12918041877" not in context_ids["roads"], "bbox-only road leaked")
+need(context_ids["water"] == ["w502051081"], "unexpected water area")
+bridges = [r["source"] for r in context["roads"] if r["source"]["bridge"]]
+need([(r["name"], r["layer"]) for r in bridges] == [("Raj Laxmi Over Bridge, Uttara", 1)], "changed bridge context")
 (evidence / "complete-district.json").write_bytes(packed.stdout)
 
 def rejects(cmd, cause):
@@ -152,6 +177,7 @@ variant_world.write_bytes(world_path.read_bytes() + b" ")
 rejects([*snap_cmd[:-1], str(variant_world)], b"raw atlas bytes changed")
 variant_world.unlink()
 print("Complete snapshot: 640 raw buildings, 538 retained and 102 fitted; mismatched map and fit rejected")
+print("Source context: 139 road segments (including the overbridge), one water area, no waterways or green areas in the frame")
 
 jitter = json.loads(original_source)
 corner = "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:8:7"
@@ -170,3 +196,7 @@ jittered = subprocess.run([*snap_cmd[:2], str(jitter_path), str(registry), *snap
 need(jittered.returncode == 0 and jittered.stdout == packed.stdout,
      "equal sealed coordinates changed replay or falsely required migration")
 print("Shared half-centimetre corner: same sealed coordinates yield byte-identical snapshot")
+
+geometry_check = Path(__file__).with_name("checks") / "ContextChecks.csproj"
+subprocess.run(["dotnet", "run", "--project", str(geometry_check), "-c", "Release", "--no-launch-profile"],
+               check=True, timeout=90)
