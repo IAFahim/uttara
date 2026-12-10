@@ -362,12 +362,15 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
 
 
 
-def run(browser, root_url, output):
+def run(browser, root_url, output, civic_only=False):
     shots = {}
     events = {}
     def take(label, previous=None, selector='#world canvas'):
         wait(lambda: browser.js("const c=document.querySelector(arguments[0]);return c?.width>100 && c.getBoundingClientRect().width>100", selector), 'No visible capture viewport')
-        png = base64.b64decode(browser.request('/screenshot'), validate=True)
+        try:
+            png = base64.b64decode(browser.request('/screenshot'), validate=True)
+        except TimeoutError as error:
+            raise TimeoutError(f'Chrome screenshot timed out: {label}') from error
         assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png)>4000, label
         sha = hashlib.sha256(png).hexdigest()
         if previous is not None:
@@ -454,16 +457,26 @@ def run(browser, root_url, output):
 
     baseline = root_url + '/baseline/site/index.html?voxel-proof=1'
     candidate = root_url + '/site/index.html?voxel-proof=1'
-    browser.request('/url', {'url':root_url + '/main-reference/site/index.html?voxel-proof=1'})
-    wait(startup, 'Current live baseline did not load')
-    panel(True)
-    assert not browser.js("return !!document.querySelector('#lakeWalk')")
-    take('11a-civic-live-baseline')
-    browser.request('/url', {'url':candidate})
-    wait(startup, 'Lake candidate did not load')
-    panel(True)
-    wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
-    take('11b-civic-candidate','11a-civic-live-baseline')
+    head = subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    if civic_only:
+        browser.request('/url', {'url':root_url + '/main-reference/site/index.html?voxel-proof=1'})
+        wait(startup, 'Current live baseline did not load')
+        panel(True)
+        assert not browser.js("return !!document.querySelector('#lakeWalk')")
+        take('11a-civic-live-baseline')
+        browser.request('/url', {'url':candidate})
+        wait(startup, 'Lake candidate did not load')
+        panel(True)
+        wait(lambda: browser.js("return document.querySelector('#lakeWalk')?.getBoundingClientRect().height>0"), 'New lake action is not visible')
+        take('11b-civic-candidate','11a-civic-live-baseline')
+        (output/'civic-reference-receipt.json').write_text(json.dumps({'head':head, 'screenshot_sha256':shots},indent=2)+'\n')
+        full = output/'receipt.json'
+        if full.exists():
+            receipt = json.loads(full.read_text())
+            assert receipt['head']==head
+            receipt['screenshot_sha256'].update(shots)
+            full.write_text(json.dumps(receipt,indent=2)+'\n')
+        return
     reduce_motion(True)
     paired = []
     for name, page in [('before', baseline), ('after', candidate+'&painter-area=sector3-road-frame')]:
@@ -596,6 +609,10 @@ def run(browser, root_url, output):
     assert census(browser.snapshot())==n3, 'Clicking real asphalt edited the city'
     events['08-no-asphalt'] = {'anchor': road['world'], 'count': len(n3)}
     events['ground-intents']=ground_intents(browser,output,take,startup,edit,reduce_motion,n3,road)
+    (output/'ground-receipt.json').write_text(json.dumps({
+        'head':head, 'events':events['ground-intents'],
+        'screenshot_sha256':{name:sha for name,sha in shots.items() if name.startswith('ground-')}
+    },indent=2)+'\n')
     browser.click('#painterArea')
     wait(startup,'Map (auto) could not initialize')
     auto=wait(lambda: browser.js('return window.__voxelProof?.mapAuto()??null'), 'The wider road frame did not open')
@@ -953,14 +970,16 @@ def run(browser, root_url, output):
         """, mode), ('Road 16 minimap remained scoped after leaving tour',trigger)
     events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'plantedTrayInterceptRejected':True,'plantedLateClickReadRejected':True,
                               'cleanup':['jump','map','orbit','reset','road6']}
-    receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
+    receipt = {'baseline_commit': BASELINE, 'head': head,
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}
     (output/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
 
 def main():
     output = Path(sys.argv[1])
-    output.mkdir(parents=True)
+    assert sys.argv[2:] in ([],['--civic-reference'])
+    civic_only = bool(sys.argv[2:])
+    output.mkdir(parents=True, exist_ok=civic_only)
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'baseline',text=True).strip()==BASELINE
     assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT/'main-reference',text=True).strip()=='4ae1042d99fb837abbbd8ddfb613bd34d7981ec1'
     chrome, driver = matching_binaries()
@@ -968,7 +987,7 @@ def main():
     threading.Thread(target=http.serve_forever,daemon=True).start()
     port = free_port()
     driver_url = f'http://127.0.0.1:{port}'
-    with TemporaryDirectory(prefix='uttara-voxel-') as tmp, (output/'driver.log').open('w') as log:
+    with TemporaryDirectory(prefix='uttara-voxel-') as tmp, (output/('driver-civic.log' if civic_only else 'driver.log')).open('w') as log:
         with subprocess.Popen([str(driver),'--port='+str(port),'--allowed-ips=127.0.0.1'],stdout=log,stderr=subprocess.STDOUT) as proc:
             try:
                 remote = Browser(driver_url,'')
@@ -984,7 +1003,7 @@ def main():
                 session=remote.request('/session',{'capabilities':{'alwaysMatch':options}})
                 browser=Browser(driver_url,'/session/'+session['sessionId'])
                 try:
-                    run(browser,f'http://127.0.0.1:{http.server_port}',output)
+                    run(browser,f'http://127.0.0.1:{http.server_port}',output,civic_only)
                 finally:
                     browser.request('',method='DELETE')
             finally:
