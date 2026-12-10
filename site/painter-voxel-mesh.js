@@ -79,7 +79,7 @@ function triangles(mesh){
  }
 }
 
-function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingSeed){
+function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingSeed,entryEdge){
  const connected=c.near.map(flags), cut=c.corners.map((p,i)=>{
   if(connected[i]||connected[(i+3)%4])return [p,p,p]
   const around=knots.get(c.pointIds[i]), count=around.reduce((n,a)=>n+occupied(a),0)
@@ -102,7 +102,9 @@ function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingS
    if(reverse)t=divisions[divisions.length-1-j]
    const p=reverse?mix(end,b,t):mix(b,end,t)
    const recessed=right?j===5||j===6:j===1||j===2
-   const recess=depth&&recessed?depth:shops&&doorPoint(j)?slot.recess??0:0
+   const entry=entryEdge===i&&['threshold','balcony','sill','window'].includes(slot.name)
+   const recess=entry?.095*Math.min(1,Math.max(0,(Math.min(t,1-t)-.09)/.035)):
+      depth&&recessed?depth:shops&&doorPoint(j)?slot.recess??0:0
    return point3(mix(p,c.center,connected[i]?0:slot.inset+recess),walk&&j>0&&j+1<divisions.length?slot.y-.31:slot.y)
   })
   rim.push(...bays)
@@ -163,6 +165,69 @@ function coherentFacade(style,level,slot,tag,seed,kind,above,front,side){
  if(slot.name==='window'&&window)return front&&pocket?'dark':front?'glass':'bluegray'
  if(slot.name==='balcony'&&front&&tag.shops&&pocket)return 'concrete'
  return tone
+}
+
+
+function mallFront(c,level,fronts,kindAt){
+ const principal=lot=>{
+  if(!lot||lot.mappedId)return -1
+  let best=-1,span=0
+  for(const e of [0,1,2,3]){
+   if(!fronts(lot).has(e)||lot.near[e])continue
+   const width=len(lot.corners[e],lot.corners[(e+1)%4])
+   if(width>span){span=width;best=e}
+  }
+  return best
+ }
+ const edge=principal(c)
+ if(edge<0)return null
+ const a=c.corners[edge],b=c.corners[(edge+1)%4]
+ const joint=[0,1].map(side=>{
+  const n=c.near[(edge+(side?1:3))%4]
+  if(kindAt(n,level)!=='mall')return false
+  const e=principal(n)
+  if(e<0||n.pointIds[(e+1-side)%4]!==c.pointIds[(edge+side)%4])return false
+  const p=n.corners[e],q=n.corners[(e+1)%4]
+  return (b[0]-a[0])*(q[0]-p[0])+(b[1]-a[1])*(q[1]-p[1]) >= .985*len(a,b)*len(p,q)
+ })
+ return {edge,joint,entry:level===0&&!joint[0]}
+}
+
+function mallElevation(tone,slot,{bay,corner},entry){
+ if(corner)return tone
+ if(slot.name==='window'){
+  if(portal(bay))return entry?'glass':'bluegray'
+  if(bay>=3&&bay<=5)return 'metal'
+ }
+ if((slot.name==='threshold'||slot.name==='balcony')&&bay>=2&&bay<=6)return 'stone'
+ return tone
+}
+
+function emitMallBand(draw,c,edge,y,joint){
+ const a=c.corners[edge],b=c.corners[(edge+1)%4]
+ const at=(t,h,d)=>{
+  const end=t===0||t===1
+  const inward=end?c.corners[(edge+(t===0?3:2))%4]:c.center
+  return point3(mix(mix(a,b,t),inward,end&&d===.009?0:d),y+h)
+ }
+ const range=[joint[0]?0:.09,.125,.875,joint[1]?1:.91],bands=[[2.17,2.23,'gold'],[2.23,2.58,'bluegray']]
+ for(let i=1;i<range.length;i++){
+  const l=range[i-1],r=range[i]
+  for(const [lo,hi,mat] of bands){
+   wall(draw,at(l,lo,.009),at(r,lo,.009),at(r,hi,.009),at(l,hi,.009),mat)
+   wall(draw,at(r,lo,.060),at(l,lo,.060),at(l,hi,.060),at(r,hi,.060),'concrete')
+  }
+  wall(draw,at(l,2.58,.009),at(r,2.58,.009),at(r,2.58,.060),at(l,2.58,.060),'concrete')
+  wall(draw,at(l,2.17,.009),at(l,2.17,.060),at(r,2.17,.060),at(r,2.17,.009),'metal')
+ }
+ for(const [i,t] of [[0,range[0]],[1,range.at(-1)]]){
+  if(joint[i])continue
+  for(const [lo,hi] of bands){
+   const rim=[at(t,lo,.009),at(t,hi,.009),at(t,hi,.060),at(t,lo,.060)]
+   if(i)rim.reverse()
+   wall(draw,...rim,'concrete')
+  }
+ }
 }
 
 function facade(style,level,slot,tag,shared,seed){
@@ -262,7 +327,16 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
   const levels=stock.get(cell), old=levels.get(e.level)
   if(old===undefined||compare(e.swatch,old)<0)levels.set(e.level,e.swatch)
  }
- const on=(c,l)=>!!c&&stock.get(c)?.has(l)===true
+ const kindAt=(c,l)=>c&&stock.get(c)?.get(l)
+ const on=(c,l)=>!!kindAt(c,l)
+ const frontCache=new Map()
+ const frontsFor=c=>{
+  if(!frontCache.has(c)){
+   const front=typeof frontEdges==='function'?frontEdges(c):(frontEdges?.get?.(c.id)??c.frontEdges)
+   frontCache.set(c,new Set(front??[0,1,2,3].filter(e=>!c.near[e])))
+  }
+  return frontCache.get(c)
+ }
  const draw=triangles(mesh)
  const append=(list,fields,fn)=>{
   const start=mesh.i.length
@@ -273,8 +347,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
  let maxHeight=baseY
  for(const [c,levels] of [...stock].sort(([a],[b])=>compare(a.id,b.id))){
   const detail=allDetail||detailCells?.has(c.id)===true
-  const front=typeof frontEdges==='function'?frontEdges(c):(frontEdges?.get?.(c.id)??c.frontEdges)
-  const fronts=new Set(front??[0,1,2,3].filter(e=>!c.near[e]))
+  const fronts=frontsFor(c)
   for(const [level,kind] of [...levels].sort(([a],[b])=>a-b)){
    const y=baseY+VOXEL_HEIGHT*level, hi=baseY+VOXEL_HEIGHT*(level+1)
    const above=on(c,level+1), below=on(c,level-1)
@@ -297,6 +370,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    const head={y:y+2.57,inset:coherentUpper?.035:.043,name:'head'}
    const parapet=!!detailCells?.has(c.id)&&!above&&!local.some(Boolean)
    const eave={parapet,y:tower&&!parapet?hi-.57:hi,plane:'top',lid:true,inset:above?.035:facadeStreet?.052:.067,name:'eave'}
+   const commercial=motifs&&bangladesh&&kind==='mall'?mallFront(c,level,frontsFor,kindAt):null
    const rows=relief?[
     base,{y:y+.22,inset:.035,name:'base'},
     {y:y+.34,inset:.036,name:'threshold',recess:.115},
@@ -312,7 +386,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    // A plane shared by vertical voxels must be the same shape from either side.
    if(above){rows.at(-1).lid=false;rows.at(-1).inset=.035}
    const surfaceRows=(detail?rows:[rows[0],rows[2],rows[5],rows.at(-1)])
-   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[],facadeStreet,buildingSeed))
+   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[],facadeStreet,buildingSeed,commercial?.entry?commercial.edge:-1))
    const {tags}=rings[0]
    const group={cellId:c.id,level}
    for(let edge=0;edge<4;edge++){
@@ -323,6 +397,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
      const next=(e+(edge===(edgeIndex(c,d)+1)%4?3:1))%4
      return !on(d.near[next],level)
     })
+    const mall=commercial?.edge===edge?commercial:null
     const side=coherentUpper&&!local[edge]&&!fronts.has(edge)?returnElevation(buildingSeed,edge):null
     const openings=side&&decorated?[]:null
     append(parts,{...group,face:'side',edge},()=>{
@@ -334,7 +409,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
        const j=(i+1)%tags.length
        const slot=surfaceRows[k]
        const opening=side&&slot.name==='window'&&!tag.corner&&(tag.bay===side.window||tag.bay===side.vent)
-       const material=opening&&decorated?tone:facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
+       const material=mall?mallElevation(tone,slot,tag,mall.entry):opening&&decorated?tone:facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
         facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed)
        wall(draw,lo[i],lo[j],high[j],high[i],material)
        if(opening&&openings)openings.push([lo[i],lo[j],high[j],high[i],tag.bay===side.vent])
@@ -344,7 +419,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
     if(openings?.length)append(parts,{...group,face:'side',edge,accessory:true},()=>{
      for(const [a,b,c1,d,vent] of openings)returnOpenings(draw,a,b,c1,d,c.center,vent)
     })
-    if(decorated&&!local[edge])append(parts,{...group,face:'side',edge,accessory:true},()=>
+    if(mall)append(parts,{...group,face:'side',edge,accessory:true},()=>emitMallBand(draw,c,edge,y,mall.joint))
+    if(decorated&&!local[edge]&&!mall)append(parts,{...group,face:'side',edge,accessory:true},()=>
      emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed:facadeStreet&&level?buildingSeed:seed,facadeStreet}))
    }
    if(!above)append(parts,{...group,face:'top'},()=>{

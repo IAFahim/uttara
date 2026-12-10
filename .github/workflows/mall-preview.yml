@@ -1,0 +1,36 @@
+name: Uttara Mall visual preflight
+on:
+  push:
+    branches: [100x/uttara-mall-road15]
+    paths: ['site/painter-voxel-mesh.js', 'tests/painter-*-mall.test.mjs', 'tests/painter-mall-browser.py', '.github/workflows/mall-preview.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    if: github.repository == 'IAFahim/uttara' && github.ref == 'refs/heads/100x/uttara-mall-road15'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 426d1150974890065e8070813ed00e2161353089
+          path: mall-baseline
+          persist-credentials: false
+      - name: Verify Road 15 Mall geometry and protected asphalt
+        run: |
+          cmp mall-baseline/site/data/world.json site/data/world.json
+          node --test tests/painter-sector3-mall.test.mjs
+          node tests/painter-roads.test.mjs
+      - name: Capture actual Road 15 Shop and Mall in Chrome
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 tests/painter-mall-browser.py "$RUNNER_TEMP/painter-mall-proof" mall-baseline
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: uttara-road15-mall-preflight
+          path: ${{ runner.temp }}/painter-mall-proof/
+          if-no-files-found: warn
