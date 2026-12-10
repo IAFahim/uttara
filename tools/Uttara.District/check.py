@@ -1,6 +1,7 @@
 import copy
 import json
 import math
+import os
 import random
 import subprocess
 import sys
@@ -20,11 +21,11 @@ def need(ok, message):
         raise AssertionError(message)
 
 
-def run(data, registry=None, *, invalid=False):
+def run(data, registry=None, *, invalid=False, env=None):
     path = evidence / "input.json"
     path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     result = subprocess.run(["dotnet", str(dll), str(path), *([str(registry)] if registry else [])],
-                            capture_output=True, text=True, timeout=90)
+                            capture_output=True, text=True, timeout=90, env=env)
     if invalid:
         need(result.returncode == 2 and "explicitly migrate" in result.stderr, "changed source geometry was accepted")
         return None
@@ -75,6 +76,12 @@ need(summary["digest"] == "afdda74a618ddd3b43b19e4466293b1c2d3b907efcef32416c123
 (evidence / "district-proof.json").write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
 registry = evidence / "district-registry.json"
 registry.write_text(json.dumps(result["registry"]), encoding="utf-8")
+if sys.platform == "linux":
+    for locale in ("C.UTF-8", "sv_SE.UTF-8"):
+        locale_env = dict(os.environ, LANG=locale, LC_ALL=locale, DOTNET_SYSTEM_GLOBALIZATION_INVARIANT="0")
+        migrated = run(source, registry, env=locale_env)
+        need(migrated["registry"] == result["registry"] and picks(migrated) == canonical,
+             "culture changed registry or variant picks")
 
 changed = copy.deepcopy(source)
 rng = random.Random(0xD15)

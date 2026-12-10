@@ -23,7 +23,7 @@ try
             || !c.Handle.StartsWith(c.Face + ":", StringComparison.Ordinal) || c.Corners.Length != 4 || c.Points.Length != 4
             || c.Points.Any(p => p.Length != 2 || p.Any(n => !double.IsFinite(n)))) throw new InvalidDataException("Invalid source lot");
         var cm = c.Points.Select(p => new[] { Cm(p[0]), Cm(p[1]) }).ToArray();
-        var fingerprint = string.Join(";", c.Corners.Zip(cm, (key, p) => $"{key}@{p[0]},{p[1]}"));
+        var fingerprint = string.Join(";", c.Corners.Zip(cm, (key, p) => FormattableString.Invariant($"{key}@{p[0]},{p[1]}")));
         var id = lotKeys.Get(c.Handle, fingerprint);
         count.Candidates++;
         if (c.Blocked) { if (c.Building != null) throw new InvalidDataException("Seed on a retained footprint"); count.RetainedConflict++; continue; }
@@ -40,7 +40,7 @@ try
         var corners = new int[4];
         for (int i = 0; i < 4; i++)
         {
-            var vid = vertexKeys.Get(c.Corners[i], $"{cm[i][0]},{cm[i][1]}");
+            var vid = vertexKeys.Get(c.Corners[i], FormattableString.Invariant($"{cm[i][0]},{cm[i][1]}"));
             corners[i] = vid; vs.TryAdd(vid, new Vertex(vid, cm[i][0], cm[i][1]));
         }
         lots.Add(new Lot(id, corners[0], corners[1], corners[2], corners[3]));
