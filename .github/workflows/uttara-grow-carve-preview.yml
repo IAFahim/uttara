@@ -11,7 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [touch-side, carve]
+        include:
+          - kind: touch-side
+            baseline: 426d1150974890065e8070813ed00e2161353089
+          - kind: carve
+            baseline: 426d1150974890065e8070813ed00e2161353089
+          - kind: draft-kit
+            baseline: 9429d6cff6390ec7b329cb284559a22556bcf143
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -20,13 +26,13 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 426d1150974890065e8070813ed00e2161353089
+          ref: ${{ matrix.baseline }}
           path: touch-baseline
           persist-credentials: false
       - name: Protected asphalt and editor rules
         run: |
           cmp site/data/world.json touch-baseline/site/data/world.json
-          node --test tests/painter-voxel-touch.test.mjs tests/painter-sector3-carve.test.mjs
+          node --test tests/painter-voxel-touch.test.mjs tests/painter-sector3-carve.test.mjs tests/painter-sector3-draft-architecture.test.mjs
           node tests/painter-roads.test.mjs
       - name: Verify real grow or carve inputs in Chrome
         env:

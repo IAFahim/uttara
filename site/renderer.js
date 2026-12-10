@@ -1,3 +1,4 @@
+import {draftKitEnabled} from './painter-draft-architecture.js'
 import {sourceWallBasis} from './architecture-source-walls.js'
 import {riversEdgeBasis} from './architecture-rivers-edge-estimate.js'
 import {gameFootprintFor} from './game-footprints.js'
@@ -73,6 +74,7 @@ export async function createUttaraRenderer(canvas,options){
  const painter=createVoxelPainter(painterCells,{storage:painterCells.length&&(!roadFrameRequested||mapDraft)?storage:undefined,
   storageKey:legacyStorageKey+'-ground-v2',legacyStorageKey,
   seed:mapDraft?seedPlan.entries:undefined,onChange:()=>{painterDirty=true;queueMicrotask(invalidate)}})
+ const draftArchitectural=draftKitEnabled(globalThis.location?.search??'')?(cellId,level,kind)=>!painter.isBaseVoxel(cellId,level,kind):undefined
  const replaced=new Set()
  if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})
  const painterBounds=painterCells.length?[
@@ -150,7 +152,7 @@ export async function createUttaraRenderer(canvas,options){
    compileGround(entries,groundPatches,groundPatch,p=>retire(p.surface))
    if(changed){
     buildingEntries=buildings
-    const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,buildings,{detail:!mapDraft,detailCells:road16Detail,widePalette:mapDraft,facadeStreet}),all=[...parts,...occluders]
+    const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,buildings,{detail:!mapDraft,detailCells:road16Detail,widePalette:mapDraft,facadeStreet,draftArchitectural}),all=[...parts,...occluders]
     picker=makeVoxelPicker(mesh,all,painterCells,{blockers:true});painterSource=mesh;painterRanges=new Map();painterMeshBuilds++
     for(const p of all){if(p.cellId===undefined)continue;const k=voxelKey(p),arr=painterRanges.get(k)||[];arr.push(p);painterRanges.set(k,arr)}
    }

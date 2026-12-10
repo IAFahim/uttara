@@ -1,3 +1,4 @@
+import {draftRecipes,draftReveal,draftMaterial,emitDraftFixture,emitDraftPassage} from './painter-draft-architecture.js'
 import {emitGroundPlace} from './painter-ground.js'
 import {isGroundPlace} from './painter-voxels.js'
 import {hash,swatch,Mesh} from './render-geometry.js'
@@ -79,7 +80,7 @@ function triangles(mesh){
  }
 }
 
-function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingSeed){
+function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingSeed,kit){
  const connected=c.near.map(flags), cut=c.corners.map((p,i)=>{
   if(connected[i]||connected[(i+3)%4])return [p,p,p]
   const around=knots.get(c.pointIds[i]), count=around.reduce((n,a)=>n+occupied(a),0)
@@ -102,7 +103,8 @@ function crown(c,slot,flags,knots,occupied,fronts,walkway,facadeStreet,buildingS
    if(reverse)t=divisions[divisions.length-1-j]
    const p=reverse?mix(end,b,t):mix(b,end,t)
    const recessed=right?j===5||j===6:j===1||j===2
-   const recess=depth&&recessed?depth:shops&&doorPoint(j)?slot.recess??0:0
+   const recipe=kit?.faces[i]
+   const recess=recipe?draftReveal(recipe,slot.name,t):depth&&recessed?depth:shops&&doorPoint(j)?slot.recess??0:0
    return point3(mix(p,c.center,connected[i]?0:slot.inset+recess),walk&&j>0&&j+1<divisions.length?slot.y-.31:slot.y)
   })
   rim.push(...bays)
@@ -247,7 +249,7 @@ export function createGroundPlaceCompiler(cells,baseY=BASE){
  }
 }
 
-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache}={}){
+export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache,draftArchitectural}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
  const {nodes,knots}=topology(cells), stock=new Map(),ground=new Map()
@@ -291,6 +293,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    const tone=colors[style%colors.length]
    const flags=(other,plane)=>on(other,level)||plane==='bottom'&&below&&on(other,level-1)||plane==='top'&&above&&on(other,level+1)
    const current=(other,plane)=>Number(on(other,level))+(plane==='bottom'?Number(on(other,level-1)):plane==='top'?Number(on(other,level+1)):0)
+   const kit=motifs&&bangladesh&&draftArchitectural?.(c.id,level,kind)?draftRecipes(c,kind,level,fronts,on,ground.has(c)):null
    const relief=detail&&level===0&&[...fronts].some(e=>!c.near[e])
    const base={y,plane:'bottom',inset:.035,name:'base'}
    const coherentUpper=facadeStreet&&level>0
@@ -312,7 +315,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    // A plane shared by vertical voxels must be the same shape from either side.
    if(above){rows.at(-1).lid=false;rows.at(-1).inset=.035}
    const surfaceRows=(detail?rows:[rows[0],rows[2],rows[5],rows.at(-1)])
-   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[],facadeStreet,buildingSeed))
+   const rings=surfaceRows.map(row=>crown(c,row,d=>flags(d,row.plane),knots,d=>current(d,row.plane),fronts,motifs&&!above?walkway:[],facadeStreet,buildingSeed,kit))
    const {tags}=rings[0]
    const group={cellId:c.id,level}
    for(let edge=0;edge<4;edge++){
@@ -324,7 +327,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
      return !on(d.near[next],level)
     })
     const side=coherentUpper&&!local[edge]&&!fronts.has(edge)?returnElevation(buildingSeed,edge):null
-    const openings=side&&decorated?[]:null
+    const recipe=kit?.faces[edge]
+    const openings=side&&decorated&&!recipe?[]:null
     append(parts,{...group,face:'side',edge},()=>{
      for(let k=1;k<rings.length;k++){
       const lo=rings[k-1].rim,high=rings[k].rim
@@ -334,8 +338,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
        const j=(i+1)%tags.length
        const slot=surfaceRows[k]
        const opening=side&&slot.name==='window'&&!tag.corner&&(tag.bay===side.window||tag.bay===side.vent)
-       const material=opening&&decorated?tone:facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
-        facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed)
+       const material=(recipe?draftMaterial(recipe,slot.name,tag,tone):null)??(opening&&decorated&&!recipe?tone:facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
+        facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed))
        wall(draw,lo[i],lo[j],high[j],high[i],material)
        if(opening&&openings)openings.push([lo[i],lo[j],high[j],high[i],tag.bay===side.vent])
       }
@@ -344,7 +348,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
     if(openings?.length)append(parts,{...group,face:'side',edge,accessory:true},()=>{
      for(const [a,b,c1,d,vent] of openings)returnOpenings(draw,a,b,c1,d,c.center,vent)
     })
-    if(decorated&&!local[edge])append(parts,{...group,face:'side',edge,accessory:true},()=>
+    if(recipe)append(parts,{...group,face:'side',edge,accessory:true},()=>emitDraftFixture(draw,c,edge,y,recipe))
+    else if(decorated&&!local[edge])append(parts,{...group,face:'side',edge,accessory:true},()=>
      emitBangladeshFrontage(draw,c,edge,level,kind,y,{street:!c.near[edge]&&fronts.has(edge),seed:facadeStreet&&level?buildingSeed:seed,facadeStreet}))
    }
    if(!above)append(parts,{...group,face:'top'},()=>{
@@ -361,7 +366,8 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
    if(!above&&decorated&&![...levels.keys()].some(other=>other>level))
     append(parts,{...group,face:'top',accessory:true},()=>{maxHeight=Math.max(maxHeight,emitBangladeshRoof(draw,c,{seed,kind,hi,tower,baseY:parapet?hi-(motifs?.13:.04):undefined}))})
    if(!below)append(occluders,group,()=>cap(draw,rings[0].rim,point3(c.center,y),'concrete',true))
-   if(motifs&&level>0&&!below){
+   if(kit?.passage!=null)append(parts,{...group,face:'side',edge:kit.passage},()=>emitDraftPassage(draw,c,kit.passage,y))
+   else if(motifs&&level>0&&!below){
     const exposed=[0,1,2,3].filter(i=>!local[i])
     if(exposed.length){
      const edge=exposed[seed%exposed.length]

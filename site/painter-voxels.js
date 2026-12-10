@@ -206,6 +206,7 @@ export function createVoxelPainter(cells, options = {}) {
   revision,
   get,
   entries: () => entries(),
+  isBaseVoxel: (cellId,level,kind) => baseline.get(key(cellId,level))===kind,
   neighbor,
   target(hit,remove = false,brush) {
    if (!hit || !places.has(hit.cellId)) return null
