@@ -162,6 +162,43 @@ export function createVoxelPainter(cells, options = {}) {
   onChange()
   return true
  }
+ function removalStatus(k,state) {
+  const old=state.get(k),level=k%LEVELS
+  if(!old)return 'empty'
+  const upper=level<LEVELS-1&&state.has(k+1)
+  if(isGroundPlace(old)||level===0&&!upper)return 'safe'
+  const building=i=>{const kind=state.get(i);return kind&&!isGroundPlace(kind)}
+  function around(i,visit){
+   const l=i%LEVELS
+   if(l>0&&building(i-1))visit(i-1)
+   for(const c of neighbors[(i-l)/LEVELS]){
+    if(!c)continue
+    const n=places.get(c.id)*LEVELS+l
+    if(building(n))visit(n)
+   }
+   if(l<LEVELS-1&&building(i+1))visit(i+1)
+  }
+  const starts=[],queue=[],seen=new Set([k])
+  const enqueue=i=>{if(!seen.has(i)){seen.add(i);queue.push(i)}}
+  around(k,i=>starts.push(i))
+  if(starts.length<2&&!upper)return 'safe'
+  let anchored=level===0,detached=false
+  for(const start of starts){
+   if(seen.has(start))continue
+   queue.length=0
+   enqueue(start)
+   let grade=false
+   for(let i=0;i<queue.length;i++){
+    const slot=queue[i]
+    if(slot%LEVELS===0)grade=true
+    around(slot,enqueue)
+   }
+   anchored||=grade
+   detached||=!grade
+   if(anchored&&detached)return 'unsupported-span'
+  }
+  return upper&&anchored?'supported-span':'safe'
+ }
  const get = (cell,level) => (draft ?? current).get(key(cell,level)) ?? null
  const neighbor = (cell,edge) => validEdge(edge) ? neighbors[places.get(cell)]?.[edge] ?? null : null
 
@@ -185,11 +222,13 @@ export function createVoxelPainter(cells, options = {}) {
    const cell=neighbor(cellId,edge)
    return cell ? place(cell.id,level) : null
   },
+  removalStatus: target=>removalStatus(target?key(target.cellId,target.level):-1,draft??current),
   apply(target,swatch) {
    if (!target || !(swatch === null || swatch === 'clear' || VOXEL_SWATCHES.includes(swatch))) return false
    const k = key(target.cellId,target.level), state = draft ?? current
    const value = swatch === 'clear' ? null : swatch
    if (k < 0 || value!==null && !fits(state,k,value) || (state.get(k) ?? null) === value) return false
+   if (value===null && removalStatus(k,state)==='unsupported-span') return false
    const next = draft ?? new Map(current)
    if (value === null) next.delete(k); else next.set(k,value)
    if (!draft) return replace(next)

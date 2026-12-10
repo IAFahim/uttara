@@ -5,6 +5,7 @@ import { readOverrides } from './world-contract.js'
 import { makeAudit } from './audit.js'
 import { indexStreetEvidence, describeMappedHeight } from './street-evidence.js'
 import { mountPainterVoxelControls } from './painter-voxel-controls.js'
+import { PAINTER_CENTER } from './painter-grid.js'
 import { lakeWalk } from './civic-lake.js'
 const cityStyle = new URLSearchParams(globalThis.location?.search??'').get('style')!=='reference'
 const $ = (id) => document.getElementById(id)
@@ -21,6 +22,7 @@ const classify = (f) => f.highway ?? f.kind ?? f.class ?? 'road'
 const keyOf = (f) => String(f?.id ?? f?.osmId ?? '')
 const norm = (s) => String(s).toLocaleLowerCase().replace(/[\s\-_]+/g,' ').trim()
 const allModes = () => [...document.querySelectorAll('[data-mode]')]
+const touchPortrait = () => matchMedia('(max-width: 680px) and (orientation: portrait) and (pointer: coarse)').matches
 const modeTips = {orbit:'Drag to orbit · scroll to zoom',street:'Drag to look · WASD to move',map:'Drag to pan · scroll to zoom',edit:'Aim at a side to extend or a roof to stack · right-click to erase'}
 const textureUrls = { base:'./textures/base.png', emission:'./textures/emission.png', attributes:'./textures/attributes.png' }
 const mainCanvas = $('map'), miniCanvas = $('mini')
@@ -134,6 +136,9 @@ function fitPainterEdit(center,block=false){
   const ctl=state.ctl,rect=ctl.canvas.getBoundingClientRect()
   if(rect.width<1||rect.height<1)return
   const aspect=rect.width/rect.height
+  if(ctl.painterScope==='starter'&&touchPortrait()){
+    ctl.focus?.(...(center??PAINTER_CENTER),{distance:Math.max(92,54/Math.max(.4,aspect)),pitch:.84});return
+  }
   ctl.focus?.(...(center??ctl.painterCenter),{distance:block?Math.max(72,90/Math.max(.4,aspect)):Math.max(140,(ctl.painterDistance===148?157:ctl.painterDistance)/Math.max(.3,aspect)),pitch:ctl.painterScope==='starter'?1.06:.88})
 }
 function setMode(mode) {
@@ -151,7 +156,7 @@ function setMode(mode) {
   show($('world'),mode!=='map')
   show($('painterTools'),mode==='edit')
   $('scene').classList.toggle('is-painting',mode==='edit')
-  text('tip',modeTips[mode])
+  text('tip',mode==='edit'&&touchPortrait()?'Tap wall to grow, roof to stack. Use Erase.':modeTips[mode])
   if (mode==='map') {state.ctl?.setPainterEdit?.(false);drawMain()}
   else {
     state.ctl.resize?.()
@@ -168,7 +173,7 @@ function setMode(mode) {
 function mountPainter(){
   const ctl=state.ctl
   if(!ctl?.painterCells.length)return
-  state.painterControls=mountPainterVoxelControls(ctl,{tools:$('painterTools'),reticle:$('painterReticle'),focusBlock:center=>fitPainterEdit(center,true)})
+  state.painterControls=mountPainterVoxelControls(ctl,{tools:$('painterTools'),reticle:$('painterReticle'),focusBlock:center=>fitPainterEdit(center,true),initialBlock:ctl.painterScope==='starter'&&touchPortrait()?0:-1})
   show($('painterStreet'),true)
   $('painterStreet').addEventListener('click',()=>{
     setMode('street');ctl.focus?.(...ctl.painterRoad,{street:true,lookAt:[1878.8,160.3]})

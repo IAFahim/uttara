@@ -3,9 +3,10 @@ import {isGroundPlace} from './painter-voxels.js'
 const labels={residence:'Residence',shop:'Shop',apartment:'Apartment',mall:'Mall',green:'Green',open:'Open Ground'}
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
 const entryKey=({cellId,level})=>JSON.stringify([cellId,level])
+const blockedRemoval="Can't erase: another floor would lose its support"
 const editingText='Arrow keys aim; Enter builds; Delete erases. Shift-drag or middle-drag moves; scroll zooms.'
 
-export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
+export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock,initialBlock=-1}){
   const {canvas,painter:model}=ctl,doc=canvas.ownerDocument,win=doc.defaultView
   const byId=id=>tools.querySelector('#'+id)
   const [status,undo,redo,reset,erase,move,sound,next]=['painterStatus','painterUndo','painterRedo','painterReset','painterErase','painterMove','painterSound','painterNextBlock'].map(byId)
@@ -18,7 +19,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   const centers=[...blocks.values()].map(([x,z,n])=>[x/n,z/n])
   const reduced=win.matchMedia('(prefers-reduced-motion: reduce)')
-  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=-1,previewFrame=null
+  let enabled=false,brush='residence',tool='paint',audio=null,nextTone=0,muted=true,stroke=null,aim=null,hover=null,shown='',block=initialBlock,previewFrame=null
   const mountedLabel=canvas.getAttribute('aria-label')
   function mark(action){
     const count=model.entries().length,save=model.storageStatus()
@@ -66,12 +67,13 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     const id=hit?JSON.stringify([hit.cellId,hit.level,hit.face,hit.edge,target?.cellId,target?.level,remove,brush]):''
     if(id===shown)return
     shown=id
+    const blocked=remove&&target&&model.removalStatus(target)==='unsupported-span'
     tools.dataset.hoverFace=hit?.face??''
     tools.dataset.hoverCell=hit?.cellId??''
-    tools.dataset.previewCell=target?.cellId??''
-    tools.dataset.previewLevel=target?String(target.level):''
-    tools.dataset.previewAction=target?(remove?'remove':'add'):''
-    ctl.setPainterPreview(hit,target,remove,brush)
+    tools.dataset.previewCell=blocked?'':target?.cellId??''
+    tools.dataset.previewLevel=target&&!blocked?String(target.level):''
+    tools.dataset.previewAction=blocked?'blocked':target?(remove?'remove':'add'):''
+    ctl.setPainterPreview(blocked?null:hit,blocked?null:target,remove,brush)
   }
   function cancelPreviewFrame(){
     if(previewFrame!==null){win.cancelAnimationFrame(previewFrame);previewFrame=null}
@@ -88,16 +90,22 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   }
   function edit(pos,remove){
     const hit=pick(pos),target=hit?model.target(hit,remove,brush):null
-    if(!target)return false
+    if(!target)return ''
     const key=entryKey(target)
-    if(stroke&&(stroke.seen.has(key)||remove&&stroke.changed>0||!remove&&stroke.level!==null&&target.level!==stroke.level))return false
+    if(stroke&&(stroke.note===blockedRemoval||stroke.seen.has(key)||remove&&stroke.changed>0||!remove&&stroke.level!==null&&target.level!==stroke.level))return ''
+    const support=remove?model.removalStatus(target):null
+    if(support==='unsupported-span'){
+      if(stroke)stroke.note=blockedRemoval
+      return blockedRemoval
+    }
     const previous=model.get(target.cellId,target.level)
-    if(!model.apply(target,remove?null:brush))return false
-    if(stroke){stroke.seen.add(key);stroke.level??=target.level;stroke.changed++}
+    if(!model.apply(target,remove?null:brush))return ''
+    const note=remove?(support==='supported-span'?'Removed; span stays connected':'Removed'):'Built '+labels[brush]
+    if(stroke){stroke.seen.add(key);stroke.level??=target.level;stroke.changed++;stroke.note=note}
     ctl.redrawPainter()
     if(!reduced.matches&&!isGroundPlace(previous)&&(remove||!isGroundPlace(brush)))ctl.painterAnimate?.(target,remove)
     tone(remove)
-    return true
+    return note
   }
   function pos(e){return {clientX:e.clientX,clientY:e.clientY,altKey:e.altKey}}
   function hideAim(){aim=null;reticle.hidden=true}
@@ -110,7 +118,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
   function finish(commit){
     if(!stroke)return
     const group=stroke;stroke=null
-    if(commit){model.commit();if(group.changed)mark(group.remove?'Removed':'Built '+labels[brush]);else mark('No piece changed')}
+    if(commit){model.commit();mark(group.note??'No piece changed')}
     else{model.cancel();if(group.changed){ctl.clearPainterAnimations?.();ctl.redrawPainter();mark('Stroke canceled')}}
     if(canvas.hasPointerCapture(group.id))canvas.releasePointerCapture(group.id)
   }
@@ -185,7 +193,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
         if(stroke.touch)edit(start,stroke.remove)
       }
       if(stroke.drag&&!stroke.remove)sweep(here)
-      preview(here,stroke.remove)
+      preview(stroke.touch&&!stroke.drag?stroke.origin:here,stroke.remove)
     }else if(!stroke&&!e.buttons&&e.pointerType!=='touch'){
       hover=here;preview(here)
     }else if(!stroke)preview(null)
@@ -194,7 +202,7 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(stroke?.id!==e.pointerId)return
     const here=pos(e)
     if(stroke.drag)sweep(here)
-    else if(stroke.touch)edit(here,stroke.remove)
+    else if(stroke.touch)edit(stroke.origin,stroke.remove)
     finish(true)
     if(e.pointerType==='touch'){cancelPreviewFrame();hover=null;preview(null)}
     else{hover=here;preview(here);afterFrame()}
@@ -224,8 +232,9 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(e.repeat)return
     const remove=tool==='erase'||e.altKey||e.key==='Delete'||e.key==='Backspace'
     const here=keyAim(null,e.altKey,0)
-    if(edit(here,remove)){mark(remove?'Removed':'Built '+labels[brush]);preview(here,remove);afterFrame()}
-    else{mark('Nothing to '+(remove?'erase':'build')+' here');preview(here,remove)}
+    const note=edit(here,remove)
+    mark(note||'Nothing to '+(remove?'erase':'build')+' here');preview(here,remove)
+    if(note&&note!==blockedRemoval)afterFrame()
   })
   win.addEventListener('keydown',e=>{
     if(!enabled||e.defaultPrevented||e.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable=false])'))return

@@ -1,0 +1,41 @@
+name: Uttara grow and carve browser preview
+on:
+  push:
+    branches: [100x/uttara-grow-carve]
+    paths: ['site/**', 'tests/painter-*.mjs', 'tests/painter-*.py', '.github/workflows/uttara-grow-carve-preview.yml']
+permissions:
+  contents: read
+jobs:
+  witness:
+    if: github.repository == 'IAFahim/uttara' && github.ref == 'refs/heads/100x/uttara-grow-carve'
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [touch-side, carve]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 426d1150974890065e8070813ed00e2161353089
+          path: touch-baseline
+          persist-credentials: false
+      - name: Protected asphalt and editor rules
+        run: |
+          cmp site/data/world.json touch-baseline/site/data/world.json
+          node --test tests/painter-voxel-touch.test.mjs tests/painter-sector3-carve.test.mjs
+          node tests/painter-roads.test.mjs
+      - name: Verify real grow or carve inputs in Chrome
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+          WITNESS: ${{ matrix.kind }}
+        run: python3 "tests/painter-${WITNESS}-browser.py" "$RUNNER_TEMP/uttara-grow-carve" touch-baseline
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: uttara-grow-carve-${{ matrix.kind }}
+          path: ${{ runner.temp }}/uttara-grow-carve/
+          if-no-files-found: warn
