@@ -1,0 +1,59 @@
+name: Uttara Blocks .NET
+on:
+  push:
+    branches: [100x/uttara-csharp-core]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/Uttara.Blocks/**'
+      - 'tools/Uttara.Cli/**'
+      - 'tests/Uttara.Blocks.Tests/**'
+      - 'tests/Uttara.Blocks.Solver.Tests/**'
+      - 'tests/uttara-cli-acceptance.py'
+      - 'tests/fixtures/uttara-blocks/**'
+      - '.github/workflows/uttara-blocks-dotnet.yml'
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+jobs:
+  headless:
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [ubuntu-24.04, windows-latest, macos-15]
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise exact topology and deterministic solver
+        run: |
+          dotnet run --project tests/Uttara.Blocks.Tests -c Release
+          dotnet run --project tests/Uttara.Blocks.Solver.Tests -c Release
+      - name: Build and exercise the real-input CLI
+        run: |
+          dotnet build tools/Uttara.Cli -c Release
+          python tests/uttara-cli-acceptance.py tools/Uttara.Cli/bin/Release/net10.0/Uttara.Cli.dll \
+            --real tests/fixtures/uttara-blocks/road15.replay.json \
+            --real-expected tests/fixtures/uttara-blocks/road15.expected.json \
+            --real-solve tests/fixtures/uttara-blocks/road15.solve.input.json \
+            --real-solve-expected tests/fixtures/uttara-blocks/road15.solve.expected.json \
+            --evidence "$RUNNER_TEMP/uttara-blocks-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uttara-blocks-${{ matrix.host }}
+          path: ${{ runner.temp }}/uttara-blocks-evidence
+          if-no-files-found: ignore

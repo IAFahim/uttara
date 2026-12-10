@@ -1,0 +1,56 @@
+{
+  "blocks": [
+    {
+      "lotId": 1,
+      "level": 1,
+      "kind": 20
+    },
+    {
+      "lotId": 2,
+      "level": 1,
+      "kind": 21
+    },
+    {
+      "lotId": 3,
+      "level": 0,
+      "kind": 12
+    },
+    {
+      "lotId": 3,
+      "level": 1,
+      "kind": 22
+    }
+  ],
+  "neighbors": [
+    [
+      1,
+      2,
+      2,
+      0
+    ],
+    [
+      2,
+      2,
+      3,
+      0
+    ]
+  ],
+  "blockedRoadLot": 4,
+  "stepCodes": [
+    "applied",
+    "applied",
+    "applied",
+    "noNeighbor",
+    "wouldFloat",
+    "applied",
+    "applied",
+    "applied",
+    "applied",
+    "applied",
+    "wouldFloat",
+    "wouldFloat",
+    "restricted",
+    "applied",
+    "applied"
+  ]
+}

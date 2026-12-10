@@ -1,0 +1,22 @@
+[
+  {
+    "lotId": 1,
+    "level": 1,
+    "variantId": 1001
+  },
+  {
+    "lotId": 2,
+    "level": 1,
+    "variantId": 1002
+  },
+  {
+    "lotId": 3,
+    "level": 0,
+    "variantId": 1003
+  },
+  {
+    "lotId": 3,
+    "level": 1,
+    "variantId": 1004
+  }
+]
