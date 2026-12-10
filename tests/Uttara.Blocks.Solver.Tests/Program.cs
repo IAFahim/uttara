@@ -64,6 +64,34 @@ Check(Solve(board, modular, 1, out invalid, 0, new Pin(right, 0, 100)) == Unsati
       invalid.Length == 0, "wrong family accepted");
 Check(Solve(board, modular, 1, out invalid, 0) == DecisionLimit && invalid.Length == 0, "decision budget leaked a result");
 
+const int stableSeed = 42;
+var detachedLots = Enumerable.Range(1, 200).Select(i => new Lot(i, 4 * i - 3, 4 * i - 2, 4 * i - 1, 4 * i)).ToArray();
+var detachedVertices = detachedLots.SelectMany(l => new Vertex[]
+{
+    new(l.A, 3 * l.Id, 0), new(l.B, 3 * l.Id + 1, 0),
+    new(l.C, 3 * l.Id + 1, 1), new(l.D, 3 * l.Id, 1)
+});
+var detached = new Board(new Topology(detachedVertices, detachedLots), detachedLots.Select(l => new Block(l.Id, 0, 5)));
+Variant[] detachedPalette = [new(11, 5, 0, 0, 0, 0), new(12, 5, 0, 0, 0, 0), new(13, 5, 0, 0, 0, 0)];
+Check(Solve(detached, detachedPalette, stableSeed, out var all) == Success && all.Length == 200, "stable-choice before solve");
+var retained = all.ToDictionary(p => (p.LotId, p.Level), p => p.VariantId);
+Check(retained.Values.Distinct().Count() == 3, "stable-choice lost variation");
+Check(detached.Carve(1, 0).Applied, "stable-choice removal blocked");
+Check(Solve(detached, detachedPalette, stableSeed, out var remaining) == Success && remaining.Length == 199, "stable-choice after solve");
+int changed = remaining.Count(p => retained[(p.LotId, p.Level)] != p.VariantId);
+Console.WriteLine($"seed {stableSeed}: removed independent lot 1, re-picked {changed}/{remaining.Length} survivors");
+Check(changed == 0, $"unrelated removal re-picked {changed}/{remaining.Length} surviving slots");
+Check(detached.Undo() && Solve(detached, detachedPalette, stableSeed, out var restored) == Success &&
+      Format(restored) == Format(all), "stable-choice undo did not restore exact assignment");
+
+var joined = new Board(strip, [new(left, 0, 40), new(right, 0, 41)]);
+Variant[] joinedPalette = [new(400, 40, 0, 9, 0, 0), new(401, 40, 0, 0, 0, 0), new(410, 41, 0, 9, 0, 0)];
+Check(Solve(joined, joinedPalette, stableSeed, out var joinedBefore) == Success &&
+      Format(joinedBefore) == "12:0=410 51:0=400", "stable-choice connected opening did not match");
+Check(joined.Carve(right, 0).Applied && Solve(joined, joinedPalette, stableSeed, out var joinedAfter) == Success &&
+      Format(joinedAfter) == "51:0=401", "stable-choice connected removal failed to close exposed socket");
+Console.WriteLine("connected edit: surviving slot 51:0 legally changed 400 -> 401 to close its exposed socket");
+
 Vertex[] ringVertices =
 [
     new(1, 0, 0), new(2, 2, 0), new(3, -1, 2), new(4, -1, -2),
