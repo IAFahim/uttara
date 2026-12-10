@@ -194,6 +194,12 @@ function mountPainter(){
     if(asked)query.delete('painter-area');else query.set('painter-area','sector3-road-frame')
     link.href=query.size?'?'+query:'./index.html'
     link.textContent=asked?'Back to two-block draft':'Map (auto) · wider pilot'
+    const structure=$('painterStructure'),structureQuery=new URLSearchParams(location.search)
+    if(structureQuery.has('structure-preview'))structureQuery.delete('structure-preview')
+    else structureQuery.set('structure-preview','1')
+    structure.href='?'+structureQuery
+    structure.textContent=ctl.painter.structurePreview?'Back to normal draft':'Try C# structure preview'
+    show(structure,framed)
     $('scene').classList.toggle('road-framed-painter',framed)
     text('painterAreaLabel',framed?'ROAD-FRAMED PILOT':'SECTOR 3')
     if(framed)text('painterHelp','Teal corners mark editable lots. Stack mapped roofs or grow sideways on joined plots.')

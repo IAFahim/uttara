@@ -212,10 +212,17 @@ jobs:
             node tests/landmarks/block-1-minus3-evidence.mjs
             node tests/mirpur-road5-evidence.mjs
           fi
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Build the opt-in C# structure preview
+        run: |
+          dotnet publish tools/Uttara.StructurePreview -c Release -o "$RUNNER_TEMP/uttara-structure-preview"
       - name: Stage the public site and verify project-relative assets
         run: |
           mkdir -p _pages
           cp -a site/. _pages/
+          cp -a "$RUNNER_TEMP/uttara-structure-preview/wwwroot/_framework" _pages/structure-preview/
           printf '{"source":"%s"}\n' "$GITHUB_SHA" > _pages/build.json
           python3 tools/check-pages-assets.py _pages
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
