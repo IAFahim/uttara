@@ -1,0 +1,212 @@
+{
+  "sourceCommit": "0d31b09a914297088d427edca31e75256808d308",
+  "sourcePaths": {
+    "site/data/world.json": "4a8905eb73d510743220a513326040977dbab321e04bd6e67b61910bc7154cdc",
+    "site/data/street-evidence.json": "8ab5690aefe6dbc8e12bf18cc7e9dda2b930b19c89f5e53507aae232b328ca2c"
+  },
+  "source": "https://download.geofabrik.de/asia/bangladesh/bangladesh-261207.osm.pbf",
+  "sourceTimestamp": "2026-12-07T21:21:35Z",
+  "sourceFileSha256": "bd87f8b23684831e4bd2cf726f0ef548027166a7f51fb1181b97019c7a7c9f1e",
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL 1.0",
+  "licenseUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "copyrightUrl": "https://www.openstreetmap.org/copyright",
+  "frame": "sector3-road-frame:w24525346:11106946393:266684321:266684321",
+  "frameRoadSegments": [
+    "w24525346:11106946393:266684321",
+    "w24565914:11106946393:267099554",
+    "w24565914:267099554:12566993308",
+    "w24565997:12566993308:3789469389",
+    "w24565997:3789469389:3789469390",
+    "w375589831:3789469390:266684321"
+  ],
+  "projection": {
+    "origin": {
+      "lat": 23.863,
+      "lon": 90.37899999999999
+    },
+    "metersPerDegree": {
+      "lon": 101859.2023590619,
+      "lat": 110756.24491389148
+    },
+    "description": "WGS84 local tangent-plane approximation at origin; x east and z north in metres, 0.1 m storage precision, not surveying accuracy."
+  },
+  "conversion": "Keep source CCW corner order. Assign first-seen IDs by exact source corner handle and require equal world decimals at reused handles. Round metres to integer cm, nearest/ties away from zero. Cm is storage granularity, not accuracy.",
+  "lots": [
+    {
+      "lotId": 1,
+      "sourceHandle": "sector3-road-frame:w24525346:11106946393:266684321:266684321:0:0",
+      "sourceFrontEdges": [
+        0,
+        3
+      ],
+      "status": "Unoccupied game-derived buildable quad inside an OSM-road block, not a surveyed parcel or building footprint."
+    },
+    {
+      "lotId": 2,
+      "sourceHandle": "sector3-road-frame:w24525346:11106946393:266684321:266684321:1:0",
+      "sourceFrontEdges": [
+        3
+      ],
+      "status": "Unoccupied game-derived buildable quad inside an OSM-road block, not a surveyed parcel or building footprint."
+    },
+    {
+      "lotId": 3,
+      "sourceHandle": "sector3-road-frame:w24525346:11106946393:266684321:266684321:2:0",
+      "sourceFrontEdges": [
+        3
+      ],
+      "status": "Unoccupied game-derived buildable quad inside an OSM-road block, not a surveyed parcel or building footprint."
+    },
+    {
+      "lotId": 4,
+      "sourceHandle": "synthetic-road15-asphalt-interior-probe",
+      "sourceFrontEdges": [],
+      "status": "Synthetic interior asphalt probe; exclusion from mapped segment, never a buildable/cadastral lot."
+    }
+  ],
+  "originalCorners": [
+    {
+      "id": 1,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:0:0",
+      "sourceMeters": [
+        1653.53125,
+        183.64735412597656
+      ]
+    },
+    {
+      "id": 2,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:0:1",
+      "sourceMeters": [
+        1662.7498779296875,
+        183.98150634765625
+      ]
+    },
+    {
+      "id": 3,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:1:1",
+      "sourceMeters": [
+        1662.4068603515625,
+        193.5837860107422
+      ]
+    },
+    {
+      "id": 4,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:1:0",
+      "sourceMeters": [
+        1653.187744140625,
+        193.1251983642578
+      ]
+    },
+    {
+      "id": 5,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:2:1",
+      "sourceMeters": [
+        1661.9005126953125,
+        202.63880920410156
+      ]
+    },
+    {
+      "id": 6,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:2:0",
+      "sourceMeters": [
+        1652.8441162109375,
+        202.60304260253906
+      ]
+    },
+    {
+      "id": 7,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:3:1",
+      "sourceMeters": [
+        1661.48681640625,
+        212.2889404296875
+      ]
+    },
+    {
+      "id": 8,
+      "sourceKey": "sector3-road-frame:w24525346:11106946393:266684321:266684321:corner:3:0",
+      "sourceMeters": [
+        1652.5006103515625,
+        212.0808868408203
+      ]
+    },
+    {
+      "id": 9,
+      "sourceKey": "synthetic-road15-probe:0",
+      "sourceMeters": [
+        1648,
+        196
+      ]
+    },
+    {
+      "id": 10,
+      "sourceKey": "synthetic-road15-probe:1",
+      "sourceMeters": [
+        1649,
+        196
+      ]
+    },
+    {
+      "id": 11,
+      "sourceKey": "synthetic-road15-probe:2",
+      "sourceMeters": [
+        1649,
+        198
+      ]
+    },
+    {
+      "id": 12,
+      "sourceKey": "synthetic-road15-probe:3",
+      "sourceMeters": [
+        1648,
+        198
+      ]
+    }
+  ],
+  "exactNeighborsLotEdgePairs": [
+    [
+      1,
+      2,
+      2,
+      0
+    ],
+    [
+      2,
+      2,
+      3,
+      0
+    ]
+  ],
+  "protectedRoad": {
+    "id": "w24565914:267099554:12566993308",
+    "osmId": "w24565914",
+    "name": "Road 15",
+    "highway": "residential",
+    "width": 5.5,
+    "widthSource": "class-estimate",
+    "layer": 0,
+    "bridge": false,
+    "startNode": 267099554,
+    "endNode": 12566993308,
+    "pts": [
+      [
+        1647.6,
+        238
+      ],
+      [
+        1648.6,
+        178.9
+      ]
+    ],
+    "widthMeaning": "Mapped centerline; 5.5 m width is the shipped residential class estimate, not a survey.",
+    "proof": "Road probe wholly inside one asphalt triangle from exact shipped mapped road corridor; original guard rejects it.",
+    "geodataUrl": "https://www.openstreetmap.org/way/24565914",
+    "closestQuantizedLotDistancesToThisAsphaltMeters": [
+      2.0800840911550553,
+      1.8903481202250159,
+      1.7107798985942386
+    ],
+    "clearancePolicyMeters": 1.5
+  },
+  "geometryScope": "Topological same-level edge contact and structural path to level 0, not engineering load capacity. No new geometry imported to browser or stored user layout. Kind IDs are illustrative. No live view, façade, metro, or water survey claimed."
+}
