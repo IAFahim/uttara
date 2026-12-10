@@ -14,6 +14,18 @@ from urllib.error import URLError
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = '426d1150974890065e8070813ed00e2161353089'
+INTERACTION_BASE = '9429d6cff6390ec7b329cb284559a22556bcf143'
+REVIEWED_ART = '0d31b09a914297088d427edca31e75256808d308'
+STORE = 'uttara-painter-m2-ground-v2'
+WORLD_BAND = (0,256,390,309)
+ART_AFTER = {
+    'data/city-building-coverage.json': 'b2c0e74c751ff96f3bd47e85c119afbbe7279ef487797b054f5bd87957f695b4',
+    'data/game-building-coverage.json': '31ab0874f2264d2f534d2572b017470622a4cdac34821bb0b62f32613e200f9e',
+    'painter-draft-architecture.js': '48409b7e3f23e2c8fe447d77a602aacc7bd2a2c318e4ebf0934844fe367b327c',
+    'painter-voxel-mesh.js': 'd4c9bd101709284d1d3d01f7ca6f3fd89d5d94ce193a0e29a2cb13c0f815cb2e',
+    'painter-voxels.js': 'f83ae9d62c0af4ebd2edce9aba67dea70298f5aed9d81db105c4ca73a4f660fb',
+    'renderer.js': '432430ace6be496635fde50843c4f340c28e99b2273e0ecec83d827bb2128ae4',
+}
 PREFIX = 'sector3:3570919436:266683337:266683486:3789469388:'
 A, B = PREFIX+'4:2', PREFIX+'3:2'
 EDGE = 0
@@ -31,6 +43,31 @@ class Handler(SimpleHTTPRequestHandler):
 
 def checkout(folder):
     return subprocess.check_output(['git','-C',str(folder),'rev-parse','HEAD'],text=True).strip()
+
+
+def site_manifest(site):
+    files = {}
+    for path in sorted(site.rglob('*')):
+        assert not path.is_symlink(), ('Unexpected mounted symlink', path)
+        if path.is_file():
+            files[path.relative_to(site).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return files
+
+
+def exact_overlay(before, after):
+    changed = {name for name in before.keys() | after.keys() if before.get(name) != after.get(name)}
+    assert changed == ART_AFTER.keys(), ('Unexpected production path change from the trusted interaction checkout', sorted(changed ^ ART_AFTER.keys()))
+    assert {name:after.get(name) for name in changed} == ART_AFTER, 'Unreviewed bytes in the exact opt-in art overlay'
+
+
+def overlay_controls(before, after):
+    exact_overlay(before, after)
+    for candidate in ({**after, 'renderer.js': '0'*64}, {**after, 'unexpected.js': '0'*64}):
+        try:
+            exact_overlay(before, candidate)
+        except AssertionError:
+            continue
+        raise AssertionError('Planted unreviewed source change was accepted')
 
 
 def load_browser():
@@ -68,7 +105,8 @@ def profile(m, server, chrome, driver, output, name, route, touch):
 
 def run(m,b,url,output,name,touch):
     w,h,dpr=(390,844,2) if touch else (1280,677,1)
-    events, hashes={},{}
+    events, hashes, saves, painted={},{},{},{}
+    revised=name!='base-touch'
     def cdp(command,**params):
         return b.request('/goog/cdp/execute',{'cmd':command,'params':params})
     def state():
@@ -76,11 +114,63 @@ def run(m,b,url,output,name,touch):
     def wait_frame():
         m.stable(b)
         b.request('/execute/async',{'script':'const done=arguments[0];requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))','args':[]})
+    def saved_bytes():
+        return b.js('return localStorage.getItem(arguments[0])',STORE)
+    def check_band_points(got):
+        x,y,w,h=WORLD_BAND
+        assert all(x<=p['point'][0]<x+w and y<=p['point'][1]<y+h for p in got), ('Real edit outside the protected portrait world band',got)
+    def world_band(raw, plant):
+        return b.request('/execute/async',{'args':[base64.b64encode(raw).decode(),WORLD_BAND,plant],
+            'script': """
+              const [raw,[x,y,w,h],plant,done]=arguments;
+              (async()=>{
+                const ui=document.querySelectorAll('.identity,.modes,.navtray,#panel,#painterTools,#painterReticle,#selection,footer,#tip,#startup');
+                for(const node of ui){
+                  const r=node.getBoundingClientRect(),s=getComputedStyle(node);
+                  if(s.visibility!=='hidden'&&r.width&&r.height&&r.left<x+w&&r.right>x&&r.top<y+h&&r.bottom>y)
+                    throw Error('Portrait band overlaps UI: '+(node.id||node.className));
+                }
+                const img=new Image();img.src='data:image/png;base64,'+raw;await img.decode();
+                const d=devicePixelRatio;
+                if(d!==2||img.width!==innerWidth*d||img.height!==innerHeight*d)throw Error('Wrong raw portrait screenshot dimensions');
+                const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+                const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+                const sha=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),p=>p.toString(16).padStart(2,'0')).join('');
+                const band=()=>sha(g.getImageData(x*d,y*d,w*d,h*d).data),result={rgba:await band()};
+                if(plant){
+                  const whole=()=>sha(g.getImageData(0,0,c.width,c.height).data);
+                  const flip=(px,py)=>{const v=g.getImageData(px,py,1,1);v.data[0]^=1;g.putImageData(v,px,py)};
+                  const bx=(x+w/2)*d,by=Math.floor((y+h/2)*d);
+                  flip(bx,by);const inside=await band();flip(bx,by);
+                  const r=document.querySelector('.modes [data-mode=edit]').getBoundingClientRect();
+                  const ux=Math.floor((r.left+r.width/2)*d),uy=Math.floor((r.top+r.height/2)*d);
+                  if(uy>=y*d||!r.width||!r.height)throw Error('UI control plant is not above the protected band');
+                  const originalFull=await whole();flip(ux,uy);
+                  result.controls={inside,outside:await band(),outsideFull:await whole(),originalFull};
+                }
+                return result;
+              })().then(done,e=>done({error:String(e)}));
+            """})
     def shot(label):
+        receipt=saved_bytes()
+        if label=='00-empty':
+            assert receipt is None, 'A fresh profile should not contain a seeded draft record'
+        else:
+            assert isinstance(receipt,str), ('Edit was not saved by the real UI',label)
+            stored=json.loads(receipt)
+            assert stored['version']==1 and m.census(stored)==state(), ('Saved draft differs from the displayed edit',label)
+        saves[label]=None if receipt is None else hashlib.sha256(receipt.encode()).hexdigest()
         raw=base64.b64decode(cdp('Page.captureScreenshot',format='png',fromSurface=True)['data'],validate=True)
         assert raw.startswith(b'\x89PNG\r\n\x1a\n') and len(raw)>4000
         (output/f'{name}-{label}.png').write_bytes(raw)
         hashes[label]=hashlib.sha256(raw).hexdigest()
+        if touch:
+            value=world_band(raw,name=='candidate-touch' and label=='01-ground')
+            digest=value.get('rgba','')
+            assert len(digest)==64 and all(c in '0123456789abcdef' for c in digest), (label,value)
+            painted[label]=digest
+            if 'controls' in value:
+                events['portraitPixelPlants']=value['controls']
     def tap(p, between=None):
         if not touch:
             b.mouse(p,'click','left')
@@ -177,15 +267,16 @@ def run(m,b,url,output,name,touch):
             assert first and first['target']==wall and state()==before, ('The touch never expressed wall intent',first)
             touch_event('touchMove',pair['end'])
             held=b.snapshot()['preview']
-            target=roof if name=='base-touch' else wall
+            target=wall if revised else roof
             # Android may filter this tiny CDP move from PointerEvent delivery even though pointerup carries its final point.
             # Always make the actual released edit decisive; independently reject a conflicting preview if one changed.
-            assert held and held['target'] in ([wall,roof] if name=='base-touch' else [wall]) and state()==before, held
+            assert held and held['target'] in ([wall] if revised else [wall,roof]) and state()==before, held
         finally:
             cdp('Input.dispatchTouchEvent',type='touchEnd',touchPoints=[])
         m.wait(lambda:state()==expected,('Subthreshold wall gesture committed the wrong target',pair,target))
         got=b.js('return window.uttaraSideTaps')
         assert [x['type'] for x in got]==['pointerdown','pointerup'] and all(x['trusted'] and x['kind']=='touch' for x in got)
+        check_band_points(got)
         start,end=got
         actual_delta=math.hypot(*(x-y for x,y in zip(start['point'],end['point'])))
         assert 0 < actual_delta <5 and start['hit']['face']=='side' and start['hit']['cellId']==A and start['hit']['edge']==EDGE, (pair,got)
@@ -214,6 +305,7 @@ def run(m,b,url,output,name,touch):
                    and (edge is None or g['hit'].get('edge')==edge) for g in (got if touch else got[:1])), (tag,got)
         wait_frame()
         if touch:
+            check_band_points(got)
             assert not b.snapshot()['preview'], 'Touch release should not leave a stale ghost'
         shot(tag)
         events[tag]={'aim':p,'pointer':got,'previewOnTouchStart':held,'dest':dest,'destLevel':target_level,'startingCount':len(before),'finalCount':len(after)}
@@ -222,6 +314,7 @@ def run(m,b,url,output,name,touch):
     cdp('Emulation.setTouchEmulationEnabled',enabled=touch,maxTouchPoints=5 if touch else 1)
     b.request('/url',{'url':url})
     m.wait(lambda:b.js("return document.querySelector('#startup')?.hidden&&!!window.__voxelProof"),'Starter Painter startup',60)
+    assert b.js("return !new URLSearchParams(location.search).has('kit')"), 'Default compatibility must exercise art off'
     assert b.js("return [innerWidth,innerHeight,devicePixelRatio,matchMedia('(pointer: coarse)').matches]")==[w,h,dpr,touch]
     button('[data-mode=edit]')
     m.wait(lambda:b.js("return document.querySelector('[data-mode=edit]').getAttribute('aria-pressed')==='true'"),'Edit not activated')
@@ -252,8 +345,8 @@ def run(m,b,url,output,name,touch):
     if touch:
         button('[data-painter-brush=residence]')
         act('05-rebuild-for-drift',find(A,'ground'),A,'ground',None,blank,a,A)
-        drift_regression(a,{**a,(A,1):'residence'} if name=='base-touch' else both)
-        if name=='candidate-touch':
+        drift_regression(a,both if revised else {**a,(A,1):'residence'})
+        if revised:
             stacked={**both,(B,1):'residence'}
             opening={k:v for k,v in stacked.items() if k!=(B,0)}
             act('07-stack-grown-neighbor',find(B,'top'),B,'top',None,both,stacked,B,target_level=1)
@@ -276,28 +369,65 @@ def run(m,b,url,output,name,touch):
         button('#painterUndo')
         m.wait(lambda:state()==blank,'Restoring the stock portrait seed failed')
         assert b.snapshot()['cells']==initial['cells']
-    if touch and name=='candidate-touch':
+    if touch and revised:
         button('#painterNextBlock')
         wait_frame()
         east=b.snapshot()['pose']
         assert east['x']-initial['pose']['x']>55 and state()==blank, ('Next block did not switch to the other starter block',east)
         shot('09-next-block')
         events['nextBlock']={'camera':east}
+        before_reload=saved_bytes()
+        assert before_reload is not None
+        b.request('/refresh',{})
+        m.wait(lambda:b.js("return document.querySelector('#startup')?.hidden&&!!window.__voxelProof"),'Restored Painter startup',60)
+        assert saved_bytes()==before_reload and state()==blank and b.snapshot()['cells']==initial['cells'], 'Reload did not preserve exact starter bytes, cells and census'
     return {'touch':touch,'desktopOrAndroidCSSSize':[w,h,dpr],'pose':initial['pose'],'projection':projection,
-            'events':events,'sha256':hashes,'sideAimRadiusCSS':side['radius'],'cellsPreservedExactly':True,'restoredPieceCount':len(blank)}
+            'events':events,'sha256':hashes,'savedSHA256':saves,'worldBandCSS':WORLD_BAND if touch else None,
+            'worldBandRGBA_SHA256':painted,'sideAimRadiusCSS':side['radius'],'cellsPreservedExactly':True,'restoredPieceCount':len(blank)}
+
+
+def exact_portrait(trusted, current):
+    assert trusted['sha256']['00-empty']==current['sha256']['00-empty'], 'The exact full default portrait seed frame changed'
+    for field in ('pose','projection','worldBandCSS','worldBandRGBA_SHA256','savedSHA256','sideAimRadiusCSS'):
+        assert trusted[field]==current[field], ('The default kit changed trusted portrait output',field)
+
+
+def portrait_pixel_controls(trusted, current):
+    stage='01-ground'
+    tests=current['events']['portraitPixelPlants']
+    assert tests['outsideFull']!=tests['originalFull'], 'The out-of-band UI plant did not change the full image'
+    def with_plant(band):
+        return {**current,'worldBandRGBA_SHA256':{**current['worldBandRGBA_SHA256'],stage:band}}
+    try:
+        exact_portrait(trusted,with_plant(tests['inside']))
+    except AssertionError as e:
+        assert e.args[0][-1]=='worldBandRGBA_SHA256', e
+    else:
+        raise AssertionError('A changed world pixel was accepted')
+    exact_portrait(trusted,with_plant(tests['outside']))
 
 
 def main():
     args=argparse.ArgumentParser()
     args.add_argument('output',type=Path)
     args.add_argument('baseline',type=Path)
+    args.add_argument('--interaction-baseline',type=Path,required=True)
+    args.add_argument('--source-only',action='store_true')
     args=args.parse_args()
-    assert checkout(args.baseline)==BASE, 'Wrong exact published baseline'
+    for path,expected in ((args.baseline,BASE),(args.interaction_baseline,INTERACTION_BASE)):
+        assert checkout(path)==expected, ('Wrong exact baseline',expected)
+        subprocess.run(['git','-C',str(path),'diff','--exit-code','HEAD','--','site'],check=True)
+        assert not subprocess.check_output(['git','-C',str(path),'ls-files','--others','--','site']), 'Extra files in trusted baseline'
     candidate=checkout(ROOT)
-    mount={'base':args.baseline.resolve()/'site','candidate':ROOT/'site'}
+    mount={'base':args.baseline.resolve()/'site','interaction':args.interaction_baseline.resolve()/'site','candidate':ROOT/'site'}
+    stock,interaction,integrated=(site_manifest(mount[k]) for k in ('base','interaction','candidate'))
     data=('data/world.json','painter-grid.js','painter-voxel-mesh.js','painter-voxel-pick.js','renderer.js')
-    hashes={p:hashlib.sha256((mount['base']/p).read_bytes()).hexdigest() for p in data}
-    assert all(hashlib.sha256((mount['candidate']/p).read_bytes()).hexdigest()==v for p,v in hashes.items()), 'Map/renderer source files changed outside the integrated touch/carve scope'
+    hashes={name:stock[name] for name in data}
+    assert {name:interaction[name] for name in data}==hashes, 'Previously approved interaction changed protected stock sources'
+    overlay_controls(interaction,integrated)
+    print('Exact opt-in overlay and both planted source negatives verified',flush=True)
+    if args.source_only:
+        return
     args.output.mkdir(parents=True,exist_ok=True)
     m=load_browser()
     chrome,driver=m.matching_binaries()
@@ -307,17 +437,22 @@ def main():
         try:
             root=f'http://127.0.0.1:{http.server_port}'
             records={}
-            for site in ('base','candidate'):
-                for phone in (False,True):
-                    name=site+('-touch' if phone else '-desktop')
-                    records[name]=profile(m,root,chrome,driver,args.output,name,site,phone)
-                    (args.output/f'{name}-receipt.json').write_text(json.dumps(records[name],indent=2)+'\n')
+            for site,phone in (('base',False),('base',True),('interaction',True),('candidate',False),('candidate',True)):
+                name=site+('-touch' if phone else '-desktop')
+                records[name]=profile(m,root,chrome,driver,args.output,name,site,phone)
+                (args.output/f'{name}-receipt.json').write_text(json.dumps(records[name],indent=2)+'\n')
         finally:
             http.shutdown()
     old,new=records['base-desktop'],records['candidate-desktop']
     assert old['pose']==new['pose'] and old['projection']==new['projection'] and old['sha256']['00-empty']==new['sha256']['00-empty'], 'Desktop camera/default frame drift'
     old,new=records['base-touch'],records['candidate-touch']
-    (args.output/'touch-side-receipt.json').write_text(json.dumps({'base':BASE,'head':candidate,'sameFiles':hashes,'records':records},indent=2)+'\n')
+    trusted=records['interaction-touch']
+    exact_portrait(trusted,new)
+    portrait_pixel_controls(trusted,new)
+    receipt={'base':BASE,'head':candidate,'interactionReference':INTERACTION_BASE,'reviewedArt':REVIEWED_ART,
+             'stockInteractionFiles':hashes,'reviewedOverlayAfterSha256':ART_AFTER,
+             'defaultPortraitWorldAndSaveBytesMatch':True,'records':records}
+    (args.output/'touch-side-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
     assert old['sideAimRadiusCSS']<=2, ('The exact live build did not reproduce the tiny touch target',old['sideAimRadiusCSS'])
     assert new['sideAimRadiusCSS']>=7, ('Portrait still lacks a practical wall hit, even if a perfect tap succeeds',new['sideAimRadiusCSS'])
     assert 'Tap wall' in new['projection']['hint'], 'Mobile help did not expose wall growth and Erase'

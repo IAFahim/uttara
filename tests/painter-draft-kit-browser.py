@@ -23,9 +23,24 @@ STREET_EYE = (1642.5, 197.8)
 LIGHTS = {'day': 'Day', 'night': 'Night'}
 
 
+def verify_desktop_edit(events, aim, before, expected):
+    trace = [{k:v for k,v in e.items() if k != 'voxels'} for e in events]
+    assert [e['type'] for e in events] == ['pointerdown', 'pointerup'], trace
+    down, up = events
+    assert all(e['trusted'] and e['canvas'] and e['pointer']=='mouse' and e['primary'] and e['button']==0
+               and (e['x'],e['y'])==(aim['x'],aim['y']) for e in events), trace
+    assert type(down['id']) is int and down['id'] == up['id'] and (down['buttons'],up['buttons']) == (1,0), trace
+    # The Painter applies desktop edits on pointerdown. On pointerup the same ray may hit the new mesh.
+    assert down['hit'] == aim['hit'], ('pointerdown did not hit the expected surface', aim['hit'], down['hit'])
+    for e, rows in zip(events, (before, expected)):
+        actual = {(c,l):k for c,l,k in e['voxels']}
+        assert len(actual) == len(e['voxels']) and actual == rows, (e['type'], sorted(actual.items() ^ rows.items()))
+
+
 class Journey:
-    def __init__(self, m, helpers, b, origin, out):
+    def __init__(self, m, helpers, b, origin, out, plant_wrong_target=False):
         self.m, self.b, self.origin, self.out = m, b, origin, out
+        self.plant_wrong_target = plant_wrong_target
         self.sha = helpers.SHA
         self.receipt = {'pointers': [], 'views': {}, 'frames': {}, 'drafts': {}}
         self.cdp('Emulation.setDeviceMetricsOverride', width=WIDTH, height=HEIGHT, deviceScaleFactor=1, mobile=False)
@@ -213,18 +228,23 @@ class Journey:
             assert self.b.js("return document.querySelector('#painterErase').getAttribute('aria-pressed')") == 'true'
         p = self.hit(source,face,level,{'neighborId':neighbor} if neighbor else None)
         self.b.js("""
-            const d=document.querySelector('#world canvas');window.uttaraArtInput=[];
-            for(const type of ['pointerdown','pointerup'])d.addEventListener(type,e=>{
-                window.uttaraArtInput.push({type,trusted:e.isTrusted,pointer:e.pointerType,x:e.clientX,y:e.clientY,button:e.button,
-                    hit:window.__voxelProof.pick(e.clientX,e.clientY),canvas:e.target===d});
-            },{capture:true,once:true});
+            const d=document.querySelector('#world canvas'), proof=window.__voxelProof, trace=[], capture=new AbortController();
+            window.uttaraArtInput=trace;
+            window.uttaraArtStopInput=()=>capture.abort();
+            for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])d.addEventListener(type,e=>{
+                if(type==='pointermove'&&!trace.length)return;
+                const hit=proof.pick(e.clientX,e.clientY), s=proof.snapshot();
+                trace.push({type,trusted:e.isTrusted,pointer:e.pointerType,id:e.pointerId,primary:e.isPrimary,
+                    x:e.clientX,y:e.clientY,button:e.button,buttons:e.buttons,canvas:e.target===d,
+                    hit,meshBuilds:s.meshBuilds,voxels:s.voxels.map(v=>[v.cellId,v.level,v.swatch])});
+            },{capture:true,signal:capture.signal});
         """)
-        self.b.mouse(p,'click','left')
+        try:
+            self.b.mouse(p,'click','left')
+        finally:
+            self.b.js('window.uttaraArtStopInput()')
         self.tick()
         events = self.b.js('return window.uttaraArtInput')
-        assert [e['type'] for e in events] == ['pointerdown','pointerup'], events
-        for e in events:
-            assert e['trusted'] and e['canvas'] and e['pointer']=='mouse' and e['button']==0 and e['hit']==p['hit'], events
         expected = before.copy()
         if brush:
             assert target not in before
@@ -232,10 +252,19 @@ class Journey:
         else:
             assert target in before
             del expected[target]
+        aim = p
+        if self.plant_wrong_target and not self.receipt['pointers']:
+            aim = {**p, 'hit': {**p['hit'], 'cellId': C if source != C else A}}
+        verify_desktop_edit(events, aim, before, expected)
+        builds = self.b.snapshot()['meshBuilds']
+        assert builds > events[0]['meshBuilds'], ('Expected an updated Painter mesh after the edit', builds, events[0]['meshBuilds'])
+        for e in events:
+            e['pieceCount'] = len(e.pop('voxels'))
         raw = self.persisted(expected)
         status = self.b.js("return document.querySelector('#painterStatus').textContent")
         self.receipt['pointers'].append({'stage':name,'source':[source,face,level],'target':target,'brush':brush,
-                                        'events':events,'saveSHA256':self.sha(raw.encode()),'status':status})
+                                        'events':events,'consumedEvent':'pointerdown','finalMeshBuilds':builds,
+                                        'saveSHA256':self.sha(raw.encode()),'status':status})
         return expected, raw, status
 
     def world_front(self, cell, t, y, inset=0):
@@ -308,6 +337,11 @@ class Journey:
         return [{'point':p,'hit':self.b.pick(p)} for p in points]
 
     def run(self, helpers):
+        if self.plant_wrong_target:
+            self.load('stock')
+            self.edit(False)
+            self.edit_step('old-shop-ground',A,'ground',0,(A,0),'shop')
+            raise AssertionError('The wrong-target plant reached the end of a trusted edit')
         # Empty preview exercises the opt-in without changing even one mapped/seed floor.
         self.load('on')
         blank = self.state()
@@ -392,6 +426,7 @@ def main():
     p.add_argument('output',type=Path)
     p.add_argument('baseline',type=Path,help=f'Git checkout of {BASE}; must not contain the preview')
     p.add_argument('--preview',type=Path,default=ROOT,help='Preview checkout (defaults to this script’s repository)')
+    p.add_argument('--plant-wrong-target',action='store_true',help='Reject the first real mouse edit against a wrong expected cell')
     args = p.parse_args()
     baseline, preview, out = args.baseline.resolve(),args.preview.resolve(),args.output.resolve()
     out.mkdir(parents=True,exist_ok=True)
@@ -438,7 +473,7 @@ def main():
                          '--enable-unsafe-swiftshader','--window-size=2048,820',f'--user-data-dir={profile}']}
                     s=remote.request('/session',{'capabilities':{'alwaysMatch':{'browserName':'chrome','goog:chromeOptions':opts}}})
                     b=m.Browser(endpoint,'/session/'+s['sessionId'])
-                    journey=Journey(m,helpers,b,origin,out)
+                    journey=Journey(m,helpers,b,origin,out,args.plant_wrong_target)
                     preview_head = subprocess.run(['git','-C',str(preview),'rev-parse','--verify','HEAD'],
                                                   capture_output=True,text=True,check=False)
                     journey.receipt.update({'previousInteractionHead':BASE,'previewHead':preview_head.stdout.strip() or None,

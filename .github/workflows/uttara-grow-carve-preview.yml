@@ -14,12 +14,18 @@ jobs:
         include:
           - kind: touch-side
             baseline: 426d1150974890065e8070813ed00e2161353089
+            timeout: 15
           - kind: carve
             baseline: 426d1150974890065e8070813ed00e2161353089
+            timeout: 15
           - kind: draft-kit
             baseline: 9429d6cff6390ec7b329cb284559a22556bcf143
+            timeout: 25
+          - kind: draft-kit-wrong-target
+            baseline: 9429d6cff6390ec7b329cb284559a22556bcf143
+            timeout: 15
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.timeout }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,6 +34,12 @@ jobs:
         with:
           ref: ${{ matrix.baseline }}
           path: touch-baseline
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.kind == 'touch-side'
+        with:
+          ref: 9429d6cff6390ec7b329cb284559a22556bcf143
+          path: interaction-baseline
           persist-credentials: false
       - name: Protected asphalt and editor rules
         run: |
@@ -38,7 +50,24 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: '1'
           WITNESS: ${{ matrix.kind }}
-        run: python3 "tests/painter-${WITNESS}-browser.py" "$RUNNER_TEMP/uttara-grow-carve" touch-baseline
+        run: |
+          if [ "$WITNESS" = draft-kit-wrong-target ]; then
+            out="$RUNNER_TEMP/uttara-grow-carve"
+            mkdir -p "$out"
+            result=0
+            python3 tests/painter-draft-kit-browser.py "$out" touch-baseline --plant-wrong-target >"$out/wrong-target.log" 2>&1 || result=$?
+            if [ "$result" -ne 1 ]; then
+              cat "$out/wrong-target.log"
+              echo "Expected draft-kit wrong-target plant to fail on the first trusted edit" >&2
+              exit 1
+            fi
+            grep -F "AssertionError: ('pointerdown did not hit the expected surface'," "$out/wrong-target.log"
+            test -s "$out/draft-kit-browser-receipt.json"
+            exit 0
+          fi
+          args=()
+          if [ "$WITNESS" = touch-side ]; then args=(--interaction-baseline interaction-baseline); fi
+          python3 "tests/painter-${WITNESS}-browser.py" "$RUNNER_TEMP/uttara-grow-carve" touch-baseline "${args[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
