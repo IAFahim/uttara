@@ -530,7 +530,9 @@ def run(browser, root_url, output):
 
     def hud_frame():
         return browser.js("""
-            const p=window.__voxelProof, map=document.querySelector('#mini');
+            const p=window.__voxelProof, map=document.querySelector('#mini'), tray=document.querySelector('.navtray');
+            const mini=map.parentElement, reset=document.querySelector('#reset');
+            const css=e=>getComputedStyle(e);
             const box=e=>{const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height]};
             const s=p.snapshot(), world=document.querySelector('#world canvas');
             const entries=['w167772861','w167772873'].map(id=>{
@@ -538,25 +540,39 @@ def run(browser, root_url, output):
                 return [.18,.5].map(t=>{
                     const where=p.project([a[0]+t*(b[0]-a[0]),1.25,a[1]+t*(b[1]-a[1])]);
                     const hit=document.elementFromPoint(where.x,where.y);
-                    return {where,hit:hit===world?'world':hit===map?'mini':hit?.id??null};
+                    return {where,hit:hit===world?'world':hit===map?'mini':hit===tray?'navtray':hit?.id??null,
+                            target:hit?{tag:hit.tagName,id:hit.id,classes:[...hit.classList]}:null};
                 });
             });
-            return {entry:entries[0],left:entries[1],pose:s.pose,map:box(map),reset:box(document.querySelector('#reset')),
+            return {entry:entries[0],left:entries[1],pose:s.pose,map:box(map),reset:box(reset),tray:box(tray),
+                    input:[css(tray).pointerEvents,css(map).pointerEvents,css(reset).pointerEvents],transform:css(mini).transform,
                     view:box(world),art:map.toDataURL(),north:!!document.querySelector('.mini-card .north')?.getBoundingClientRect().width};
         """)
 
-    def old_dock(on):
+    def plant_hud(kind=None):
         browser.js("""
-            document.getElementById('judge-old-dock')?.remove();
+            document.getElementById('judge-hud-plant')?.remove();
             if(arguments[0]){
-                const s=document.createElement('style');s.id='judge-old-dock';
-                s.textContent='.is-road16-street #panel[hidden] ~ .navtray .mini-card{transform:none!important}';
+                const s=document.createElement('style');s.id='judge-hud-plant';
+                const scope='.is-road16-street #panel[hidden] ~ .navtray';
+                s.textContent=scope+(arguments[0]==='old-dock'?' .mini-card{transform:none!important}':'{pointer-events:auto!important}');
                 document.head.append(s);
             }
-        """, on)
+        """, kind)
 
     def gate_visible(frame):
         assert [v['hit'] for v in frame['entry']]==['world','world'], 'Road 16 wide right entry is still covered'
+
+    def reject_covered(frame):
+        try:
+            gate_visible(frame)
+        except AssertionError as e:
+            assert str(e)=='Road 16 wide right entry is still covered'
+        else:
+            raise AssertionError('Planted HUD occlusion escaped the wide visibility gate')
+
+    def frame_summary(frame):
+        return {k:v if k!='art' else hashlib.sha256(v.encode()).hexdigest() for k,v in frame.items()}
 
     def map_click(frame):
         browser.js("""
@@ -581,42 +597,47 @@ def run(browser, root_url, output):
             browser.request('/goog/cdp/execute',{'cmd':'Emulation.setDeviceMetricsOverride','params':{
                 'width':size[0],'height':size[1],'deviceScaleFactor':1,'mobile':False}})
         road16_street()
-        old_dock(True)
+        plant_hud('old-dock')
         before=hud_frame()
         draft=census(browser.snapshot())
         take('road16-hud-'+name+'-before')
         if not size:
             assert [v['hit'] for v in before['entry']]==['mini','mini'], 'Planted old dock did not cover its known entry points'
-            try:
-                gate_visible(before)
-            except AssertionError as e:
-                assert str(e)=='Road 16 wide right entry is still covered'
-            else:
-                raise AssertionError('Planted old dock escaped the wide visibility gate')
+            reject_covered(before)
         before_jump=map_click(before)
         road16_street()
-        old_dock(False)
+        plant_hud()
         after=hud_frame()
-        assert all(before[k]==after[k] for k in ['pose','view','reset','art','north']), 'Road 16 changed the camera, Reset or navigation artwork'
+        take('road16-hud-'+name+'-after')
+        diag={'before':frame_summary(before),'after':frame_summary(after)}
+        (output/f'road16-hud-{name}-diagnostic.json').write_text(json.dumps(diag,indent=2)+'\n')
+        assert all(before[k]==after[k] for k in ['pose','view','reset','art','north','tray']), 'Road 16 changed the camera, Reset or navigation artwork'
         assert before['north'] and before['map'][1:]==after['map'][1:], 'Minimap lost north, changed size or moved vertically'
         assert all([v['where'] for v in before[k]]==[v['where'] for v in after[k]] for k in ['entry','left']), 'Entry projection moved'
         if size:
             assert after['view'][2:]==list(size) and before['map']==after['map'], 'Compact viewport changed its minimap'
         else:
             gate_visible(after)
+            assert shots['road16-hud-'+name+'-before']!=shots['road16-hud-'+name+'-after'], 'No rendered change in the wide HUD pair'
+            assert after['input']==['none','auto','auto'], 'Navigation controls lost input or the transparent tray captures input'
+            plant_hud('opaque-tray')
+            masked=hud_frame()
+            diag['plantedTray']=frame_summary(masked)
+            (output/f'road16-hud-{name}-diagnostic.json').write_text(json.dumps(diag,indent=2)+'\n')
+            assert masked['map']==after['map'] and [v['hit'] for v in masked['entry']]==['navtray','navtray'], 'Planted transparent tray did not reproduce the original Chrome blocker'
+            reject_covered(masked)
+            plant_hud()
+            gate_visible(hud_frame())
             assert [v['hit'] for v in after['left']]==['world','world'], 'Wide minimap covered a left-side entry'
             assert before['map'][0]>before['view'][2]/2>after['map'][0], 'Wide minimap did not dock left'
             panel(True)
             assert hud_frame()['map']==before['map'], 'Minimap overlaid the open Explore panel'
             panel(False)
             assert hud_frame()['map']==after['map'], 'Closing Explore did not restore the wide minimap'
-        take('road16-hud-'+name+'-after',None if size else 'road16-hud-'+name+'-before')
         after_jump=map_click(after)
         assert before_jump==after_jump, ('Minimap click no longer reaches the same target',name,before_jump,after_jump)
         assert census(browser.snapshot())==draft, 'Minimap or Road 16 tour changed the draft'
-        for frame in [before,after]:
-            frame['art']=hashlib.sha256(frame['art'].encode()).hexdigest()
-        hud[name]={'before':before,'after':after,'matchedJump':after_jump}
+        hud[name]={**diag,'matchedJump':after_jump}
 
     browser.request('/goog/cdp/execute',{'cmd':'Emulation.clearDeviceMetricsOverride','params':{}})
     road16_street()
@@ -631,7 +652,8 @@ def run(browser, root_url, output):
             return !q.classList.contains('is-road16-street')&&r.left>innerWidth/2
                 &&document.querySelector('[data-mode='+arguments[0]+']').getAttribute('aria-pressed')==='true';
         """, mode), ('Road 16 minimap remained scoped after leaving tour',trigger)
-    events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'cleanup':['jump','map','orbit','reset','road6']}
+    events['road16-minimap']={'layouts':hud,'plantedOldDockRejected':True,'plantedTrayInterceptRejected':True,
+                              'cleanup':['jump','map','orbit','reset','road6']}
     receipt = {'baseline_commit': BASELINE, 'head': subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                'scope': 'actual localhost Pages app and real Chrome pointer/keyboard, no application setters',
                'events': events, 'screenshot_sha256': shots}

@@ -74,7 +74,7 @@ function focusItem(item) {
   if (matchMedia('(max-width:680px)').matches) togglePanel(false)
 }
 function jump(p) {
-  $('scene').classList.remove('is-road16-street')
+  $('scene').classList.toggle('is-road16-street',false)
   state.map.x=p[0];state.map.z=p[1]
   if (state.mode==='map') {
     state.map.zoom=Math.max(state.map.zoom,3)
@@ -141,7 +141,7 @@ function setMode(mode) {
   if (mode!=='map'&&!state.ctl) mode='map'
   if(mode==='edit'&&!state.ctl?.painterCells.length)return
   const from=state.mode
-  $('scene').classList.remove('is-road16-street')
+  $('scene').classList.toggle('is-road16-street',false)
   if(from==='edit'&&mode!=='edit')state.painterControls?.setEditing(false)
   if(mode==='map'&&state.pose&&Number.isFinite(state.pose.x)&&Number.isFinite(state.pose.z))state.map={...state.map,x:state.pose.x,z:state.pose.z}
   state.mode=mode
@@ -182,7 +182,7 @@ function mountPainter(){
       show($(id),true)
       $(id).addEventListener('click',()=>{
         setMode(mode)
-        if(mode==='street')$('scene').classList.add('is-road16-street')
+        if(mode==='street')$('scene').classList.toggle('is-road16-street',true)
         ctl.focus?.(...point,pose);togglePanel(false)
       })
     }
