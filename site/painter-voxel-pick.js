@@ -39,7 +39,7 @@ function groundInside(c,x,z){
  return inside
 }
 
-export function makeVoxelPicker(mesh,parts,cells){
+export function makeVoxelPicker(mesh,parts,cells,{blockers=false,solidsOnly=false}={}){
  const lots=new Map()
  for(const {id,corners} of cells){
   if(typeof id!=='string'||!id||lots.has(id)||!Array.isArray(corners)||corners.length<3||!corners.every(p=>Number.isFinite(p?.[0])&&Number.isFinite(p?.[1])))continue
@@ -77,7 +77,7 @@ export function makeVoxelPicker(mesh,parts,cells){
   if(end>start)entries.push({cellId,level,face,edge,start,end,lo,hi,blocking})
  }
  entries.sort((a,b)=>Number(b.blocking)-Number(a.blocking)||order(b.face,a.face)||order(a.cellId,b.cellId)||a.level-b.level||(a.edge??4)-(b.edge??4)||a.start-b.start)
- return (eye,ray,stop=Infinity)=>{
+ return (eye,ray,stop=Infinity,occupied)=>{
   if(!valid3(eye)||!valid3(ray)||!(stop>0)||typeof stop!=='number')return null
   const raySize=Math.max(Math.abs(ray[0]),Math.abs(ray[1]),Math.abs(ray[2]))
   if(!raySize)return null
@@ -92,13 +92,25 @@ export function makeVoxelPicker(mesh,parts,cells){
     if(t<stop&&t<=groundT&&(!best||t<bestT-tie)){best=p;bestT=t}
    }
   }
-  if(best?.blocking)return null
+  if(best?.blocking)return blockers?{blocked:true,t:bestT}:null
   if(best){const {cellId,level,face,edge}=best;return {cellId,level,face,edge,t:bestT,point:point(bestT)}}
-  if(ray[1]>=0||!(groundT<stop))return null
+  if(solidsOnly||ray[1]>=0||!(groundT<stop))return null
   const p=point(groundT)
-  const cell=grounds.find(c=>!baseOccupied.has(c.id)&&groundInside(c,p[0],-p[2]))
+  const cell=grounds.find(c=>!baseOccupied.has(c.id)&&!occupied?.has(c.id)&&groundInside(c,p[0],-p[2]))
   return cell?{cellId:cell.id,level:0,face:'ground',edge:undefined,t:groundT,point:[p[0],groundY,p[2]]}:null
  }
+}
+
+export function pickPainterLayers(buildings,ground,eye,ray){
+ let best=buildings?.(eye,ray,Infinity,ground)??null
+ const size=Math.max(Math.abs(ray[0]),Math.abs(ray[1]),Math.abs(ray[2]))
+ for(const {pick} of ground.values()){
+  const hit=pick(eye,ray)
+  if(!hit)continue
+  const d=best?hit.t-best.t:-Infinity,tie=1e-9/size+Number.EPSILON*8*hit.t
+  if(d< -tie||Math.abs(d)<=tie&&!best.blocked&&(best.face!=='top'||order(hit.cellId,best.cellId)<0))best=hit
+ }
+ return best?.blocked?null:best
 }
 
 export function makeVoxelOccluder(mesh,bounds){

@@ -227,6 +227,26 @@ function support(draw,c,edge,y,seed){
  wall(draw,at(r,f,y0),at(r,k,y0),at(r,k,y),at(r,f,y),'concrete')
 }
 
+export function createGroundPlaceCompiler(cells,baseY=BASE){
+ const {nodes}=topology(cells),source=new Map(cells.map(c=>[c.id,c]))
+ return (entries,patches,replace,remove)=>{
+  const ground=new Map(entries.filter(e=>e.level===0&&isGroundPlace(e.swatch)).map(e=>[e.cellId,e.swatch]))
+  for(const [id,patch] of patches)if(!ground.has(id)){remove(patch);patches.delete(id)}
+  for(const [id,kind] of ground){
+   const c=nodes.get(id)
+   if(!c)continue
+   const joined=c.near.map(n=>ground.get(n?.id)==='green')
+   const mask=kind==='green'?joined.reduce((bits,on,e)=>on?bits|1<<e:bits,0):0
+   const key=kind+':'+mask,old=patches.get(id)
+   if(old?.key===key)continue
+   const mesh=new Mesh()
+   emitGroundPlace(triangles(mesh),c,kind,joined,baseY)
+   if(old)remove(old)
+   patches.set(id,{key,...replace(mesh,source.get(id))})
+  }
+ }
+}
+
 export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache}={}){
  const parts=[],occluders=[]
  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
@@ -358,7 +378,7 @@ export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,deta
   const joined=c.near.map(planted)
   append(parts,{cellId:c.id,level:0,face:'top'},()=>{
    if(!groundCache){maxHeight=Math.max(maxHeight,emitGroundPlace(draw,c,kind,joined,baseY));return}
-   const mask=joined.reduce((bits,on,e)=>on?bits|1<<e:bits,0),key=[kind,mask,baseY,(c.row+c.col)&1].join(':')
+   const mask=joined.reduce((bits,on,e)=>on?bits|1<<e:bits,0),key=[kind,mask,baseY].join(':')
    let patch=groundCache.get(c.id)
    if(!patch||patch.key!==key||patch.corners!==c.corners){
     const local=new Mesh(),height=emitGroundPlace(triangles(local),c,kind,joined,baseY)

@@ -171,18 +171,23 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
             for(const a of s.cells){
                 if(used.has(a.id))continue;
                 const q=a.corners.map(([x,z])=>p.project([x,0,z]));
-                if(q.some(v=>!v||v.x<2||v.y<2||v.x>=innerWidth-2||v.y>=innerHeight-2))continue;
-                const [x,z]=a.centroid, center=p.project([x,0,z]);
-                if(!center||[center,...q].some(t=>document.elementFromPoint(t.x,t.y)!==c))continue;
-                const h=p.pick(center.x,center.y);
-                if(!h||h.face!=='ground'||h.cellId!==a.id)continue;
+                if(q.some(v=>!v))continue;
+                const [cx,cz]=a.centroid;
+                const hits=[];
+                for(const t of [0,.35,.65,.82])for(const [x,z] of a.corners){
+                    const point=p.project([cx+(x-cx)*t,0,cz+(z-cz)*t]);
+                    if(!point||document.elementFromPoint(point.x,point.y)!==c)continue;
+                    const h=p.pick(point.x,point.y);
+                    if(h?.face==='ground'&&h.cellId===a.id)hits.push(point);
+                }
+                if(!hits.length)continue;
                 const area=Math.abs(q.reduce((v,k,i)=>{const n=q[(i+1)%q.length];return v+k.x*n.y-n.x*k.y},0))/2;
-                candidates.push({id:a.id,corners:a.cornerIds,poly:q.map(k=>[k.x,k.y]),point:center,area});
+                candidates.push({id:a.id,corners:a.cornerIds,poly:q.map(k=>[k.x,k.y]),point:hits[0],hits:hits.length,area});
             }
             let best=null,score=-1;
             for(const a of candidates)for(const b of candidates){
                 if(a.id>=b.id||a.corners.filter(k=>b.corners.includes(k)).length!==2)continue;
-                const n=Math.min(a.area,b.area);if(n>score){score=n;best=[a,b]}
+                const n=Math.min(a.area,b.area)*Math.min(a.hits,b.hits);if(n>score){score=n;best=[a,b]}
             }
             return best;
         """)
@@ -204,6 +209,7 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
         quiet()
         frames+=1
         pair=find_pair()
+    if not pair: take('ground-no-selectable-pair')
     assert pair,'No adjacent vacant, actually pickable cells in the starter pilot'
     a,b=pair
     pose=browser.snapshot()['pose']
@@ -271,6 +277,20 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
     shot('01-one')
     press(b,'ground',gg)
     shot('02-joined')
+    joined=browser.snapshot()
+    assert joined['meshBuilds']==initial['meshBuilds'] and joined['buildingUploads']==initial['buildingUploads'], 'Unrelated buildings rebuilt or reuploaded for two green clicks'
+    assert joined['groundBuilds']==initial['groundBuilds']+3, 'Only the first ground plot and then the joined pair should need rebuilding'
+    def buildings_layer(on):
+        browser.click('#panelToggle')
+        if not browser.js("return document.querySelector('details.options').open"):
+            browser.click('details.options summary')
+        browser.click('[data-layer="buildings"]')
+        assert browser.js("return document.querySelector('[data-layer=buildings]').checked")==on
+        browser.click('#panelToggle')
+        quiet()
+    buildings_layer(False)
+    assert browser.snapshot()['visibleGround']>=2, 'Hiding map buildings also hid editable Green ground'
+    buildings_layer(True)
     growth=image_diff('01-one','02-joined')
     assert all(v['changed']>0 for v in growth), ('Only the new tile changed; missing visible neighbor response',growth)
     for control,state,name,reference in [('Undo',ga,'03-undo','01-one'),('Redo',gg,'04-redo','02-joined')]:
@@ -304,7 +324,7 @@ def ground_intents(browser, output, take, startup, edit, reduce_motion, draft, r
     brush('residence')
     reduce_motion(False)
     return {'pair':pair,'camera':pose,'optionalCameraSteps':frames,'clicks':placed,'firstToJoinedPixels':growth,
-            'greenToOpenPixels':opened,'undoRedoAndReloadExact':True,'protectedGridUnchanged':True,
+            'greenToOpenPixels':opened,'unrelatedBuildingRebuilds':0,'unrelatedBuildingUploads':0,'groundPatchBuilds':3,'undoRedoAndReloadExact':True,'protectedGridUnchanged':True,
             'protectedAsphalt':road['world'],'preservedPriorDraftEntries':len(draft)}
 
 

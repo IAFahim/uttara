@@ -46,7 +46,7 @@ export function emitGroundPlace(draw,c,kind,joined,y){
  const canopy=(x,z,bottom,high,r)=>{
   layers([[0,.16],[.26,.91],[.64,1],[.87,.69],[1,.17]].map(([h,f])=>ring(x,z,bottom+h*(high-bottom),r*f,r*.86*f,7,angle)),(j,i)=>j===1?'moss':j===4&&i%4===0?'green':'leaf','leaf')
  }
- const tree=!joined.some(Boolean)||((c.row+c.col)&1)===0
+ const tree=(seed>>>5)%5!==0
  const bed=ring(tx,tz,.02,.202,.17,10,angle)
  for(let i=1;i+1<bed.length;i++)draw(bed[0],bed[i],bed[i+1],'moss')
  const height=tree?3.8+(seed%5)*.13:1.18

@@ -1,3 +1,5 @@
+import {isGroundPlace} from './painter-voxels.js'
+
 const labels={residence:'Residence',shop:'Shop',apartment:'Apartment',mall:'Mall',green:'Green',open:'Open Ground'}
 const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
 const entryKey=({cellId,level})=>JSON.stringify([cellId,level])
@@ -89,11 +91,11 @@ export function mountPainterVoxelControls(ctl,{tools,reticle,focusBlock}){
     if(!target)return false
     const key=entryKey(target)
     if(stroke&&(stroke.seen.has(key)||remove&&stroke.changed>0||!remove&&stroke.level!==null&&target.level!==stroke.level))return false
-    const previous=remove?model.get(target.cellId,target.level):null
+    const previous=model.get(target.cellId,target.level)
     if(!model.apply(target,remove?null:brush))return false
     if(stroke){stroke.seen.add(key);stroke.level??=target.level;stroke.changed++}
     ctl.redrawPainter()
-    if(!reduced.matches)ctl.painterAnimate?.(target,remove,previous)
+    if(!reduced.matches&&!isGroundPlace(previous)&&(remove||!isGroundPlace(brush)))ctl.painterAnimate?.(target,remove)
     tone(remove)
     return true
   }

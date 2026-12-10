@@ -72,7 +72,7 @@ export function createVoxelPainter(cells, options = {}) {
  const revision = options.revision ?? 'sector3-voxels-v1-' + hash(signature).toString(16).padStart(8,'0')
  if (!validText(revision, 120)) throw new TypeError('Invalid voxel revision')
  const maxHistory = Number.isInteger(options.historyLimit) ? Math.max(1,Math.min(64,options.historyLimit)) : 48
- const storage = options.storage, storageKey = options.storageKey ?? STORE
+ const {storage,legacyStorageKey}=options, storageKey=options.storageKey??STORE
  const onChange = typeof options.onChange === 'function' ? options.onChange : () => {}
  const baseline = options.seed === false || Array.isArray(options.seed) ? new Map() : makeSeed(grid, places)
  if(Array.isArray(options.seed)){
@@ -129,7 +129,7 @@ export function createVoxelPainter(cells, options = {}) {
  }
  if (storage) {
   try {
-   const saved = storage.getItem(storageKey)
+   const saved = storage.getItem(storageKey)??(legacyStorageKey?storage.getItem(legacyStorageKey):null)
    if (saved != null) {
     const parsed = load(saved)
     if (parsed) { current = parsed; status = 'restored' } else status = 'invalid'

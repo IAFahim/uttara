@@ -7,8 +7,8 @@ import {cityProfile} from '../site/city-building.js'
 import {gameFootprintFor} from '../site/game-footprints.js'
 import {buildPainterGrid} from '../site/painter-grid.js'
 import {createVoxelPainter} from '../site/painter-voxels.js'
-import {emitPainterVoxels} from '../site/painter-voxel-mesh.js'
-import {makeVoxelPicker} from '../site/painter-voxel-pick.js'
+import {createGroundPlaceCompiler,emitPainterVoxels} from '../site/painter-voxel-mesh.js'
+import {makeVoxelPicker,pickPainterLayers} from '../site/painter-voxel-pick.js'
 
 const world=JSON.parse(readFileSync(new URL('../site/data/world.json',import.meta.url)))
 const grid=buildPainterGrid(world,makeFeatures(world,(f,c)=>cityProfile(f,c,true),gameFootprintFor))
@@ -143,4 +143,63 @@ test('wider pilot: only active affected ground recipes rebuild; every existing m
  assert.ok(put(p,B,'open','top'));draw(base,cache);assert.equal(cache.size,3);assert.equal(cache.get(other.id),remote)
  assert.ok(p.apply(hit(B),null));draw(base,cache);assert.equal(cache.size,2);assert.ok(!cache.has(B.id))
  assert.ok(p.reset());draw(base,cache);assert.equal(cache.size,0)
+})
+
+test('a new ground draft never overwrites the last legacy draft',()=>{
+ const legacy=fresh()
+ assert.ok(put(legacy,a,'shop'))
+ const original=legacy.exportState(),data=new Map([['legacy',original]])
+ const keys=[],storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>{keys.push(k);data.set(k,v)}}
+ const open=()=>createVoxelPainter(grid,{storage,storageKey:'ground-v2',legacyStorageKey:'legacy'})
+ const p=open()
+ assert.equal(p.get(a.id,0),'shop')
+ assert.deepEqual(keys,[])
+ assert.ok(put(p,b,'green'))
+ assert.equal(data.get('legacy'),original)
+ assert.deepEqual(keys,['ground-v2'])
+ assert.equal(open().exportState(),p.exportState())
+ data.set('ground-v2','malformed')
+ assert.equal(open().storageStatus(),'invalid')
+ assert.equal(data.get('legacy'),original)
+})
+
+test('the live ground compiler rebuilds only joined lots and keeps ray blockers in depth order',()=>{
+ const p=fresh(),compile=createGroundPlaceCompiler(grid),patches=new Map(),built=[],retired=[]
+ const other=grid.find(c=>c.blockId!==a.blockId&&bare(c,p))
+ const apply=()=>compile(p.entries(),patches,(mesh,c)=>{
+  built.push(c.id)
+  const pick=makeVoxelPicker(mesh,[{cellId:c.id,level:0,face:'top',start:0,end:mesh.i.length}],[c],{solidsOnly:true})
+  return {pick,id:c.id}
+ },patch=>retired.push(patch.id))
+ for(const c of [other,a])assert.ok(put(p,c,'green'))
+ apply()
+ assert.deepEqual(new Set(built),new Set([other.id,a.id]))
+ const remote=patches.get(other.id)
+ built.length=0
+ assert.ok(put(p,b,'green'))
+ apply()
+ assert.deepEqual(new Set(built),new Set([a.id,b.id]))
+ assert.deepEqual(retired,[a.id])
+ assert.equal(patches.get(other.id),remote)
+ const buildings=shape(p,grid,p.entries().filter(e=>e.swatch!=='green'))
+ const base=makeVoxelPicker(buildings.mesh,[...buildings.parts,...buildings.occluders],grid,{blockers:true})
+ const merged=shape(p),oracle=makeVoxelPicker(merged.mesh,[...merged.parts,...merged.occluders],grid)
+ const [e0,e1]=[a.corners[1],a.corners[2]]
+ for(const c of grid)for(const [x,z] of [c.centroid,...c.corners.map(v=>lerp(v,c.centroid,.15)),lerp(e0,e1,.5)]){
+  const eye=[x,30,-z],ray=[0,-1,0]
+  const got=pickPainterLayers(base,patches,eye,ray),expect=oracle(eye,ray)
+  assert.deepEqual(got,expect)
+ }
+ const [x,z]=lerp(e0,e1,.5),eye=[x,30,-z],ray=[0,-1,0]
+ const blocker=height=>{
+  const m=new Mesh()
+  m.face([[[x-1,z-1],[x+1,z-1],[x+1,z+1],[x-1,z+1]]],height,swatch('concrete'))
+  return makeVoxelPicker(m,[{cellId:a.id,level:0,face:'occluder',start:0,end:m.i.length}],grid,{blockers:true})
+ }
+ assert.equal(pickPainterLayers(blocker(4),patches,eye,ray),null)
+ assert.equal(pickPainterLayers(blocker(.27),patches,eye,ray),null)
+ assert.equal(pickPainterLayers(blocker(.22),patches,eye,ray)?.face,'top')
+ assert.ok(p.apply(hit(b),null));apply()
+ assert.equal(patches.get(other.id),remote)
+ assert.equal(patches.has(b.id),false)
 })

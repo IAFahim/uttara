@@ -134,7 +134,7 @@ function fitPainterEdit(center,block=false){
   const ctl=state.ctl,rect=ctl.canvas.getBoundingClientRect()
   if(rect.width<1||rect.height<1)return
   const aspect=rect.width/rect.height
-  ctl.focus?.(...(center??ctl.painterCenter),{distance:block?Math.max(72,90/Math.max(.4,aspect)):Math.max(140,(ctl.painterDistance===148?157:ctl.painterDistance)/Math.max(.3,aspect)),pitch:.88})
+  ctl.focus?.(...(center??ctl.painterCenter),{distance:block?Math.max(72,90/Math.max(.4,aspect)):Math.max(140,(ctl.painterDistance===148?157:ctl.painterDistance)/Math.max(.3,aspect)),pitch:ctl.painterScope==='starter'?1.06:.88})
 }
 function setMode(mode) {
   if (!state.world || !['orbit','street','map','edit'].includes(mode)) return
