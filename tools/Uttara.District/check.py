@@ -189,6 +189,18 @@ need(designed.get("designerLots") == [handle] and "snapshot" not in designed and
      "clear designer annex lost a source floor or failed to add exactly one lot")
 rejects([*overlay_cmd[:2], str(variant_source), *overlay_cmd[3:]], b"canonical fitted adapter")
 rejects([*overlay_cmd[:-1], str(variant_world)], b"raw atlas bytes changed")
+for index in (3, 5):
+    bad_path = overlay_cmd.copy()
+    bad_path[index] = str(evidence)
+    rejects(bad_path, b"")
+invalid_registry = evidence / "invalid-ledger.json"
+for key in ("lots", "vertices"):
+    broken = {"version": 1, "frame": source["frame"], "lots": [], "vertices": []}
+    broken[key] = [None]
+    invalid_registry.write_text(json.dumps(broken), encoding="utf-8")
+    rejects([*overlay_cmd[:3], str(invalid_registry), *overlay_cmd[4:]], b"Invalid persistent ID ledger")
+invalid_registry.unlink()
+print("Directory paths and null ledger rows rejected with exit 2 and no output")
 annex["points"][2:] = [[2061.08, 241.82], [2083.98, 239.42]]
 overlay_path.write_text(json.dumps([annex]), encoding="utf-8")
 rejects(overlay_cmd, b"overlaps mapped building w502051135")

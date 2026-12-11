@@ -97,7 +97,7 @@ try
     }
     return 0;
 }
-catch (Exception e) when (e is ArgumentException or InvalidDataException or OverflowException or JsonException or IOException)
+catch (Exception e) when (e is ArgumentException or InvalidDataException or OverflowException or JsonException or IOException or UnauthorizedAccessException)
 { Console.Error.WriteLine(e.Message); return 2; }
 
 static int Cm(double n) => checked((int)Math.Round(n * 100, MidpointRounding.AwayFromZero));
@@ -114,11 +114,12 @@ sealed class IdLedger
 {
     readonly Dictionary<string,Key> entries;
     int next;
-    public IdLedger(Key[] entries)
+    public IdLedger(Key[]? entries)
     {
-        this.entries=entries.ToDictionary(k=>k.Handle,StringComparer.Ordinal);
-        if(entries.Any(k=>k.Id<=0 || string.IsNullOrEmpty(k.Handle) || string.IsNullOrEmpty(k.Shape)) || entries.Select(k=>k.Id).Distinct().Count()!=entries.Length)
+        if(entries is null || entries.Any(k=>k is null || k.Id<=0 || string.IsNullOrEmpty(k.Handle) || string.IsNullOrEmpty(k.Shape))
+            || entries.Select(k=>k.Id).Distinct().Count()!=entries.Length)
             throw new InvalidDataException("Invalid persistent ID ledger");
+        this.entries=entries.ToDictionary(k=>k.Handle,StringComparer.Ordinal);
         next=entries.Select(k=>k.Id).DefaultIfEmpty(0).Max();
     }
     public int this[string handle] => entries[handle].Id;
