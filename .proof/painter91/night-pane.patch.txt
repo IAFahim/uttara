@@ -1,0 +1,100 @@
+--- a/site/painter-voxel-mesh.js
++++ b/site/painter-voxel-mesh.js
+@@ -60,7 +60,7 @@
+ function triangles(mesh){
+  const materials=new Map()
+  const index=(p,nx,ny,nz,mat,kind)=>{
+-  const k=(mat<<24)|((nx+128)<<16)|((ny+128)<<8)|(nz+128)|(kind?0x40000000:0)
++  const k=(mat<<24)|((nx+128)<<16)|((ny+128)<<8)|(nz+128)|(kind===17?0x80000000:kind?0x40000000:0)
+   const values=p[3]??(p[3]=new Map())
+   const prior=values.get(k)
+   if(prior!==undefined)return prior
+@@ -73,7 +73,7 @@
+   const nx=uz*vy-uy*vz,ny=ux*vz-uz*vx,nz=uy*vx-ux*vy,d=Math.sqrt(nx*nx+ny*ny+nz*nz)
+   if(!Number.isFinite(d)||d<EPS)return
+   const i=127/d,x=Math.round(nx*i),y=Math.round(ny*i),z=Math.round(nz*i)
+-  const kind=code==='litGlass'?16:0,material=kind?'glass':code
++  const kind=code==='litGlass'?16:code==='draftWarmGlass'?17:0,material=kind?'glass':code
+   let mat=materials.get(material)
+   if(mat===undefined){mat=swatch(material);materials.set(material,mat)}
+   mesh.i.push(index(a,x,y,z,mat,kind),index(b,x,y,z,mat,kind),index(c,x,y,z,mat,kind))
+@@ -249,7 +249,7 @@
+  }
+ }
+ 
+-export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache,draftArchitectural}={}){
++export function emitPainterVoxels(mesh,cells,entries,{baseY=BASE,frontEdges,detail:allDetail=true,detailCells,motifs=true,bangladesh=true,widePalette=false,facadeStreet=false,groundCache,draftArchitectural,draftNight=false}={}){
+  const parts=[],occluders=[]
+  if(!Number.isFinite(baseY)||!Array.isArray(cells)||!Array.isArray(entries))return {parts,occluders,maxHeight:BASE}
+  const {nodes,knots}=topology(cells), stock=new Map(),ground=new Map()
+@@ -340,7 +340,7 @@
+        const opening=side&&slot.name==='window'&&!tag.corner&&(tag.bay===side.window||tag.bay===side.vent)
+        const material=(recipe?draftMaterial(recipe,slot.name,tag,tone):null)??(opening&&decorated&&!recipe?tone:facadeStreet?coherentFacade([tone,roof,trim],level,slot,tag,buildingSeed,kind,above,fronts.has(edge),side):
+         facade([tone,roof,trim],level,surfaceRows[k],tag,shared,seed))
+-       wall(draw,lo[i],lo[j],high[j],high[i],material)
++       wall(draw,lo[i],lo[j],high[j],high[i],draftNight&&recipe==='retail'&&slot.name==='window'&&material==='glass'?'draftWarmGlass':material)
+        if(opening&&openings)openings.push([lo[i],lo[j],high[j],high[i],tag.bay===side.vent])
+       }
+      }
+--- a/site/render-program.js
++++ b/site/render-program.js
+@@ -107,6 +107,7 @@
+  lit+=uSunColor*spec*(.01+.082*attr.g+.080*attr.r)*mix(1.,.28,uNight);
+  lit+=em*mix(.035,.97,uNight);
+  if(abs(vKind-16.)<.45)lit=mix(lit,vec3(1.,.73,.34),.81*uNight);
++ if(abs(vKind-17.)<.45&&uNight>.5&&nearD>0.)lit=mix(lit,texture2D(uBase,uLight).rgb,.26*nearD);
+  if(uNight>.5&&vWorld.y<3.2&&abs(vWorld.x-uStreetLampAB.x)<18.){
+    float pool=max(max(streetPool(uStreetLampAB.xy),streetPool(uStreetLampAB.zw)),streetPool(uStreetLampC));
+    lit+=vec3(.42,.25,.083)*pool*pool*(1.-smoothstep(.38,3.2,vWorld.y))*(.32+.68*max(0.,N.y));
+--- a/site/renderer.js
++++ b/site/renderer.js
+@@ -74,6 +74,7 @@
+  const painter=createVoxelPainter(painterCells,{storage:painterCells.length&&(!roadFrameRequested||mapDraft)?storage:undefined,
+   storageKey:legacyStorageKey+'-ground-v2',legacyStorageKey,
+   seed:mapDraft?seedPlan.entries:undefined,onChange:()=>{painterDirty=true;queueMicrotask(invalidate)}})
++ const draftNight=new URLSearchParams(globalThis.location?.search??'').get('kit-night')==='pane'
+  const draftArchitectural=draftKitEnabled(globalThis.location?.search??'')?(cellId,level,kind)=>!painter.isBaseVoxel(cellId,level,kind):undefined
+  const replaced=new Set()
+  if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})
+@@ -152,7 +153,7 @@
+    compileGround(entries,groundPatches,groundPatch,p=>retire(p.surface))
+    if(changed){
+     buildingEntries=buildings
+-    const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,buildings,{detail:!mapDraft,detailCells:road16Detail,widePalette:mapDraft,facadeStreet,draftArchitectural}),all=[...parts,...occluders]
++    const mesh=new Mesh(),{parts,occluders=[]}=emitPainterVoxels(mesh,painterCells,buildings,{detail:!mapDraft,detailCells:road16Detail,widePalette:mapDraft,facadeStreet,draftArchitectural,draftNight}),all=[...parts,...occluders]
+     picker=makeVoxelPicker(mesh,all,painterCells,{blockers:true});painterSource=mesh;painterRanges=new Map();painterMeshBuilds++
+     for(const p of all){if(p.cellId===undefined)continue;const k=voxelKey(p),arr=painterRanges.get(k)||[];arr.push(p);painterRanges.set(k,arr)}
+    }
+--- a/tests/painter-sector3-draft-architecture.test.mjs
++++ b/tests/painter-sector3-draft-architecture.test.mjs
+@@ -169,3 +169,29 @@
+  assert.equal(rail?.cellId,a.id);assert.equal(rail?.level,1);assert.equal(rail?.edge,3)
+  assert.ok(rail.t<1.8,'outside ray hits the near rail, not a retreating wall')
+ })
++
++test('night trial reads only the recessed Road 15 shop pane, with equal geometry and state',()=>{
++ const p=make()
++ assert.ok(put(p,a,'shop')&&put(p,a,'residence','top'))
++ const saved=p.exportState()
++ const off=scene(p,field,{draftArchitectural:undefined})
++ assert.equal(signature(off),signature(scene(p,field,{draftArchitectural:undefined,draftNight:true})))
++ const stock=scene(p), whose=scene(p,field,{draftNight:true})
++ assert.equal(stock.mesh.i.length,whose.mesh.i.length)
++ assert.deepEqual(stock.parts,whose.parts)
++ assert.deepEqual(stock.occluders,whose.occluders)
++ let changed=0
++ for(let i=0;i<stock.mesh.i.length;i++){
++  const aV=read(stock,i),bV=read(whose,i)
++  if(aV[9]!==bV[9]){
++   changed++
++   assert.equal(aV[9],0);assert.equal(bV[9],17);assert.equal(aV[6],swatch('glass'))
++   assert.ok(ranges(whose,a,0,3).some(({start,end})=>start<=i&&i<end))
++  }
++  bV[9]=aV[9]
++  assert.deepEqual(aV,bV)
++ }
++ assert.equal(changed,6,'one existing pane (two triangles) must get the night marker')
++ assert.equal(saved,p.exportState())
++ console.log('night pane indices '+changed+'; vertices '+(stock.mesh.v.length/11)+' → '+(whose.mesh.v.length/11))
++})
+\ No newline at end of file
