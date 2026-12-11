@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
+from time import monotonic
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.error import URLError
@@ -42,9 +43,18 @@ class Journey:
         self.m, self.b, self.origin, self.out = m, b, origin, out
         self.plant_wrong_target = plant_wrong_target
         self.sha = helpers.SHA
-        self.receipt = {'pointers': [], 'views': {}, 'frames': {}, 'drafts': {}}
+        self.receipt = {'completed': False, 'pointers': [], 'views': {}, 'frames': {}, 'drafts': {}}
+        self.started = monotonic()
         self.cdp('Emulation.setDeviceMetricsOverride', width=WIDTH, height=HEIGHT, deviceScaleFactor=1, mobile=False)
         self.cdp('Emulation.setEmulatedMedia', features=[{'name':'prefers-reduced-motion','value':'reduce'}])
+
+    def checkpoint(self, phase):
+        self.receipt['lastPhase'] = phase
+        self.receipt['elapsedSec'] = round(monotonic() - self.started, 3)
+        path = self.out/'draft-kit-browser-receipt.json'
+        pending = path.with_name('.'+path.name+'.tmp')
+        pending.write_text(json.dumps(self.receipt, indent=2)+'\n')
+        pending.replace(path)
 
     def cdp(self, cmd, **params):
         return self.b.request('/goog/cdp/execute', {'cmd': cmd, 'params': params})
@@ -273,6 +283,7 @@ class Journey:
         return [x,y,n]
 
     def capture(self, variant, stage, view, key):
+        start = monotonic()
         self.light(key)
         self.b.mouse(self.b.js("const r=document.querySelector('#panelToggle').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}"),'hover')
         self.tick()
@@ -314,7 +325,9 @@ class Journey:
         raw = base64.b64decode(shot,validate=True)
         assert raw.startswith(b'\x89PNG\r\n\x1a\n') and len(raw)>2000
         (self.out/(base+'.png')).write_bytes(raw)
-        self.receipt['frames'][base] = {'sha256':self.sha(raw),'preset':LIGHTS[key],'uiExcluded':True}
+        self.receipt['frames'][base] = {'sha256':self.sha(raw),'preset':LIGHTS[key],'uiExcluded':True,
+                                       'captureSec':round(monotonic() - start, 3)}
+        self.checkpoint('frame:'+base)
         return base
 
     def takes(self, variant, stage):
@@ -366,11 +379,13 @@ class Journey:
             'changed' if comparisons['buildDrift']['changed'] or comparisons['kitToggle']['changed'] else 'equal')
         self.receipt['untouchedControls'] = {'loads': loads, 'comparisons': comparisons,
                                             'decodedVerdict': verdict, 'legacyPngEqual': png_equal}
+        self.checkpoint('untouched-comparisons')
         return blank, verdict == 'equal' and png_equal
 
     def stored_record(self, name, rows, raw):
         self.receipt['drafts'][name] = {'floors':len(rows),'bytes':len(raw.encode()),'sha256':self.sha(raw.encode()),
                                        'painted':sorted([c,l,k] for (c,l),k in rows.items() if c in IDS)}
+        self.checkpoint('draft:'+name)
 
     def passage_picks(self):
         self.street()
@@ -427,6 +442,7 @@ class Journey:
         blocked_center = lambda v: v['hit'] and v['hit']['cellId']==B and v['hit']['face']!='ground'
         assert all(stop(v) for v in passage[:2]) and not any(blocked_center(v) for v in passage[2:]), passage
         self.receipt['passagePicks'] = passage
+        self.checkpoint('passage-picks')
         self.load('off',carved,carved_raw)
         self.takes('off','carved')
         self.load('on',carved,carved_raw)
@@ -449,6 +465,7 @@ class Journey:
                     if not (v['count'] >= 300 and v['changed'] >= max(24,.008*v['count'])):
                         visual_failures.append(f'{suffix}-{region}')
                     self.receipt['pixelChecks'][f'{suffix}-{region}'] = v
+                    self.checkpoint(f'pixels:{suffix}-{region}')
             if frames[f'on-old-draft-{view}-day']['sha256'] == frames[f'on-old-draft-{view}-night']['sha256']:
                 visual_failures.append(f'{view}-day-night')
 
@@ -463,12 +480,14 @@ class Journey:
                         visual_failures.append(first+'-unstable')
         self.receipt['streetRepeatChecks'] = repeat_checks
         self.receipt['visualFailures'] = visual_failures
+        self.checkpoint('visual-verdict')
         assert not visual_failures, visual_failures
 
         assert all(carved.get(k)==v for k,v in blank.items())
         self.receipt.update({'completed':True,'exactOldDraftBytesInBothKitModes':True,'exactUndoRedoAndReopen':True,
                              'untouchedSeedRows':len(blank),'sourceRoad':'w24565914','frontEdge':3,'lotIds':IDS,
                              'cameraAndCropMatched':True,'lightingPresets':LIGHTS})
+        self.checkpoint('complete')
         return self.receipt
 
 
@@ -530,10 +549,10 @@ def main():
                     journey.receipt.update({'previousInteractionHead':BASE,'previewHead':preview_head.stdout.strip() or None,
                                             'sameFilesSha256':same,'previewRendererSha256':source,
                                             'chrome':s.get('capabilities',{}).get('browserVersion')})
+                    journey.checkpoint('session-ready')
                     try:
                         journey.run(helpers)
                     finally:
-                        (out/'draft-kit-browser-receipt.json').write_text(json.dumps(journey.receipt,indent=2)+'\n')
                         b.request('',method='DELETE')
                 finally:
                     proc.terminate()
