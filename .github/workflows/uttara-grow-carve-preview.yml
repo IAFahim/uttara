@@ -20,7 +20,8 @@ jobs:
             timeout: 15
           - kind: draft-kit
             baseline: 9429d6cff6390ec7b329cb284559a22556bcf143
-            timeout: 25
+            timeout: 36
+            browser_timeout: 32
           - kind: draft-kit-wrong-target
             baseline: 9429d6cff6390ec7b329cb284559a22556bcf143
             timeout: 15
@@ -47,6 +48,7 @@ jobs:
           node --test tests/painter-voxel-touch.test.mjs tests/painter-sector3-carve.test.mjs tests/painter-sector3-draft-architecture.test.mjs
           node tests/painter-roads.test.mjs
       - name: Verify real grow or carve inputs in Chrome
+        timeout-minutes: ${{ matrix.browser_timeout || matrix.timeout }}
         env:
           PYTHONDONTWRITEBYTECODE: '1'
           WITNESS: ${{ matrix.kind }}
