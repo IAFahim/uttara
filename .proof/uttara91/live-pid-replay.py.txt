@@ -1,0 +1,73 @@
+import contextlib, hashlib, json, os, select, subprocess, sys
+from pathlib import Path
+
+def executable(path):
+    with open(path, 'rb') as f:
+        st=os.fstat(f.fileno())
+        return st.st_dev,st.st_ino,hashlib.file_digest(f,'sha256').hexdigest()
+
+def session_identity(driver, driver_image, browser_image, capability, rows):
+    if type(capability) is not int or capability<=0: return 'missing-local-pid'
+    browsers=[row['id'] for row in rows if row.get('type')=='browser']
+    if len(browsers)!=1 or type(browsers[0]) is not int or browsers[0]!=capability: return 'browser-pid-disagrees'
+    if driver==capability: return 'self-pair'
+    try:
+        with contextlib.ExitStack() as stack:
+            pins=[]
+            for pid in (driver,capability):
+                fd=os.pidfd_open(pid); stack.callback(os.close,fd); pins.append(fd)
+            parent=[int(line.split()[1]) for line in Path(f'/proc/{capability}/status').read_text().splitlines() if line.startswith('PPid:')]
+            if parent != [driver]: return 'not-direct-child'
+            if executable(f'/proc/{driver}/exe') != driver_image: return 'driver-image-disagrees'
+            if executable(f'/proc/{capability}/exe') != browser_image: return 'browser-image-disagrees'
+            if select.select(pins,[],[],0)[0]: return 'process-ended'
+            return 'bound-at-sample'
+    except OSError: return 'process-unreadable'
+
+BROWSER="import os,sys; print(os.getpid(),flush=True); sys.stdin.read()"
+DRIVER="""import json,subprocess,sys
+argv=json.loads(sys.argv[1])
+with subprocess.Popen(argv,stdin=sys.stdin,stdout=subprocess.PIPE,text=True) as child:
+    print(child.pid,child.stdout.readline().strip(),flush=True)
+    child.wait()
+"""
+@contextlib.contextmanager
+def live(topology):
+    cmd=[sys.executable,'-B','-c',BROWSER]
+    if topology=='exec':
+        cmd=['/bin/sh','-c','exec "$@"','wrapper',*cmd]
+    if topology=='fork':
+        cmd=['/bin/sh','-c','"$@"; result=$?; exit "$result"','wrapper',*cmd]
+    with subprocess.Popen([sys.executable,'-B','-c',DRIVER,json.dumps(cmd)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as drv:
+        try:
+            launched,reported=map(int,drv.stdout.readline().split())
+            yield (drv.pid,launched,reported)
+        finally:
+            drv.stdin.close(); drv.wait(timeout=5)
+
+def main():
+    image=executable(sys.executable); alternate=executable('/bin/sh'); cases=[]
+    def check(label,data,expected):
+        result=session_identity(*data); assert result==expected,(label,result,expected)
+        keys=[row.get('id') for row in data[4] if row.get('type')=='browser']
+        naive=type(data[3]) is int and data[3]>0 and len(keys)==1 and keys[0]==data[3]
+        cases.append((label,result,naive == (expected=='bound-at-sample')))
+    for mode in ('direct','exec','fork'):
+        with live(mode) as (drv,launched,reported):
+            row=lambda p:[{'type':'browser','id':p}]
+            base=[drv,image,image,launched,row(reported)]
+            check(mode,base,'browser-pid-disagrees' if mode=='fork' else 'bound-at-sample')
+            if mode=='fork':
+                check('intermediary-pid-for-both',[*base[:4],row(launched)],'browser-image-disagrees')
+                check('grandchild-for-both',[*base[:3],reported,row(reported)],'not-direct-child')
+            if mode=='direct':
+                check('missing-browser-capability',[*base[:3],None,base[4]],'missing-local-pid')
+                check('renderer-is-not-browser',[*base[:4],[{'type':'renderer','id':reported}]],'browser-pid-disagrees')
+                check('two-browser-rows',[*base[:4],row(reported)*2],'browser-pid-disagrees')
+                check('wrong-driver-image',[drv,alternate,*base[2:]],'driver-image-disagrees')
+                check('wrong-browser-image',[drv,image,alternate,*base[3:]],'browser-image-disagrees')
+                with live('direct') as (_,sibling,reported_other):
+                    check('other-session-same-binary',[*base[:3],sibling,row(reported_other)],'not-direct-child')
+        check('post-exit-'+mode,[drv,image,image,reported,row(reported)],'process-unreadable')
+    print(json.dumps({'cases':cases,'total':len(cases),'pid_join_only_correct':sum(c[2] for c in cases),'browser_image_tested':'benign-python-stand-in','acceptance':False},sort_keys=True))
+if __name__=='__main__': main()
