@@ -324,6 +324,49 @@ class Journey:
         self.street()
         for light in LIGHTS:
             self.capture(variant,stage,'street',light)
+            if variant != 'stock':
+                self.capture(variant,stage+'-repeat','street',light)
+
+    def empty_controls(self, helpers):
+        blank = None
+        by_arm = {'stock': [], 'off': [], 'on': []}
+        loads = []
+        orders = (('stock', 'off', 'on'), ('off', 'on', 'stock'))
+        for round_no, arms in enumerate(orders, 1):
+            for variant in arms:
+                self.load(variant)
+                pathname, kit = self.b.js("return [location.pathname,new URLSearchParams(location.search).get('kit')]")
+                assert pathname == ('/stock/index.html' if variant == 'stock' else '/new/index.html')
+                assert kit == ('uttara' if variant == 'on' else None)
+                actual = self.state()
+                assert len(actual) == 508 and not any(c in IDS for c,l in actual)
+                if blank is None:
+                    blank = actual
+                assert actual == blank
+                time_origin = self.b.js('return performance.timeOrigin')
+                assert time_origin not in [load['timeOrigin'] for load in loads], 'Expected fresh document'
+                assert self.b.js('return localStorage.getItem(arguments[0])', SAVE) is None
+                self.edit(True)
+                names = [self.capture(variant, f'untouched-{round_no}-{take}', 'edit', 'day') for take in (1, 2)]
+                assert self.state() == blank
+                assert self.b.js('return localStorage.getItem(arguments[0])', SAVE) is None
+                by_arm[variant].extend(names)
+                loads.append({'arm': variant, 'round': round_no, 'timeOrigin': time_origin, 'frames': names})
+        comparisons = {}
+        for variant, names in by_arm.items():
+            comparisons[variant] = [helpers.compare_pixels(self.b, self.out, names[0], name) for name in names[1:]]
+        comparisons['buildDrift'] = helpers.compare_pixels(self.b, self.out, by_arm['stock'][0], by_arm['off'][0])
+        comparisons['kitToggle'] = helpers.compare_pixels(self.b, self.out, by_arm['off'][0], by_arm['on'][0])
+        frames = self.receipt['frames']
+        # Preserve the exact old-vs-on PNG check, including its original on-then-stock load order.
+        old, new = (by_arm[variant][2] for variant in ('stock', 'on'))
+        png_equal = frames[old]['sha256'] == frames[new]['sha256']
+        stable = all(not c['changed'] for variant in by_arm for c in comparisons[variant])
+        verdict = 'inconclusive' if not stable else (
+            'changed' if comparisons['buildDrift']['changed'] or comparisons['kitToggle']['changed'] else 'equal')
+        self.receipt['untouchedControls'] = {'loads': loads, 'comparisons': comparisons,
+                                            'decodedVerdict': verdict, 'legacyPngEqual': png_equal}
+        return blank, verdict == 'equal' and png_equal
 
     def stored_record(self, name, rows, raw):
         self.receipt['drafts'][name] = {'floors':len(rows),'bytes':len(raw.encode()),'sha256':self.sha(raw.encode()),
@@ -342,18 +385,9 @@ class Journey:
             self.edit(False)
             self.edit_step('old-shop-ground',A,'ground',0,(A,0),'shop')
             raise AssertionError('The wrong-target plant reached the end of a trusted edit')
-        # Empty preview exercises the opt-in without changing even one mapped/seed floor.
-        self.load('on')
-        blank = self.state()
-        assert len(blank) == 508 and not any(c in IDS for c,l in blank)
-        assert self.b.js('return localStorage.getItem(arguments[0])',SAVE) is None
-        self.edit(True)
-        empty_on = self.capture('on','untouched','edit','day')
-        self.load('stock')
-        assert self.state() == blank
-        self.edit(True)
-        empty_stock = self.capture('stock','untouched','edit','day')
-        assert self.receipt['frames'][empty_stock]['sha256'] == self.receipt['frames'][empty_on]['sha256']
+        # Keep collecting artifacts on a pixel mismatch, but do not pass the gate.
+        blank, empty_ok = self.empty_controls(helpers)
+        visual_failures = [] if empty_ok else ['untouched-controls']
 
         # Real edits in the earlier build, followed by loading the same origin/browser save, not a synthetic import.
         self.edit(False)
@@ -399,25 +433,42 @@ class Journey:
         self.edit(True)
         replay = self.capture('on','carved-reloaded','edit','day')
         frames = self.receipt['frames']
-        assert frames[replay]['sha256'] == frames['on-carved-edit-day']['sha256']
+        if frames[replay]['sha256'] != frames['on-carved-edit-day']['sha256']:
+            visual_failures.append('carved-reload')
 
         self.receipt['pixelChecks'] = {}
         for view, cam in self.receipt['views'].items():
             ox, oy = cam['clip']['x'], cam['clip']['y']
             for light in LIGHTS:
                 suffix = f'{view}-{light}'
-                assert frames[f'stock-old-draft-{suffix}']['sha256'] == frames[f'off-old-draft-{suffix}']['sha256']
+                if frames[f'stock-old-draft-{suffix}']['sha256'] != frames[f'off-old-draft-{suffix}']['sha256']:
+                    visual_failures.append(f'old-draft-{suffix}-stock-off')
                 for region, stage in [('shop','old-draft'),('occupied-upper','old-draft'),('passage','carved')]:
                     polygon = [{'x':p['x']-ox,'y':p['y']-oy} for p in cam['fronts'][region]]
                     v = helpers.compare_pixels(self.b,self.out,f'off-{stage}-{suffix}',f'on-{stage}-{suffix}',polygon)
-                    assert v['count'] >= 300 and v['changed'] >= max(24,.008*v['count']), (suffix,region,v)
+                    if not (v['count'] >= 300 and v['changed'] >= max(24,.008*v['count'])):
+                        visual_failures.append(f'{suffix}-{region}')
                     self.receipt['pixelChecks'][f'{suffix}-{region}'] = v
-            assert frames[f'on-old-draft-{view}-day']['sha256'] != frames[f'on-old-draft-{view}-night']['sha256']
+            if frames[f'on-old-draft-{view}-day']['sha256'] == frames[f'on-old-draft-{view}-night']['sha256']:
+                visual_failures.append(f'{view}-day-night')
 
+        repeat_checks = {}
+        for stage in ('old-draft', 'carved'):
+            for variant in ('off', 'on'):
+                for light in LIGHTS:
+                    first = f'{variant}-{stage}-street-{light}'
+                    v = helpers.compare_pixels(self.b, self.out, first, f'{variant}-{stage}-repeat-street-{light}')
+                    repeat_checks[first] = v
+                    if v['changed']:
+                        visual_failures.append(first+'-unstable')
+        self.receipt['streetRepeatChecks'] = repeat_checks
+        self.receipt['visualFailures'] = visual_failures
+        assert not visual_failures, visual_failures
+
+        assert all(carved.get(k)==v for k,v in blank.items())
         self.receipt.update({'completed':True,'exactOldDraftBytesInBothKitModes':True,'exactUndoRedoAndReopen':True,
                              'untouchedSeedRows':len(blank),'sourceRoad':'w24565914','frontEdge':3,'lotIds':IDS,
                              'cameraAndCropMatched':True,'lightingPresets':LIGHTS})
-        assert all(carved.get(k)==v for k,v in blank.items())
         return self.receipt
 
 
