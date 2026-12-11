@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Uttara · Window Study</title>
+<style>
+:root{color-scheme:dark;--paper:#ededea;--soft:#c0c9c6;--line:#4b5b58;--sky:#101b1d}*{box-sizing:border-box}body{margin:0;color:var(--paper);background:#10191b;font:1rem/1.45 system-ui,sans-serif}button,input{font:inherit}button{min-height:44px;cursor:pointer;padding:.5rem .8rem;color:#e9eeee;background:#192426;border:1px solid #6c817b;border-radius:3px}button:hover,button:focus-visible,input:focus-visible{outline:2px solid #cce7db;outline-offset:2px}button[aria-pressed=true]{background:#e5ecd9;color:#142021;border-color:#e5ecd9;font-weight:700}.wrap{max-width:1200px;margin:auto;padding:0 clamp(1rem,4vw,3.5rem)}header{display:flex;justify-content:space-between;gap:.5rem;align-items:center;min-height:3.6rem;border-bottom:1px solid var(--line)}.tag{color:var(--soft);font: .75rem ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}.top{max-width:42rem;padding:1.35rem 0 1.2rem}.top h1{font-size:clamp(2.6rem,7vw,5.8rem);line-height:.97;letter-spacing:-.085em;margin:0 .04rem .6rem}.top p,.spec p,.notes{color:var(--soft);margin:.35rem 0}.board{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(15rem,.85fr);gap:.95rem}.demo,.spec{border:1px solid var(--line);border-radius:5px;overflow:hidden}.scene{min-height:15rem;background:#182628;display:grid;place-items:center;padding:1.05rem;background-image:repeating-linear-gradient(0deg,#283537 0 1px,transparent 1px 18px),repeating-linear-gradient(90deg,#233032 0 1px,transparent 1px 64px)}.opening{position:relative;width:min(86%,32rem);border:10px solid #767368;border-left-width:13px;box-shadow:0 0 0 1px #999282,9px 12px 0 #0a1314,0 10px 26px #0008;background:#0b1315}.opening canvas{display:block;width:100%;height:auto;aspect-ratio:1.7}.opening:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;background:#373c36;box-shadow:1px 0 #989789;pointer-events:none}.caption{padding:.75rem 1rem;border-top:1px solid var(--line);background:#182225;display:flex;justify-content:space-between;gap:.65rem;flex-wrap:wrap}.caption strong{font-size:.9rem}.spec{padding:1rem;background:#172124}.spec h2{font-size:1.3rem;letter-spacing:-.03em;margin:.2rem 0 .55rem}.row{display:flex;gap:.35rem;flex-wrap:wrap;margin:.55rem 0 1rem}.slider{width:100%;margin:.55rem 0;accent-color:#ddd;min-height:44px}.read{font-family:ui-monospace,monospace;font-size:.85rem;color:#d5ded9}.bench{border-top:1px solid var(--line);padding-top:.75rem;margin-top:1rem}.bench strong{display:block}.notes{padding:1rem 0 1.5rem;font-size:.9rem}.error{color:#ffd5b3}a{color:#e6ede2}@media(max-width:750px){.board{grid-template-columns:1fr}.scene{min-height:13rem;padding:.8rem}.opening{width:89%}.top{padding:1rem 0}.spec{padding:.8rem}}
+</style></head><body><div class="wrap"><header><strong>UTTARA</strong><span class="tag">Rendering prototype</span></header>
+<main><section class="top"><h1>A room that isn’t there.</h1><p>Look left and right through a single window. The apparent room moves with the view even though the window is the only drawn surface.</p></section>
+<div class="board"><section class="demo" aria-label="Window comparison"><div class="scene"><div class="opening"><canvas id="scene" width="480" height="282" aria-label="An original virtual room seen through one window"></canvas></div></div><div class="caption"><strong id="face" aria-live="polite">View-dependent room</strong><span id="path" class="tag">One window surface</span></div></section>
+<aside class="spec"><div class="tag">Visual comparison</div><h2>Change the view</h2><div class="row" role="group" aria-label="Window treatment"><button type="button" data-mode="0" aria-pressed="false">Dark</button><button type="button" data-mode="1" aria-pressed="false">Flat image</button><button type="button" data-mode="2" aria-pressed="true">Parallax</button></div>
+<label for="angle">Viewing angle <output id="degree" class="read" for="angle">−24°</output></label><input class="slider" type="range" min="-52" max="52" value="-24" id="angle"><div class="row" role="group" aria-label="Angle presets"><button type="button" data-yaw="-45">Left</button><button type="button" data-yaw="0">Straight</button><button type="button" data-yaw="45">Right</button></div>
+<div class="bench"><strong>Same surface in every mode</strong><p>One quad, no room mesh, and a 192×128 room atlas. This demonstrates the illusion, not a phone speed result.</p></div></aside></div>
+<p class="notes">Original procedural room artwork. A private experiment, not a change to the live Uttara renderer. Technique: <a href="https://www.proun-game.com/Oogst3D/CODING/InteriorMapping/InteriorMapping.pdf">Interior Mapping</a>.</p>
+</main></div>
+<script>
+'use strict';
+function atlasRGBA(){
+ const pixels=new Uint8Array(192*128*4);
+ for(let y=0;y<128;y++)for(let x=0;x<192;x++){
+  const u=x%64,v=y%64,id=(x>>6)+3*(y>>6),grain=((u*41+v*173+u*v*23)%11)-5;
+  const rgb=[
+   v<8?[103,70,51]:u<18&&v>12?[65+((u>>1)&1)*9,98,105]:[159,139,113],
+   v<8?[103,70,51]:(u>11&&u<53&&v>12&&v<24)||(v>7&&v<17&&(u>=14&&u<19||u>=44&&u<49))?[72,59,52]:u>23&&u<42&&v>36&&v<51?[139,88,62]:[185,157,119],
+   v<8?[103,70,51]:u>11&&u<51&&(v===21||v===37||v>21&&v<37&&u%9<5)?[107,76,59]:[167,135,104],
+   u%16<1||v%16<1?[112,85,63]:[150+(((u>>4)+(v>>4))&1)*12,99,75],
+   v<2||u<2?[138,118,92]:[164,150,123],[64,81,84]
+  ][id];
+  pixels.set([rgb[0]+grain,rgb[1]+grain,rgb[2]+grain,255],4*(y*192+x));
+ }
+ return pixels;
+}
+const vertex='attribute vec2 aPosition; varying mediump vec2 vOpening; void main(){vOpening=(aPosition+1.0)*.5;gl_Position=vec4(aPosition,0.,1.);}';
+const fragment=[
+'#ifdef GL_FRAGMENT_PRECISION_HIGH','precision highp float;','#else','precision mediump float;','#endif',
+'uniform sampler2D uRoomAtlas; uniform vec3 uEyeBox; uniform int uMode; varying mediump vec2 vOpening;',
+'float roomExit(float p,float v,float vz){float edge=v<0.0?p:1.0-p;float a=abs(v);return edge*vz<a?edge/a:1024.0;}',
+'vec3 roomInterior(vec2 uv){',
+' vec3 glass=vec3(0.043,0.074,0.081);',
+' vec3 p=vec3(clamp(uv,0.0,1.0),0.0),d=p-uEyeBox;',
+' d/=max(max(abs(d.x),abs(d.y)),max(abs(d.z),0.00025)); if(d.z<=0.002) return glass;',
+' float tz=1.0/d.z,tx=roomExit(p.x,d.x,d.z),ty=roomExit(p.y,d.y,d.z);',
+' vec3 q=clamp(p+d*min(tz,min(tx,ty)),0.0,1.0); vec2 cell=vec2(1.0,0.0),st=q.xy;',
+' if(tx<=ty&&tx<tz){bool left=d.x<0.0;cell=vec2(left?0.0:2.0,0.0);st=vec2(left?q.z:1.0-q.z,q.y);}',
+' else if(ty<tz){cell=vec2(d.y<0.0?0.0:1.0,1.0);st=q.xz;}',
+' vec3 c=texture2D(uRoomAtlas,(64.0*cell+1.5+61.0*st)/vec2(192.0,128.0)).rgb;',
+' float edge=min(min(p.x,1.0-p.x),min(p.y,1.0-p.y));',
+' return mix(glass,c,smoothstep(0.002,0.10,d.z)*smoothstep(0.002,0.028,edge));',
+'}',
+'void main(){vec3 c=vec3(0.043,0.074,0.081);if(uMode==1)c=texture2D(uRoomAtlas,(vec2(65.5,1.5)+61.0*vOpening)/vec2(192.0,128.0)).rgb;',
+'if(uMode==2)c=roomInterior(vOpening);gl_FragColor=vec4(c,1.0);}'
+].join('\n');
+const clamp=n=>Math.max(0,Math.min(1,n));
+function sample(uv,eye){
+ const p=[clamp(uv[0]),clamp(uv[1]),0],raw=p.map((x,i)=>x-eye[i]),scale=Math.max(...raw.map(Math.abs),.00025),d=raw.map(x=>x/scale);
+ if(d[2]<=.002)return null;
+ const exit=(x,v)=>{const e=v<0?x:1-x,a=Math.abs(v);return e*d[2]<a?e/a:1024};
+ const tz=1/d[2],tx=exit(p[0],d[0]),ty=exit(p[1],d[1]),t=Math.min(tx,ty,tz),q=p.map((x,i)=>clamp(x+t*d[i]));
+ let side='back',cell=[1,0],st=q.slice(0,2);
+ if(tx<=ty&&tx<tz){const left=d[0]<0;side=left?'left':'right';cell=[left?0:2,0];st=[left?q[2]:1-q[2],q[1]];}
+ else if(ty<tz){const bottom=d[1]<0;side=bottom?'floor':'ceiling';cell=[bottom?0:1,1];st=[q[0],q[2]];}
+ return {side,q,cell,atlas:st.map((s,i)=>(64*cell[i]+1.5+61*s)/[192,128][i])};
+}
+function setupGL(gl,atlas){
+ const make=(kind,s)=>{const x=gl.createShader(kind);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+ const p=gl.createProgram();gl.attachShader(p,make(gl.VERTEX_SHADER,vertex));gl.attachShader(p,make(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(p);
+ if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+ gl.useProgram(p);
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ const pos=gl.getAttribLocation(p,'aPosition');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+ const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,192,128,0,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+ for(const x of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,x,gl.LINEAR);
+ for(const x of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,x,gl.CLAMP_TO_EDGE);
+ gl.uniform1i(gl.getUniformLocation(p,'uRoomAtlas'),0);
+ const uEye=gl.getUniformLocation(p,'uEyeBox'),uMode=gl.getUniformLocation(p,'uMode');
+ return (eye,mode)=>{gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.uniform3fv(uEye,eye);gl.uniform1i(uMode,mode);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)};
+}
+function setupFallback(canvas,atlas){
+ canvas.width=176;canvas.height=104;const c=canvas.getContext('2d');
+ if(!c)throw Error('Canvas is unavailable.');
+ const image=c.createImageData(canvas.width,canvas.height),w=canvas.width,h=canvas.height;
+ return (eye,mode)=>{
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const uv=[(x+.5)/w,1-(y+.5)/h];
+   const coord=mode===2?sample(uv,eye)?.atlas:mode===1?[(65.5+61*uv[0])/192,(1.5+61*uv[1])/128]:null;
+   const at=coord?(Math.floor(coord[1]*128)*192+Math.floor(coord[0]*192))*4:-1;
+   const n=4*(y*w+x);
+   image.data[n]=at<0?11:atlas[at];image.data[n+1]=at<0?19:atlas[at+1];image.data[n+2]=at<0?21:atlas[at+2];image.data[n+3]=255;
+  }
+  c.putImageData(image,0,0);
+ };
+}
+function start(){
+ let canvas=document.getElementById('scene'),draw,mode=2,queued=false;
+ const angle=document.getElementById('angle'),face=document.getElementById('face'),path=document.getElementById('path'),degree=document.getElementById('degree'),atlas=atlasRGBA();
+ try{const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false});if(!gl)throw Error('WebGL is unavailable');draw=setupGL(gl,atlas);path.textContent='WebGL · single draw';}
+ catch{const next=canvas.cloneNode();canvas.replaceWith(next);canvas=next;draw=setupFallback(canvas,atlas);path.textContent='CPU preview · not a benchmark'}
+ function frame(){
+  queued=false;const yaw=Number(angle.value),eye=[.5+.83*Math.tan(yaw*Math.PI/180),.52,-.74];
+  draw(eye,mode);degree.textContent=yaw+'°';
+  const center=sample([.5,.5],eye);
+  face.textContent=mode===0?'Dark glass':mode===1?'Flat image · unchanged by the view':center?'Parallax · '+center.side+' surface at center':'Parallax · grazing view';
+ }
+ function queue(){if(!queued){queued=true;requestAnimationFrame(frame)}}
+ angle.addEventListener('input',queue);
+ document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-mode],[data-yaw]');if(!t)return;
+  if(t.dataset.mode!==undefined){mode=Number(t.dataset.mode);document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.mode)===mode));}
+  if(t.dataset.yaw!==undefined)angle.value=t.dataset.yaw;queue();
+ });
+ frame();
+}
+if(typeof document!=='undefined')try{start()}catch{const f=document.getElementById('face');f.textContent='This browser could not draw the preview.';f.classList.add('error')}
+</script></body></html>
