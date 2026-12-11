@@ -34,6 +34,29 @@ if (!result.Roads[0].Source.GetProperty("bridge").GetBoolean() ||
     throw new InvalidOperationException("Source geometry or bridge metadata changed");
 Console.WriteLine("Context geometry: crossings, point and edge contacts, holes, line not closed, concave bbox exclusion");
 
+double[][] shell = [[-2,-2],[6,-2],[6,6],[-2,6]], quad = [[0,0],[4,0],[4,4],[0,4]];
+double[][] pocket = [[-1,-1],[5,-1],[5,5],[3.5,5],[3.5,4],[3,3],[2.5,4],[2.5,5],[-1,5]];
+foreach (var hole in new[] { pocket, pocket.Reverse().ToArray() })
+{
+    CheckDesign(quad, hole, true);
+    CheckDesign(quad.Select(p => new[]{p[0],p[1]-.1}).ToArray(), hole, true);
+    CheckDesign(quad.Select(p => new[]{p[0],p[1]+.1}).ToArray(), hole, true);
+}
+CheckDesign(quad, pocket.Select(p => p[0]==3 ? new[]{3d,0d} : p).ToArray(), true);
+CheckDesign(quad, [[-1,-1],[5,-1],[5,5],[-1,5]], false);
+CheckDesign(quad, [[-1,-1],[4,-1],[4,5],[-1,5]], false);
+CheckDesign(quad, [[-1,-1],[5,-1],[5,5],[3,4],[-1,5]], false);
+CheckDesign(quad, [[1,1],[3,1],[3,3],[1,3]], true);
+Console.WriteLine("Designer courtyard: aligned positive-area notch rejected; courtyard and shared-wall contact allowed");
+
+void CheckDesign(double[][] ring, double[][] hole, bool collision)
+{
+    var world = JsonSerializer.SerializeToElement(new { buildings = new[] { new { id="fixture", pts=shell, holes=new[] {hole} } } });
+    try { DistrictSnapshot.CheckDesignFootprints(world, [("annex",ring,Box.Of(ring))]); }
+    catch (InvalidDataException e) when (collision && e.Message == "Designer lot annex overlaps mapped building fixture") { return; }
+    if (collision) throw new InvalidOperationException("Missed positive-area designer lot overlap");
+}
+
 static void Expect(ContextFeature[] rows, params string[] ids)
 {
     if (!rows.Select(row => row.Id).SequenceEqual(ids))

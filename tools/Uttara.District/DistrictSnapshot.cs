@@ -82,6 +82,54 @@ static class DistrictSnapshot
             output.Count-fitted.Count,fitted.Count,unique.Count,DistrictContext.Build(world,outline));
     }
 
+    public static bool StrictlyInside(double[][] face, double[][] ring) =>
+        ring.All(p => Side(face, p) > 0) && !Edges(ring).Any(e => Edges(face).Any(f =>
+            Crosses(e, f) || OnSegment(e.A,e.B,f.A)));
+
+    public static void CheckDesignFootprints(JsonElement world, List<(string Handle, double[][] Ring, Box Box)> designs)
+    {
+        var extent = new Box(designs.Min(s => s.Box.X), designs.Min(s => s.Box.Z), designs.Max(s => s.Box.U), designs.Max(s => s.Box.V));
+        foreach (var building in world.GetProperty("buildings").EnumerateArray())
+        {
+            var points = building.GetProperty("pts");
+            var bounds = Bounds(points);
+            if (!extent.Near(bounds, 0)) continue;
+            double[][]? shell = null;
+            double[][][]? holes = null;
+            foreach (var (handle, ring, box) in designs)
+            {
+                if (!bounds.Near(box, 0)) continue;
+                shell ??= ReadRing(points);
+                holes ??= building.TryGetProperty("holes", out var h) ? h.EnumerateArray().Select(ReadRing).ToArray() : [];
+                if (DesignOverlaps(ring, shell, holes))
+                    throw new InvalidDataException($"Designer lot {handle} overlaps mapped building {building.GetProperty("id").GetString()}");
+            }
+        }
+    }
+
+    static bool DesignOverlaps(double[][] quad, double[][] shell, double[][][] holes)
+    {
+        var center = new[] {quad.Average(p => p[0]), quad.Average(p => p[1])};
+        if (Side(shell, center) > 0 && holes.All(h => Side(h, center) < 0)) return true;
+        return Edges(shell).Any(e => Enters(e.A, e.B)) || holes.Any(h => Edges(h).Any(e => Enters(e.A, e.B)));
+
+        bool Enters(double[] start, double[] end)
+        {
+            decimal lo = 0, hi = 1;
+            foreach (var (a,b) in Edges(quad))
+            {
+                decimal dx = (decimal)b[0] - (decimal)a[0], dz = (decimal)b[1] - (decimal)a[1];
+                decimal Left(double[] p) => dx * ((decimal)p[1] - (decimal)a[1]) - dz * ((decimal)p[0] - (decimal)a[0]);
+                decimal u = Left(start), v = Left(end);
+                if (u <= 0 && v <= 0) return false;
+                if (u <= 0) lo = Math.Max(lo, u / (u - v));
+                if (v <= 0) hi = Math.Min(hi, u / (u - v));
+                if (lo >= hi) return false;
+            }
+            return true;
+        }
+    }
+
     static long Microns(double x) => checked((long)Math.Round(x*1_000_000d, MidpointRounding.AwayFromZero));
     static double NormalizePoint(double x) => Microns(x)/1_000_000d;
     static double[][]? NormalizeRing(double[][]? r) =>
@@ -132,13 +180,15 @@ static class DistrictSnapshot
     }
     static bool Crosses((double[] A,double[] B) e,(double[] A,double[] B) f) =>
         Turn(e.A,e.B,f.A)*Turn(e.A,e.B,f.B)<0 && Turn(f.A,f.B,e.A)*Turn(f.A,f.B,e.B)<0;
+    static bool OnSegment(double[] a, double[] b, double[] p) =>
+        Turn(a,b,p)==0 && p[0]>=Math.Min(a[0],b[0]) && p[0]<=Math.Max(a[0],b[0])
+        && p[1]>=Math.Min(a[1],b[1]) && p[1]<=Math.Max(a[1],b[1]);
     static int Side(double[][] r, double[] p)
     {
         var inside = false;
         foreach (var (a,b) in Edges(r))
         {
-            if (Turn(a,b,p)==0 && p[0]>=Math.Min(a[0],b[0]) && p[0]<=Math.Max(a[0],b[0])
-                && p[1]>=Math.Min(a[1],b[1]) && p[1]<=Math.Max(a[1],b[1])) return 0;
+            if (OnSegment(a,b,p)) return 0;
             if ((a[1]>p[1])!=(b[1]>p[1]) && p[0]<a[0]+(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])) inside = !inside;
         }
         return inside ? 1 : -1;

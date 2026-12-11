@@ -3,5 +3,5 @@
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../DistrictContext.cs" Link="DistrictContext.cs" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../Uttara.District.csproj" /></ItemGroup>
 </Project>

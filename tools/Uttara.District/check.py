@@ -175,6 +175,36 @@ rejects([*snap_cmd[:2], str(variant_source), *snap_cmd[3:]], b"canonical fitted 
 variant_world = evidence / "snapshot-wrong-world.json"
 variant_world.write_bytes(world_path.read_bytes() + b" ")
 rejects([*snap_cmd[:-1], str(variant_world)], b"raw atlas bytes changed")
+overlay_path = evidence / "designer-lots.json"
+overlay_cmd = [*snap_cmd[:3], str(registry), "--design-overlay", str(overlay_path), str(world_path)]
+parent = next(c for c in occupied if c["building"] == "w502051101")
+handle = parent["face"] + ":test-annex"
+annex = {"handle": handle, "face": parent["face"], "corners": [*parent["corners"][1::-1], handle+":2", handle+":3"],
+         "points": [*parent["points"][1::-1], [2061.19, 242.82], [2084.09, 240.42]]}
+overlay_path.write_text(json.dumps([annex]), encoding="utf-8")
+designed = json.loads(subprocess.run(overlay_cmd, capture_output=True, check=True, timeout=90).stdout)
+proof = designed["proof"]
+need(designed.get("designerLots") == [handle] and "snapshot" not in designed and proof["witness"] == result["witness"]
+     and len(proof["replay"]["lots"]) == 390 and proof["replay"]["seed"] == result["replay"]["seed"],
+     "clear designer annex lost a source floor or failed to add exactly one lot")
+rejects([*overlay_cmd[:2], str(variant_source), *overlay_cmd[3:]], b"canonical fitted adapter")
+rejects([*overlay_cmd[:-1], str(variant_world)], b"raw atlas bytes changed")
+for index in (3, 5):
+    bad_path = overlay_cmd.copy()
+    bad_path[index] = str(evidence)
+    rejects(bad_path, b"")
+invalid_registry = evidence / "invalid-ledger.json"
+for key in ("lots", "vertices"):
+    broken = {"version": 1, "frame": source["frame"], "lots": [], "vertices": []}
+    broken[key] = [None]
+    invalid_registry.write_text(json.dumps(broken), encoding="utf-8")
+    rejects([*overlay_cmd[:3], str(invalid_registry), *overlay_cmd[4:]], b"Invalid persistent ID ledger")
+invalid_registry.unlink()
+print("Directory paths and null ledger rows rejected with exit 2 and no output")
+annex["points"][2:] = [[2061.08, 241.82], [2083.98, 239.42]]
+overlay_path.write_text(json.dumps([annex]), encoding="utf-8")
+rejects(overlay_cmd, b"overlaps mapped building w502051135")
+print("Designer annex: clear lot kept all 508 floors; extended lot hitting w502051135 refused")
 variant_world.unlink()
 print("Complete snapshot: 640 raw buildings, 538 retained and 102 fitted; mismatched map and fit rejected")
 print("Source context: 139 road segments (including the overbridge), one water area, no waterways or green areas in the frame")

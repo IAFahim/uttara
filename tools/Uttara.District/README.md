@@ -42,3 +42,13 @@ local X-east, Z-north metre coordinates, plus original source and attribution.
 `layer` describes relative stack order, not measured road, bridge or terrain
 elevation. Widths retain their original source and may be estimates.
 Map data: © OpenStreetMap contributors, [ODbL 1.0](../../data/ODbL.md).
+
+### Designer lots on the pinned map
+
+```sh
+dotnet run --project tools/Uttara.District -- source.json previous-registry.json --design-overlay lots.json site/data/world.json
+```
+
+Use the canonical source unchanged. Put only the authored lots in a separate, nonempty JSON array. Each row takes `handle`, `face`, `corners` (four vertex handles), and `points` (four counterclockwise convex X/Z metre pairs). Prefix the lot handle with its face ID and a colon. To grow sideways, share a complete edge with the original corner handles in reverse order. Reuse the returned registry across imports.
+
+The compiler checks the source and atlas seals, then tests the **centimetre-rounded** new lots against their dry road face, the existing protected masks, the mapped building footprints (including holes), and the other admitted lots. Contact with the road-face boundary is rejected. Overlapping building interiors are rejected; a lot wholly in a courtyard or sharing only a wall is allowed. A rejected overlay returns exit 2 without a partial result. A valid one returns `{proof, designerLots}`: the ordinary replay and solver witness plus the authored lot handles, not a canonical snapshot or evidence that the real land is vacant. The legacy unsealed import remains caller-authored and does not perform this atlas check.
