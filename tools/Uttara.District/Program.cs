@@ -4,26 +4,31 @@ using System.Text.Json;
 using Uttara.Blocks;
 
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-var snapshotMode = args.Length >= 3 && args[^2] == "--world";
-var inputCount = args.Length - (snapshotMode ? 2 : 0);
+var overlayMode = args.Length >= 4 && args[^3] == "--design-overlay";
+var snapshotMode = !overlayMode && args.Length >= 3 && args[^2] == "--world";
+var inputCount = args.Length - (overlayMode ? 3 : snapshotMode ? 2 : 0);
 if (inputCount is < 1 or > 2)
-{ Console.Error.WriteLine("Usage: Uttara.District <source.json> [previous-registry.json] [--world <pinned-world.json>]"); return 2; }
+{ Console.Error.WriteLine("Usage: Uttara.District <source.json> [previous-registry.json] [--world <pinned-world.json> | --design-overlay <lots.json> <pinned-world.json>]"); return 2; }
 try
 {
     var d = JsonSerializer.Deserialize<District>(File.ReadAllBytes(args[0]), json) ?? throw new InvalidDataException("No district");
-    if (snapshotMode) d = DistrictSnapshot.Normalize(d);
-    using var rawWorld = snapshotMode ? DistrictSnapshot.Open(d, args[^1]) : null;
+    if (snapshotMode || overlayMode) d = DistrictSnapshot.Normalize(d);
+    using var rawWorld = snapshotMode || overlayMode ? DistrictSnapshot.Open(d, args[^1]) : null;
     var registry = inputCount == 2 ? JsonSerializer.Deserialize<Registry>(File.ReadAllBytes(args[1]), json) : new Registry(1, d.Frame, [], []);
     if (d.Version != 1 || registry is null || registry.Version != 1 || registry.Frame != d.Frame) throw new InvalidDataException("Incompatible frame or registry");
-    var cells = d.Cells.OrderBy(c => c.Handle, StringComparer.Ordinal).ToArray();
+    var designs = overlayMode ? DesignerLot.Read(args[^2]) : [];
+    var cells = d.Cells.OrderBy(c => c.Handle, StringComparer.Ordinal).Concat(designs.OrderBy(c => c.Handle, StringComparer.Ordinal)).ToArray();
+    var designRings = new List<(string Handle, double[][] Ring, Box Box)>();
     var seen = new HashSet<string>(StringComparer.Ordinal);
     var faces = d.Faces.ToDictionary(f => f.Id, _ => new Counts(), StringComparer.Ordinal);
     var lotKeys = new IdLedger(registry.Lots); var vertexKeys = new IdLedger(registry.Vertices);
     var vs = new Dictionary<int, Vertex>(); var lots = new List<Lot>(); var seed = new List<Block>();
     var masks = d.Masks.Select(m => (m, box: Box.Of(m.Points))).ToArray();
     var admitted = new List<Cell>(); var excluded = new SortedDictionary<string, int>(StringComparer.Ordinal);
-    foreach (var c in cells)
+    for (int index = 0; index < cells.Length; index++)
     {
+        var c = cells[index];
+        bool design = index >= d.Cells.Length;
         if (string.IsNullOrEmpty(c.Handle) || !seen.Add(c.Handle) || !faces.TryGetValue(c.Face, out var count)
             || !c.Handle.StartsWith(c.Face + ":", StringComparison.Ordinal) || c.Corners.Length != 4 || c.Points.Length != 4
             || c.Points.Any(p => p.Length != 2 || p.Any(n => !double.IsFinite(n)))) throw new InvalidDataException("Invalid source lot");
@@ -39,8 +44,16 @@ try
         if (conflicts.Length != 0)
         {
             var reason = string.Join("+", conflicts);
+            if (design) throw new InvalidDataException($"Designer lot {c.Handle} meets protected {reason} geometry");
             excluded[reason] = excluded.GetValueOrDefault(reason) + 1;
             count.MaskConflict++; continue;
+        }
+        if (design)
+        {
+            var face = d.Faces.First(f => f.Id == c.Face);
+            if (face.Wet || !DistrictSnapshot.StrictlyInside(face.Boundary!, ring))
+                throw new InvalidDataException($"Designer lot {c.Handle} must be inside its named dry road face");
+            designRings.Add((c.Handle,ring,box));
         }
         var corners = new int[4];
         for (int i = 0; i < 4; i++)
@@ -57,6 +70,7 @@ try
         for (int i = 0; i < c.Levels; i++)
             seed.Add(new Block(id, i, 10 * family + (c.Levels == 1 ? 0 : i == 0 ? 1 : i + 1 == c.Levels ? 3 : 2)));
     }
+    if (overlayMode) DistrictSnapshot.CheckDesignFootprints(rawWorld!.RootElement, designRings);
     var topology = new Topology(vs.Values, lots); var board = new Board(topology, seed);
     var variants = (from family in Enumerable.Range(1, 4) from role in Enumerable.Range(0, 4) from alt in Enumerable.Range(0, 2)
                     let kind = 10 * family + role select new Variant(kind * 10 + alt, kind, 0, 0, 0, 0,
@@ -74,10 +88,11 @@ try
         excluded, faces, occupiedLots = seed.Count(b=>b.Level==0), blocks = placements.Length,
         digest = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(witness,json))).ToLowerInvariant() };
     var proof = new {summary, registry = new Registry(1,d.Frame,lotKeys.Entries(),vertexKeys.Entries()), replay, palette, witness};
-    if (rawWorld is null) Console.WriteLine(JsonSerializer.Serialize(proof, json));
+    if (overlayMode) Console.WriteLine(JsonSerializer.Serialize(new { proof, designerLots = designRings.Select(x => x.Handle) }, json));
+    else if (!snapshotMode) Console.WriteLine(JsonSerializer.Serialize(proof, json));
     else
     {
-        var snapshot = DistrictSnapshot.Build(rawWorld.RootElement, d, admitted, witness);
+        var snapshot = DistrictSnapshot.Build(rawWorld!.RootElement, d, admitted, witness);
         Console.WriteLine(JsonSerializer.Serialize(new { proof, snapshot }, json));
     }
     return 0;
