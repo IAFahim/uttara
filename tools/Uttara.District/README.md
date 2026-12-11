@@ -52,3 +52,20 @@ dotnet run --project tools/Uttara.District -- source.json previous-registry.json
 Use the canonical source unchanged. Put only the authored lots in a separate, nonempty JSON array. Each row takes `handle`, `face`, `corners` (four vertex handles), and `points` (four counterclockwise convex X/Z metre pairs). Prefix the lot handle with its face ID and a colon. To grow sideways, share a complete edge with the original corner handles in reverse order. Reuse the returned registry across imports.
 
 The compiler checks the source and atlas seals, then tests the **centimetre-rounded** new lots against their dry road face, the existing protected masks, the mapped building footprints (including holes), and the other admitted lots. Contact with the road-face boundary is rejected. Overlapping building interiors are rejected; a lot wholly in a courtyard or sharing only a wall is allowed. A rejected overlay returns exit 2 without a partial result. A valid one returns `{proof, designerLots}`: the ordinary replay and solver witness plus the authored lot handles, not a canonical snapshot or evidence that the real land is vacant. The legacy unsealed import remains caller-authored and does not perform this atlas check.
+
+### Rebuild one example from a clean checkout
+
+From the repository root, use a new output directory for each run:
+
+```sh
+dotnet build tools/Uttara.District -c Release
+dotnet build tools/Uttara.Cli -c Release
+python3 tools/Uttara.District/examples/annex.py ./annex-one
+python3 tools/Uttara.District/examples/annex.py ./annex-two --two-storey
+```
+
+The [3 m annex](examples/annex.json) is a design exercise against the pinned map, not a mapped extension or proof the site is vacant. Both runs add the same lot off edge 0 of lot 178. The first adds one complete ground-level block (kind 20); the second uses a base (21) and cap (23). Growing a base alone is a valid edit, but cannot be solved with this palette because its open top requires a cap.
+
+Each directory includes a new source export, the original and extended ID ledgers, the edit and solve requests, and the final `result.json`. The pinned example has 390 lots in both versions, 509 versus 510 placements, and the same topology hash (`942dcd08…`). No application or browser state is used; both boards preserve the original 508 placements.
+
+Carving away that capped extension’s ground block also passes the structural replay: the upper block has lateral support from the parent. It still cannot be assigned a matching variant over the now-empty space below. Undo restores the solved two-storey result. Treat only a successful `solve`, not an applied edit, as a finished variant layout.
