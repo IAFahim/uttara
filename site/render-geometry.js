@@ -53,6 +53,7 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
     const path=o.profile?.points||o.streetPath||r,ys=o.profile?.y||null;ribbon(m,path,w,ys||y,mat,major?2:foot?0:3,Math.min(45,w));drawStreetCorners(m,o,mat,y);
     drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){
+   const rr=o.lotSetback?.rings??o.rr,r=rr[0];
    const {min,h,floor}=buildingMeasures(o),mat=swatch(o.art?.wall||'plaster'),roof=swatch(o.art?.roof||'roof'),style=o.art?.cityMassing?13:o.art?.kind==='veranda'?9:['terrace','reference-office'].includes(o.art?.kind)?10:o.art?.kind==='utility'?11:o.art?.kind==='low-masonry'?12:o.art?.kind==='retail'?1:13;
    if(!replaceBuilding?.(m,f)){
     const walls=decorateWalls?.(m,o)??m
@@ -69,7 +70,7 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
  return meshes
 }
 export function nearestFeature(model,x,n,radius=50){const candidates=new Set();for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((n-radius)/512);j<=Math.floor((n+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])candidates.add(o);
- let best=null,d=radius*radius;for(const o of candidates){if(x<o.b[0]-radius||n<o.b[1]-radius||x>o.b[2]+radius||n>o.b[3]+radius)continue;const p=o.rr[0];if(o.layer==='buildings'){const inside=q=>{let hit=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>n)!==(b[1]>n)&&x<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};if(inside(p)&&!o.rr.slice(1).some(inside))return o;continue}for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(x-a[0]-t*u)**2+(n-a[1]-t*v)**2;if(ds<d){d=ds;best=o}}}return best}
+ let best=null,d=radius*radius;for(const o of candidates){if(x<o.b[0]-radius||n<o.b[1]-radius||x>o.b[2]+radius||n>o.b[3]+radius)continue;const p=o.rr[0];if(o.layer==='buildings'){const inside=q=>{let hit=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>n)!==(b[1]>n)&&x<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};const rr=o.lotSetback?.rings??o.rr;if(inside(rr[0])&&!rr.slice(1).some(inside))return o;continue}for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(x-a[0]-t*u)**2+(n-a[1]-t*v)**2;if(ds<d){d=ds;best=o}}}return best}
 
 export function findRoad(model,x,z,{radius=120,elevation=null,paved=false}={}){
  const roads=new Set;for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((z-radius)/512);j<=Math.floor((z+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='roads')roads.add(o);

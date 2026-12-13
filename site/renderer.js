@@ -34,7 +34,8 @@ export async function createUttaraRenderer(canvas,options){
  const model=makeFeatures(world,profile,gameFootprintFor),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
  const starterCells=cityStyle?buildPainterGrid(world,model):[]
- const roadFrameRequested=new URLSearchParams(globalThis.location?.search??'').get('painter-area')==='sector3-road-frame'
+ const ap=new URLSearchParams(globalThis.location?.search??'')
+ const roadFrameRequested=ap.get('painter-area')==='sector3-road-frame'
  let roadFrame=null,seedPlan=null,framedCells=null
  if(cityStyle&&roadFrameRequested){
   const [{buildSector3Topology},{buildSector3Cells,alignSector3Footprints},{planSector3MapSeed}]=await Promise.all([
@@ -89,6 +90,10 @@ export async function createUttaraRenderer(canvas,options){
   Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[1])))
  ]:null;
  const pickWalls=new Map(),wallMargin=180
+ if(cityStyle&&!roadFrameRequested&&ap.get('road-edge-lots')==='1'){
+  try{await (await import('./lot-setback-preview.js')).previewLotSetbacks(model,world,painterBounds)}
+  catch(e){console.warn('Road-edge lot preview not loaded:',e.message)}
+ }
  const gameWallSelections=new Map();
  const insetWalls=cityInsetWalls(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
 
@@ -363,7 +368,7 @@ export async function createUttaraRenderer(canvas,options){
  add(canvas,'pointerdown',e=>{if(painterEdit&&!painterMove&&!(e.button===1||e.button===0&&e.shiftKey&&!e.altKey))return;canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,btn:e.button,shift:e.shiftKey});if(pointers.size===1)drag=false;if(pointers.size===2){const a=[...pointers.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};drag=true}canvas.style.cursor='grabbing'});
  add(canvas,'pointermove',e=>{const a=pointers.get(e.pointerId);if(!a)return;const dx=e.clientX-a.x,dy=e.clientY-a.y;a.x=e.clientX;a.y=e.clientY;if(Math.hypot(a.x-a.ox,a.y-a.oy)>4)drag=true;if(pointers.size===2&&pinch){const q=[...pointers.values()],d=Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y),px=(q[0].x+q[1].x)/2,py=(q[0].y+q[1].y)/2;if(d>5&&pinch.d>5)zoom(pinch.d/d);move(py-pinch.y,-(px-pinch.x),mode==='street'?.05:distance*.0015);pinch={d,x:px,y:py}}
  else if(pointers.size===1){if(a.btn===1||a.btn===2||a.shift)move(dy,-dx,mode==='street'?.04:distance*.00135);else{heading+=(mode==='street'?1:-1)*dx*.0055;if(mode==='street')streetPitch=clamp(streetPitch-dy*.0045,-1.1,1.15);else pitch=clamp(pitch+dy*.006,.12,1.52)}}invalidate()});
- function upPointer(e){const a=pointers.get(e.pointerId);if(!a)return;if(!drag&&e.type==='pointerup'&&a.btn!==2&&!painterEdit){selected=pick(e);if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??gameWallSelections.get(selected.id)??null)}pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;canvas.style.cursor='grab';invalidate()}
+ function upPointer(e){const a=pointers.get(e.pointerId);if(!a)return;if(!drag&&e.type==='pointerup'&&a.btn!==2&&!painterEdit){selected=pick(e);if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??selected.lotSetback??gameWallSelections.get(selected.id)??null)}pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;canvas.style.cursor='grab';invalidate()}
  add(canvas,'pointerup',upPointer);add(canvas,'pointercancel',upPointer);add(canvas,'wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*.0014,-.65,.65)))},{passive:false});
  add(window,'keydown',e=>{if(painterEdit||e.target?.matches?.('input,textarea,select,button')||e.altKey||e.ctrlKey||e.metaKey||!canvas.offsetParent)return;const k=e.key.toLowerCase();if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoom(.8);else if(k==='-')zoom(1.25);else keys.add(k);invalidate()});add(window,'keyup',e=>keys.delete(e.key.toLowerCase()));add(window,'blur',()=>keys.clear());add(canvas,'webglcontextlost',e=>{e.preventDefault();options.onError?.('Graphics context lost. Reload the 3D view or use the street atlas.')});
  const ro=new ResizeObserver(resize);ro.observe(canvas);resize();reset();
@@ -387,7 +392,7 @@ export async function createUttaraRenderer(canvas,options){
   painterAnimate,isPainterAnimating:()=>motions.size>0,clearPainterAnimations(){if(!motions.size)return;for(const fx of motions.values())retire(fx.surface);motions.clear();painterSurfaceDirty=true;invalidate()},redrawPainter(){painterDirty=true;invalidate()},
   setMode(v){if(v==='street'&&mode!=='street')streetStart(x,n);else if(v==='orbit'&&mode!=='orbit'){mode='orbit';distance=260;pitch=.67;invalidate()}},
   setLayer(k,v){if(k in layers)layers[k]=!!v;invalidate()},setLighting(k){if(k==='sunset')k='gold';if(k in LIGHTS){light=k;invalidate()}},
-  select(id){selected=model.registry.get(String(id));if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??gameWallSelections.get(selected.id)??null);return selected?.f},
+  select(id){selected=model.registry.get(String(id));if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??selected.lotSetback??gameWallSelections.get(selected.id)??null);return selected?.f},
   setSurface(id,value){return result.setSurfaces({[id]:value})>0},
   setSurfaces(values){const dirty=new Set;let count=0;for(const [raw,val] of Object.entries(values||{})){const id=String(raw);if(!['mud','asphalt','concrete',undefined,null,''].includes(val))continue;const a=model.registry.get('roads:'+id);if(!a)continue;count++;if(val===(overrides.get(id)??null))continue;if(val)overrides.set(id,val);else overrides.delete(id);dirty.add(a)}if(dirty.size)for(const g of model.groups)if(g.layer==='roads'&&g.features.some(f=>dirty.has(f)))build(g);if(dirty.size)invalidate();return count},
   dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();listeners.forEach(f=>f());surfaces.forEach(s=>clearSurface(gl,s.gpu));tex.forEach(t=>gl.deleteTexture(t));gl.deleteProgram(p.p)}};
