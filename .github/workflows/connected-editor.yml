@@ -41,6 +41,7 @@ jobs:
           node tools/check-city-buildings.mjs --out "$receipt/city-building-coverage.json"
           node tools/check-city-buildings.mjs --game --out "$receipt/game-building-coverage.json"
           python3 - "$receipt" <<'PY'
+          import hashlib
           import json
           from pathlib import Path
           import sys
@@ -50,6 +51,13 @@ jobs:
               for path in ("renderer.js", "render-geometry.js"):
                   before["inputHashes"].pop(path)
                   after["inputHashes"].pop(path)
+              def sha(path):
+                  return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+              assert after["inputHashes"].pop("mrt6-station-grade.js") == sha("site/mrt6-station-grade.js")
+              assert after.pop("auditScriptSha256") == sha("tools/check-city-buildings.mjs")
+              before.pop("auditScriptSha256")
+              assert after["summary"]["mainTriangles"] - before["summary"]["mainTriangles"] == 519, name + ": unexpected MRT-6 mesh delta"
+              after["summary"]["mainTriangles"] -= 519
               assert before == after, name + ": source coverage or baseline statistics changed"
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
