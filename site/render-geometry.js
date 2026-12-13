@@ -1,3 +1,4 @@
+import {elevatedStation,emitStationShell,stationColumnWidth} from './mrt6-station-grade.js'
 import {isLakeFootway} from './civic-lake.js'
 import {renderParapet} from './roof-massing.js'
 import earcut from './vendor/earcut.js';
@@ -18,7 +19,7 @@ export class Mesh {
  constructor(){this.v=[];this.i=[]}
  vert(x,y,n,nx,ny,nn,mat,u,v,kind,misc){this.v.push(x,y,-n,nx,ny,-nn,mat,u,v,kind,misc);return this.v.length/11-1}
  quad(a,b,c,d){this.i.push(a,b,c,a,c,d)}
- face(points,y,mat,kind=0,misc=0){const holes=[],flat=[];let j=0;for(const p of points){if(j++)holes.push(flat.length/2);for(const [x,n] of p)flat.push(x,n)}const tri=earcut(flat,holes);let base=this.v.length/11;for(let k=0;k<flat.length;k+=2)this.vert(flat[k],y,flat[k+1],0,1,0,mat,flat[k],flat[k+1],kind,misc);for(const i of tri)this.i.push(base+i)}
+ face(points,y,mat,kind=0,misc=0,bottom=false){const holes=[],flat=[];let j=0;for(const p of points){if(j++)holes.push(flat.length/2);for(const [x,n] of p)flat.push(x,n)}const tri=earcut(flat,holes);let base=this.v.length/11;for(let k=0;k<flat.length;k+=2)this.vert(flat[k],y,flat[k+1],0,bottom?-1:1,0,mat,flat[k],flat[k+1],kind,misc);if(bottom)tri.reverse();for(const i of tri)this.i.push(base+i)}
  wall(a,b,lo,hi,mat,kind=0,misc=0,out=1){const dx=b[0]-a[0],dn=b[1]-a[1],len=Math.hypot(dx,dn);if(len<.03)return;const nx=out*dn/len,nn=-out*dx/len;this.quad(this.vert(a[0],lo,a[1],nx,0,nn,mat,0,lo,kind,misc),this.vert(b[0],lo,b[1],nx,0,nn,mat,len,lo,kind,misc),this.vert(b[0],hi,b[1],nx,0,nn,mat,len,hi,kind,misc),this.vert(a[0],hi,a[1],nx,0,nn,mat,0,hi,kind,misc))}
  box(q){if(!(q.w>0&&q.d>0&&q.h>0)||!Number.isFinite(q.x+q.y+q.z))return;const {x,z,w,d,h}=q,y=q.y;if(q.shape==='shaft'||q.shape==='crown'){const seg=8,rings=q.shape==='shaft'?[[-.5,1],[.5,1]]:[[-.5,.12],[-.28,.83],[.08,1],[.35,.69],[.5,.10]],mat=swatch(q.swatch||'leaf');let prev=null;for(const [f,r] of rings){const cur=[];for(let i=0;i<seg;i++){const a=i*2*Math.PI/seg+(q.yaw||0),nx=Math.cos(a),nn=Math.sin(a);cur.push(this.vert(x+nx*w*r*.5,y+h*f,z+nn*d*r*.5,nx*.8,f,nn*.8,mat,0,0,0,0))}if(prev)for(let i=0;i<seg;i++)this.quad(prev[i],prev[(i+1)%seg],cur[(i+1)%seg],cur[i]);prev=cur}return}const cs=Math.cos(q.yaw||0),sn=Math.sin(q.yaw||0),p=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([a,b])=>[x+a*cs+b*sn,z-a*sn+b*cs]);const mat=swatch(q.swatch||'concrete');for(let i=0;i<4;i++)this.wall(p[i],p[(i+1)%4],y-h/2,y+h/2,mat);this.face([p],y+h/2,mat);if(q.solidBottom){
  const lo=y-h/2,i=p.map(([px,pz])=>this.vert(px,lo,pz,0,-1,0,mat,px,pz,0,0));
@@ -54,7 +55,9 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
     drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){
    const {min,h,floor}=buildingMeasures(o),mat=swatch(o.art?.wall||'plaster'),roof=swatch(o.art?.roof||'roof'),style=o.art?.cityMassing?13:o.art?.kind==='veranda'?9:['terrace','reference-office'].includes(o.art?.kind)?10:o.art?.kind==='utility'?11:o.art?.kind==='low-masonry'?12:o.art?.kind==='retail'?1:13;
-   if(!replaceBuilding?.(m,f)){
+   const station=elevatedStation(o);
+   if(station)emitStationShell(m,rr,station,h,{concrete:swatch('concrete'),glass:swatch('glass'),roof});
+   else if(!replaceBuilding?.(m,f)){
     const walls=decorateWalls?.(m,o)??m
     if(!(o.art?.cityMassing&&rr.length===1&&renderParapet(walls,r,min,h,{wall:mat,roof,trim:swatch('concrete')},13,floor))){
      for(let j=0;j<rr.length;j++){const p=rr[j],out=(polygonArea(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)walls.wall(p[k],p[(k+1)%p.length],min,h,mat,style,floor,out)}
@@ -68,8 +71,8 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
  if(emitDetail)for(const s of mods||[])emitDetail(s.kind,s,b=>meshes.props.box(b));
  return meshes
 }
-export function nearestFeature(model,x,n,radius=50){const candidates=new Set();for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((n-radius)/512);j<=Math.floor((n+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])candidates.add(o);
- let best=null,d=radius*radius;for(const o of candidates){if(x<o.b[0]-radius||n<o.b[1]-radius||x>o.b[2]+radius||n>o.b[3]+radius)continue;const p=o.rr[0];if(o.layer==='buildings'){const inside=q=>{let hit=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>n)!==(b[1]>n)&&x<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};if(inside(p)&&!o.rr.slice(1).some(inside))return o;continue}for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(x-a[0]-t*u)**2+(n-a[1]-t*v)**2;if(ds<d){d=ds;best=o}}}return best}
+export function nearestFeature(model,x,n,radius=50,groundOnly=false){const candidates=new Set();for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((n-radius)/512);j<=Math.floor((n+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])candidates.add(o);
+ let best=null,d=radius*radius;for(const o of candidates){if(x<o.b[0]-radius||n<o.b[1]-radius||x>o.b[2]+radius||n>o.b[3]+radius)continue;const p=o.rr[0];if(o.layer==='buildings'){const columns=groundOnly&&elevatedStation(o);if(columns){const half=stationColumnWidth/2;if(columns.some(([cx,cz])=>Math.abs(x-cx)<=half&&Math.abs(n-cz)<=half))return o;continue}const inside=q=>{let hit=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>n)!==(b[1]>n)&&x<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};if(inside(p)&&!o.rr.slice(1).some(inside))return o;continue}for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(x-a[0]-t*u)**2+(n-a[1]-t*v)**2;if(ds<d){d=ds;best=o}}}return best}
 
 export function findRoad(model,x,z,{radius=120,elevation=null,paved=false}={}){
  const roads=new Set;for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((z-radius)/512);j<=Math.floor((z+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='roads')roads.add(o);
