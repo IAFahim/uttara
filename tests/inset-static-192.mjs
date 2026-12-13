@@ -106,7 +106,8 @@ for(const group of model.groups)if(group.layer==='buildings'){
 assert.deepEqual(seen,ids);assert.equal(activePrior.size,75)
 assert.equal(stats.openings,576);assert.equal(stats.triangles,9216);assert.equal(stats.vertices,20736)
 assert.deepEqual([stats.groups,stats.maximumGroupVertices,stats.unchanged],[59,43475,9782])
-assert.deepEqual([stats.oldPacked,stats.newPacked],[15068110,15704014])
+const neighboringStationMeshBytes=10360
+assert.deepEqual([stats.oldPacked,stats.newPacked],[15068110+neighboringStationMeshBytes,15704014+neighboringStationMeshBytes])
 assert.equal(stats.newPacked-stats.oldPacked,635904);assert.ok(stats.newPacked-stats.oldPacked<.7*2**20)
 const byCell=[...rows].flatMap(([k,c])=>c.change[2]?[[k,c.change[2],c.base[0]+c.base[1]-c.change[2]]]:[])
 assert.deepEqual(byCell,rank.moved);assert.equal(byCell.length,94);assert.equal(stats.incidences,224)
