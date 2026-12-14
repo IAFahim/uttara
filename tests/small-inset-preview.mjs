@@ -5,7 +5,7 @@ import {cityProfile,cityInsetWalls} from '../site/city-building.js'
 import {gameFootprintFor} from '../site/game-footprints.js'
 import {indexStreetEvidence} from '../site/street-evidence.js'
 import {appendSmuct} from '../site/landmarks/smuct.js'
-import {makeSmallInsetPreview} from '../site/small-inset-preview.js'
+import {frontageSeparated,makeSmallInsetPreview} from '../site/small-inset-preview.js'
 import {insetFront} from '../site/architecture-inset-bd.js'
 
 const load=name=>JSON.parse(readFileSync(new URL('../site/data/'+name,import.meta.url)))
@@ -68,3 +68,20 @@ for(const decoy of [path,privateLane,raised]){
   assert.equal(at([decoy],true),null)
 }
 assert.deepEqual(at([publicRoad],true),original)
+
+const concave=[[0,-3],[1,-3],[1,-13],[5,-13],[5,-3],[6,-3],[6,-14],[0,-14]]
+const blocker={id:'w456',layer:'buildings',b:[0,-14,6,-3],rr:[concave]}
+const closed={...blocker,rr:[[[0,-3],[6,-3],[6,-14],[0,-14]]]}
+const gapRoad=street('gap',-12,'residential')
+const withBlocker=(neighbor,separate)=>{
+ const items=[house,gapRoad,neighbor]
+ const grid=new Map(['0,0','-1,0','0,-1','-1,-1'].map(k=>[k,items]))
+ return insetFront({grid},house,{...options,separate})
+}
+assert.equal(withBlocker(blocker),null)
+assert.equal(withBlocker(blocker,frontageSeparated)?.road,'gap')
+assert.equal(withBlocker(closed,frontageSeparated),null)
+const outer=[[0,0],[4,0],[4,4],[0,4]]
+assert.equal(frontageSeparated(outer,[[1,1],[3,1],[3,3],[1,3]]),false)
+assert.equal(frontageSeparated(outer,[[1,-1],[2,-1],[2,5],[1,5]]),false)
+assert.equal(frontageSeparated(outer,[[4.003,1],[5,1],[5,3],[4.003,3]]),false)

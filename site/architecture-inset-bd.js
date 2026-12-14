@@ -21,13 +21,13 @@ function separated(a,b){
  }
  return false
 }
-function corridorIsClear(model,o,c){
+function corridorIsClear(model,o,c,separate){
  const xs=c.map(p=>p[0]),zs=c.map(p=>p[1]),l=Math.min(...xs),b=Math.min(...zs),r=Math.max(...xs),t=Math.max(...zs),seen=new Set()
  for(let i=Math.floor(l/512);i<=Math.floor(r/512);i++)for(let j=Math.floor(b/512);j<=Math.floor(t/512);j++)
   for(const n of model.grid.get(i+','+j)||[]){
    if(n===o||n.layer!=='buildings'||seen.has(n)||n.b[0]>r||n.b[2]<l||n.b[1]>t||n.b[3]<b)continue
    seen.add(n)
-   if(!separated(c,n.rr[0]))return false
+   if(!separated(c,n.rr[0])&&!separate?.(c,n.rr[0]))return false
   }
  return true
 }
@@ -38,7 +38,7 @@ function containsInsetStrip(ring,edge,at,half,depth){
 
 const eligibleStreet=(o,y)=>Math.abs(y)<=.60&&street.test(o.f.highway)&&o.f.access!=='private'
 
-export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false}={}){
+export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate}={}){
  const f=o?.f,p=o?.rr?.[0]
  if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>12||
      f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
@@ -72,7 +72,7 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
   const rdx=rx/road.dist,rdz=rz/road.dist,stop=road.dist-road.width*.5
   const left=at(-half-.09,-.02),right=at(half+.09,-.02)
   const corridor=[inner[0],inner[1],right,[right[0]+rdx*stop,right[1]+rdz*stop],[left[0]+rdx*stop,left[1]+rdz*stop],left]
-  if(!corridorIsClear(model,o,corridor))continue
+  if(!corridorIsClear(model,o,corridor,separate))continue
   const score=road.dist*.16+Math.abs(width-6)*.09+(1-front/road.dist)*2
   const current=useFallback?fallback:best
   if(!current||score<current.score-1e-9||Math.abs(score-current.score)<=1e-9&&(x<current.x||x===current.x&&z<current.z)){

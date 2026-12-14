@@ -10,7 +10,13 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
     let plan=plans.get(o)
     if(plan===undefined){
       const options={context:true,shops:shops.get(o.id),detailed:true}
-      plan=insetFront(model,o,{...options,irregular:true,eligibleRoads:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts})
+      const frontage={...options,irregular:true,eligibleRoads:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts}
+      let retry=false
+      plan=insetFront(model,o,{...frontage,separate:(a,b)=>{
+        retry||=frontageSeparated(a,b)
+        return false
+      }})
+      if(!plan&&retry)plan=insetFront(model,o,{...frontage,separate:frontageSeparated})
       plans.set(o,plan)
     }
     if(!plan)return mesh
@@ -39,4 +45,28 @@ function frameOpenings(mesh,p){
       patch(-half+.07,half-.07,mid-w,mid+w,depth-.033)
     }
   }
+}
+
+const clearance=.005
+const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
+function near(p,a,b){
+  const x=b[0]-a[0],z=b[1]-a[1],len=x*x+z*z
+  const t=len?Math.min(1,Math.max(0,((p[0]-a[0])*x+(p[1]-a[1])*z)/len)):0
+  return (p[0]-a[0]-t*x)**2+(p[1]-a[1]-t*z)**2<=clearance**2
+}
+function inside(p,ring){
+  let hit=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[j],b=ring[i]
+    if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<a[0]+(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1]))hit=!hit
+  }
+  return hit
+}
+export function frontageSeparated(a,b){
+  for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++){
+    const p=a[i],q=a[(i+1)%a.length],r=b[j],s=b[(j+1)%b.length]
+    if(cross(p,q,r)*cross(p,q,s)<0&&cross(r,s,p)*cross(r,s,q)<0||
+      near(p,r,s)||near(q,r,s)||near(r,p,q)||near(s,p,q))return false
+  }
+  return !inside(a[0],b)&&!inside(b[0],a)
 }
