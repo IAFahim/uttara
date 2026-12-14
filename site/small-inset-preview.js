@@ -12,9 +12,8 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
       const options={context:true,shops:shops.get(o.id),detailed:true}
       const frontage={...options,irregular:true,eligibleRoads:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts}
       let retry=false
-      plan=insetFront(model,o,{...frontage,separate:(a,b)=>{
+      plan=insetFront(model,o,{...frontage,onBlocked:(a,b)=>{
         retry||=frontageSeparated(a,b)
-        return false
       }})
       if(!plan&&retry)plan=insetFront(model,o,{...frontage,separate:frontageSeparated})
       plans.set(o,plan)

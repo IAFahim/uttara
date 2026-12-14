@@ -73,14 +73,17 @@ const concave=[[0,-3],[1,-3],[1,-13],[5,-13],[5,-3],[6,-3],[6,-14],[0,-14]]
 const blocker={id:'w456',layer:'buildings',b:[0,-14,6,-3],rr:[concave]}
 const closed={...blocker,rr:[[[0,-3],[6,-3],[6,-14],[0,-14]]]}
 const gapRoad=street('gap',-12,'residential')
-const withBlocker=(neighbor,separate)=>{
- const items=[house,gapRoad,neighbor]
+const withBlocker=(neighbor,separate,...others)=>{
+ const items=[house,gapRoad,neighbor,...others]
  const grid=new Map(['0,0','-1,0','0,-1','-1,-1'].map(k=>[k,items]))
  return insetFront({grid},house,{...options,separate})
 }
 assert.equal(withBlocker(blocker),null)
 assert.equal(withBlocker(blocker,frontageSeparated)?.road,'gap')
 assert.equal(withBlocker(closed,frontageSeparated),null)
+const beside=x=>({id:'w789',layer:'buildings',b:[x,-7,x+.8,-4],rr:[[[x,-7],[x+.8,-7],[x+.8,-4],[x,-4]]]})
+assert.equal(withBlocker(blocker,frontageSeparated,beside(4.263)),null,'3 mm gap must not clear')
+assert.equal(withBlocker(blocker,frontageSeparated,beside(4.267))?.road,'gap','7 mm gap should clear')
 const outer=[[0,0],[4,0],[4,4],[0,4]]
 assert.equal(frontageSeparated(outer,[[1,1],[3,1],[3,3],[1,3]]),false)
 assert.equal(frontageSeparated(outer,[[1,-1],[2,-1],[2,5],[1,5]]),false)
