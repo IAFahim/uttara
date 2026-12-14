@@ -1,5 +1,4 @@
-import {buildingMeasures,swatch} from './render-geometry.js'
-import {innerParapet} from './roof-massing.js'
+import {swatch} from './render-geometry.js'
 import {emitCityFacades} from './city-building.js'
 import {insetFront,insetMesh} from './architecture-inset-bd.js'
 
@@ -7,9 +6,7 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
   const plans=new WeakMap()
   return (mesh,o)=>{
     const authored=base(mesh,o)
-    if(authored!==mesh||o.gameFootprintEstimate||o.area<12||o.area>155||o.f.name)return authored
-    const {min,h}=buildingMeasures(o)
-    if(o.art?.cityMassing&&o.rr.length===1&&h-min>3.4&&innerParapet(o.rr[0]))return mesh
+    if(authored!==mesh||o.gameFootprintEstimate||o.area<12||o.area>465||o.f.name)return authored
     let plan=plans.get(o)
     if(plan===undefined){
       const options={context:true,shops:shops.get(o.id),detailed:true}

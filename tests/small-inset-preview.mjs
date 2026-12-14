@@ -14,7 +14,7 @@ const base=cityInsetWalls(model,evidence.byBuilding,true,undefined,true,true,evi
 const receipts=[]
 const preview=makeSmallInsetPreview(model,evidence.byBuilding,base,r=>receipts.push(r))
 const mesh=(id,walls)=>geometry({features:[model.registry.get('buildings:'+id)]},null,new Map(),null,appendSmuct,walls).main
-const openings=['w501312203','w1323966887','w502540118']
+const openings=['w501312203','w1323966887','w502540118','w502529151','w500107069']
 for(const id of openings){
  const before=mesh(id,base),after=mesh(id,preview)
  const applied=receipts.at(-1)
@@ -29,6 +29,16 @@ for(const id of openings){
   return [...lo,...hi]
  }
  assert.ok(bounds(after).every((v,i)=>Math.abs(v-bounds(before)[i])<1e-8),id+' added a protrusion')
+ const roof=m=>{
+  const faces=[]
+  for(let i=0;i<m.i.length;i+=3){
+   const tri=m.i.slice(i,i+3).map(k=>m.v.slice(k*11,k*11+11))
+   if(tri.every(v=>v[9]===6&&v[1]===tri[0][1]&&v[4]>.95))faces.push(tri)
+  }
+  return faces
+ }
+ assert.ok(roof(before).length,id+' has no upward roof geometry')
+ assert.deepEqual(roof(after),roof(before),id+' roof geometry changed')
  assert.deepEqual(mesh(id,preview),after,id+' rebuilt differently')
 }
 for(const id of ['w490287434','w875683196','w587809868','w499025852','w502283581']){
@@ -36,4 +46,4 @@ for(const id of ['w490287434','w875683196','w587809868','w499025852','w502283581
  assert.deepEqual(mesh(id,preview),mesh(id,base),id+' changed authored or existing geometry')
  assert.equal(receipts.length,n)
 }
-console.log('PASS: 3 real recessed-wall witnesses and 5 unchanged existing buildings')
+console.log('PASS: 5 recessed-wall witnesses preserve world bounds and roofs; 5 authored or existing buildings unchanged')
