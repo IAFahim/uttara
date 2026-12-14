@@ -31,7 +31,12 @@ function corridorIsClear(model,o,c){
   }
  return true
 }
-export function insetFront(model,o,{context=false,priorParts,shops}={}){
+function containsInsetStrip(ring,edge,at,half,depth){
+ const strip=[at(-half-.025,-.025),at(half+.025,-.025),at(half+.025,depth+.025),at(-half-.025,depth+.025)]
+ return ring.every((a,i)=>i===edge||separated(strip,[a,ring[(i+1)%ring.length]]))
+}
+
+export function insetFront(model,o,{context=false,priorParts,shops,irregular=false}={}){
  const f=o?.f,p=o?.rr?.[0]
  if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>12||
      f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
@@ -39,7 +44,9 @@ export function insetFront(model,o,{context=false,priorParts,shops}={}){
  const {min,h,levels}=buildingMeasures(o),H=h-min
  if(min>.4||H<2.65||H>26||levels<1||levels>5||H/levels<2.2||H/levels>4.7)return null
  const sign=Math.sign(polygonArea(p))
- if(!sign||!p.every((a,i)=>p.every((v,j)=>j===i||j===(i+1)%p.length||sign*cross(a,p[(i+1)%p.length],v)>.008)))return null
+ if(!sign)return null
+ const convex=p.every((a,i)=>p.every((v,j)=>j===i||j===(i+1)%p.length||sign*cross(a,p[(i+1)%p.length],v)>.008))
+ if(!convex&&!irregular)return null
  let best=null
  for(let i=0;i<p.length;i++){
   const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
@@ -52,7 +59,7 @@ export function insetFront(model,o,{context=false,priorParts,shops}={}){
   const half=Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
   const at=(u,d)=>[x+u*ux-d*nx,z+u*uz-d*nz]
   const inner=[at(-half,depth+.035),at(half,depth+.035)]
-  if(!inner.every(v=>p.every((q,k)=>sign*cross(q,p[(k+1)%p.length],v)>.012)))continue
+  if(convex?!inner.every(v=>p.every((q,k)=>sign*cross(q,p[(k+1)%p.length],v)>.012)):!containsInsetStrip(p,i,at,half,depth+.035))continue
   const rdx=rx/road.dist,rdz=rz/road.dist,stop=road.dist-road.width*.5
   const left=at(-half-.09,-.02),right=at(half+.09,-.02)
   const corridor=[inner[0],inner[1],right,[right[0]+rdx*stop,right[1]+rdz*stop],[left[0]+rdx*stop,left[1]+rdz*stop],left]

@@ -14,9 +14,10 @@ const base=cityInsetWalls(model,evidence.byBuilding,true,undefined,true,true,evi
 const receipts=[]
 const preview=makeSmallInsetPreview(model,evidence.byBuilding,base,r=>receipts.push(r))
 const mesh=(id,walls)=>geometry({features:[model.registry.get('buildings:'+id)]},null,new Map(),null,appendSmuct,walls).main
-const openings=['w501312203','w1323966887','w502540118','w502529151','w500107069']
+const openings=['w501312203','w1323966887','w502540118','w502529151','w500107069','w989177156','w502525277']
 for(const id of openings){
- const before=mesh(id,base),after=mesh(id,preview)
+ const n=receipts.length,before=mesh(id,base),after=mesh(id,preview)
+ assert.equal(receipts.length,n+1,id+' did not add a recessed wall')
  const applied=receipts.at(-1)
  assert.equal(applied.id,id)
  assert.equal(applied.openings,3)
@@ -46,4 +47,4 @@ for(const id of ['w490287434','w875683196','w587809868','w499025852','w502283581
  assert.deepEqual(mesh(id,preview),mesh(id,base),id+' changed authored or existing geometry')
  assert.equal(receipts.length,n)
 }
-console.log('PASS: 5 recessed-wall witnesses preserve world bounds and roofs; 5 authored or existing buildings unchanged')
+console.log(`PASS: ${openings.length} recessed-wall witnesses preserve world bounds and roofs; 5 authored or existing buildings unchanged`)

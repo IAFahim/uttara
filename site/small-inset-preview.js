@@ -10,7 +10,7 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
     let plan=plans.get(o)
     if(plan===undefined){
       const options={context:true,shops:shops.get(o.id),detailed:true}
-      plan=insetFront(model,o,{...options,priorParts:emitCityFacades(model,o,options,()=>{}).parts})
+      plan=insetFront(model,o,{...options,irregular:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts})
       plans.set(o,plan)
     }
     if(!plan)return mesh
