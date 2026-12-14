@@ -62,16 +62,22 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
   const at=(u,d)=>[x+u*ux-d*nx,z+u*uz-d*nz]
   const inner=[at(-half,depth+.035),at(half,depth+.035)]
   if(yard){
-   if(width<2.6||!containsInsetStrip(p,i,at,half,depth+.035))continue
-   for(const clear of [8,4.5]){
-    const c=[at(-half-.24,-.02),at(half+.24,-.02),at(half+.24,-clear),at(-half-.24,-clear)]
-    if(!p.every((q,k)=>separated(c,[q,p[(k+1)%p.length]])))continue
-    c[0]=at(-half-.24,depth+.025);c[1]=at(half+.24,depth+.025)
-    if(!corridorIsClear(model,o,c,separate))continue
-    const score=Math.abs(width-5)*.09-clear
-    if(!best||score<best.score-1e-9||Math.abs(score-best.score)<=1e-9&&(x<best.x||x===best.x&&z<best.z))
-     best={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x,z,levels:clamp(Math.round(levels),1,5),score,clear,mode:'style-estimate',exposure:'yard'}
-    break
+   if(width<2.6)continue
+   const span=width*.5-half-.65
+   const offsets=yard==='offset'?(span>=.3?[-span,span]:[]):[0]
+   for(const offset of offsets){
+    const shifted=(u,d)=>at(u+offset,d)
+    if(!containsInsetStrip(p,i,shifted,half,depth+.035))continue
+    for(const clear of [8,4.5]){
+     const c=[shifted(-half-.24,-.02),shifted(half+.24,-.02),shifted(half+.24,-clear),shifted(-half-.24,-clear)]
+     if(!p.every((q,k)=>separated(c,[q,p[(k+1)%p.length]])))continue
+     c[0]=shifted(-half-.24,depth+.025);c[1]=shifted(half+.24,depth+.025)
+     if(!corridorIsClear(model,o,c,separate))continue
+     const score=Math.abs(width-5)*.09-clear,cx=x+offset*ux,cz=z+offset*uz
+     if(!best||score<best.score-1e-9||Math.abs(score-best.score)<=1e-9&&(cx<best.x||cx===best.x&&cz<best.z))
+      best={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x:cx,z:cz,offset,levels:clamp(Math.round(levels),1,5),score,clear,mode:'style-estimate',exposure:'yard'}
+     break
+    }
    }
    continue
   }
@@ -126,11 +132,11 @@ export function writeInsetWall(mesh,s,material){
   face([l0,bl,tl,l1],[ux,0,uz],jamb);face([r0,r1,tr,br],[-ux,0,-uz],jamb);face([bl,br,tr,tl],of,glass)
   if(i)face([point(l,rows[i*2-1],0),point(r,rows[i*2-1],0),r0,l0],of,material)
  }
- const first=rows[0],last=rows.at(-1)
- face([point(-halfW,lo,0),point(halfW,lo,0),point(r,first,0),point(l,first,0)],of,material)
- face([point(l,last,0),point(r,last,0),point(halfW,hi,0),point(-halfW,hi,0)],of,material)
+ const first=rows[0],last=rows.at(-1),wallL=-halfW-(s.offset||0),wallR=halfW-(s.offset||0)
+ face([point(wallL,lo,0),point(wallR,lo,0),point(r,first,0),point(l,first,0)],of,material)
+ face([point(l,last,0),point(r,last,0),point(wallR,hi,0),point(wallL,hi,0)],of,material)
  for(const side of [-1,1]){
-  const u=half*side,outer=halfW*side,p0=point(outer,lo,0)
+  const u=half*side,outer=side<0?wallL:wallR,p0=point(outer,lo,0)
   for(let i=1;i<rows.length;i++)face([p0,point(u,rows[i-1],0),point(u,rows[i],0)],of,material)
   face([p0,point(u,last,0),point(outer,hi,0)],of,material)
  }

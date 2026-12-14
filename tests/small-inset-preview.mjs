@@ -114,3 +114,18 @@ assert.deepEqual(closedYard.meshed,closedYard.stock,'never place openings agains
 assert.deepEqual(closedYard.receipts,[])
 const named=testYard({...blank,f:{...blank.f,name:'Verified home'}},[])
 assert.deepEqual(named.meshed,named.stock)
+
+const offsetWall={...house,id:'w918',f:{type:'house',levels:2},art:{kind:'mapped-shell'},area:64,
+  rr:[[[0,0],[8,0],[8,8],[0,8]]],b:[0,0,8,8]}
+const slab=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]
+const walls=[slab(-.2,-1,-.05,9),slab(8.05,-1,8.2,9),slab(-1,8.05,9,8.3),slab(3.45,-4,8.4,-1)]
+const open=testYard(offsetWall,walls)
+assert.equal(open.receipts.length,1,'the clear end of a side wall needs an opening even when the midpoint is blocked')
+assert.ok(open.receipts[0].clearance>=4.5)
+assert.ok(open.receipts[0].view[0]<2)
+assert.deepEqual(testYard(offsetWall,[...walls,slab(-.05,-4,3.45,-1)]).receipts,[])
+const extents=m=>[0,1,2].map(k=>{
+ const values=m.v.filter((_,i)=>i%11===k)
+ return [Math.min(...values),Math.max(...values)]
+})
+assert.deepEqual(extents(open.meshed),extents(open.stock),'an offset opening does not move the wall endpoints or roof')

@@ -17,6 +17,7 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
       }})
       if(!plan&&retry)plan=insetFront(model,o,{...frontage,separate:frontageSeparated})
       if(!plan)plan=insetFront(model,o,{...frontage,yard:true,separate:frontageSeparated})
+      if(!plan)plan=insetFront(model,o,{...frontage,yard:'offset',separate:frontageSeparated})
       plans.set(o,plan)
     }
     if(!plan)return mesh
