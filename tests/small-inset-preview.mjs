@@ -88,3 +88,29 @@ const outer=[[0,0],[4,0],[4,4],[0,4]]
 assert.equal(frontageSeparated(outer,[[1,1],[3,1],[3,3],[1,3]]),false)
 assert.equal(frontageSeparated(outer,[[1,-1],[2,-1],[2,5],[1,5]]),false)
 assert.equal(frontageSeparated(outer,[[4.003,1],[5,1],[5,3],[4.003,3]]),false)
+
+const blank={...house,art:{kind:'mapped-shell'},area:12.25,rr:[[[0,0],[3.5,0],[3.5,3.5],[0,3.5]]],b:[0,0,3.5,3.5]}
+const rectangles=[
+ [[-4,-4],[-.05,-4],[-.05,10],[-4,10]],
+ [[3.55,-4],[10,-4],[10,10],[3.55,10]],
+ [[-4,3.55],[10,3.55],[10,10],[-4,10]],
+ [[-4,-4],[10,-4],[10,-.05],[-4,-.05]]
+]
+const shape=(ring,i)=>({id:'n'+i,layer:'buildings',rr:[ring],
+ b:[Math.min(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[1]))]})
+function testYard(house,walls){
+ const grid=new Map(['0,0','-1,0','0,-1','-1,-1'].map(k=>[k,[house,...walls.map(shape)]]))
+ const receipts=[],stock=geometry({features:[house]},null,new Map()).main
+ const meshed=geometry({features:[house]},null,new Map(),null,null,makeSmallInsetPreview({grid},new Map(),m=>m,r=>receipts.push(r))).main
+ return {stock,meshed,receipts}
+}
+const side=testYard(blank,rectangles.slice(0,3))
+assert.equal(side.receipts.length,1,'a clear yard needs a modeled wall opening even without mapped street frontage')
+assert.equal(side.receipts[0].openings,2)
+assert.equal(side.receipts[0].exposure,'yard')
+assert.ok(side.meshed.v.some((v,i)=>i%11===2&&v<0&&v>-.24),'glass must be recessed into the unblocked south wall')
+const closedYard=testYard(blank,rectangles)
+assert.deepEqual(closedYard.meshed,closedYard.stock,'never place openings against a neighbor')
+assert.deepEqual(closedYard.receipts,[])
+const named=testYard({...blank,f:{...blank.f,name:'Verified home'}},[])
+assert.deepEqual(named.meshed,named.stock)

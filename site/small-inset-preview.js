@@ -16,13 +16,14 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
         retry||=frontageSeparated(a,b)
       }})
       if(!plan&&retry)plan=insetFront(model,o,{...frontage,separate:frontageSeparated})
+      if(!plan)plan=insetFront(model,o,{...frontage,yard:true,separate:frontageSeparated})
       plans.set(o,plan)
     }
     if(!plan)return mesh
     return insetMesh(mesh,plan,receipt=>{
       const indices=mesh.i.length
       frameOpenings(mesh,plan)
-      onApplied?.({...receipt,triangles:receipt.triangles+(mesh.i.length-indices)/3})
+      onApplied?.({...receipt,...(plan.exposure&&{exposure:plan.exposure,clearance:plan.clear,view:[plan.x,plan.z,plan.nx,plan.nz]}),triangles:receipt.triangles+(mesh.i.length-indices)/3})
     })
   }
 }

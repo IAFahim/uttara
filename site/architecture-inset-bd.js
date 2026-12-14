@@ -42,7 +42,7 @@ function containsInsetStrip(ring,edge,at,half,depth){
 
 const eligibleStreet=(o,y)=>Math.abs(y)<=.60&&street.test(o.f.highway)&&o.f.access!=='private'
 
-export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate,onBlocked}={}){
+export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate,onBlocked,yard=false}={}){
  const f=o?.f,p=o?.rr?.[0]
  if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>12||
      f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
@@ -58,6 +58,23 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
   const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
   if(width<2.1||width>28)continue
   const ux=dx/width,uz=dz/width,nx=sign*uz,nz=-sign*ux,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
+  const half=Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
+  const at=(u,d)=>[x+u*ux-d*nx,z+u*uz-d*nz]
+  const inner=[at(-half,depth+.035),at(half,depth+.035)]
+  if(yard){
+   if(width<2.6||!containsInsetStrip(p,i,at,half,depth+.035))continue
+   for(const clear of [8,4.5]){
+    const c=[at(-half-.24,-.02),at(half+.24,-.02),at(half+.24,-clear),at(-half-.24,-clear)]
+    if(!p.every((q,k)=>separated(c,[q,p[(k+1)%p.length]])))continue
+    c[0]=at(-half-.24,depth+.025);c[1]=at(half+.24,depth+.025)
+    if(!corridorIsClear(model,o,c,separate))continue
+    const score=Math.abs(width-5)*.09-clear
+    if(!best||score<best.score-1e-9||Math.abs(score-best.score)<=1e-9&&(x<best.x||x===best.x&&z<best.z))
+     best={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x,z,levels:clamp(Math.round(levels),1,5),score,clear,mode:'style-estimate',exposure:'yard'}
+    break
+   }
+   continue
+  }
   const options={radius:38,paved:true,elevation:0}
   let road=findRoad(model,x,z,options)
   if(!road)continue
@@ -69,9 +86,6 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
   }
   const rx=road.x-x,rz=road.z-z,front=rx*nx+rz*nz
   if(front<road.width*.5+.10||front<.55*road.dist)continue
-  const half=Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
-  const at=(u,d)=>[x+u*ux-d*nx,z+u*uz-d*nz]
-  const inner=[at(-half,depth+.035),at(half,depth+.035)]
   if(convex?!inner.every(v=>p.every((q,k)=>sign*cross(q,p[(k+1)%p.length],v)>.012)):!containsInsetStrip(p,i,at,half,depth+.035))continue
   const rdx=rx/road.dist,rdz=rz/road.dist,stop=road.dist-road.width*.5
   const left=at(-half-.09,-.02),right=at(half+.09,-.02)
