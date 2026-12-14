@@ -1,4 +1,3 @@
-import {emitServiceBays} from './service-bays.js'
 import {hasSourceWall,sourceWallPlan} from './architecture-source-walls.js'
 import {hasGame6N2Cladding,game6N2CladdingPlan} from './architecture-game-6-n2.js'
 import {riversEdgeId,riversEdgePlan} from './architecture-rivers-edge-estimate.js'
@@ -81,9 +80,7 @@ export function emitCityFacades(model,o,opts={},emitBox){
   const base=emitBaseCityFacades(model,o,opts,emitBox)
   if(base.parts||opts.context===false||opts.sparse===false)return base
   const parts=emitSparseCellFrontage(model,o,{context:true,shops:opts.shops,detailed:opts.detailed,priorParts:0},emitBox)
-  if(parts)return {parts,estimateParts:parts}
-  const bays=opts.serviceBays===false?0:emitServiceBays(model,o,opts,cityFacadeEdges,emitBox)
-  return bays?{parts:bays,estimateParts:bays,serviceBays:true}:base
+  return parts?{parts,estimateParts:parts}:base
 }
 
 export function prepareCityInset(model,o,{context=true,shops}={}){
