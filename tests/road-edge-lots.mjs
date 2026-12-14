@@ -38,3 +38,9 @@ assert.equal(owner.lotSetback.mode,'road-edge-lot-estimate')
 assert.deepEqual(owner.rr,son)
 assert.equal(JSON.stringify(f),saved)
 console.log('PASS road-edge estimates: '+changed.size+' exact source records, simple loops, bounded area and unchanged Painter-protected input.')
+
+const corner=byId.get('w504749154'),cornerWorld={metadata:world.metadata,buildings:[corner]},cornerModel=makeFeatures(cornerWorld)
+const pavementPoint=[337.4510588168397,1553.161929146851]
+assert.equal(nearestFeature(cornerModel,...pavementPoint)?.id,corner.id)
+assert.equal(applyLotSetbacks(cornerModel,cornerWorld,plan),1)
+assert.equal(nearestFeature(cornerModel,...pavementPoint),null)
