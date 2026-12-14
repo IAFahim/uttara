@@ -255,12 +255,13 @@ export async function createUttaraRenderer(canvas,options){
   detailAnchor={x:px0,n:pz0,mode};
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
-  let placed=0,attempts=0
+  let placed=0,attempts=0,serviceBays=0
   for(const o of sorted){
    if(replaced.has(o.id)||o.art?.photoPlaced||(!cityStyle&&o.art?.kind==='mapped-shell'&&!realShops.has(o.id)))continue
    if(++attempts>128||placed>=(inStreet?45:37))break
-   const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
-   if(r.parts>0)placed++
+   const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet,serviceBays:serviceBays<4},q=>m.box(q))
+   if(r.serviceBays)serviceBays++
+   else if(r.parts>0)placed++
   }
   emitUtilityDetail(utilities,{x:px0,z:pz0,radius,lod:inStreet?2:1},m);
   facadeMesh=stage(m,'props',[px0-radius-70,pz0-radius-70,px0+radius+70,pz0+radius+70])

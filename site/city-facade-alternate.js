@@ -22,7 +22,7 @@ function area(r){
   for(let i=1;i+1<r.length;i++)a+=(r[i][0]-x)*(r[i+1][1]-z)-(r[i+1][0]-x)*(r[i][1]-z)
   return Math.abs(a*.5)
 }
-function clearEnvelope(model,o,e,lo,hi){
+export function clearEnvelope(model,o,e,lo,hi){
   const half=e.len*.5-.005,depth=Math.min(1.24,e.clear-.028)+.02,cs=Math.cos(e.yaw),sn=Math.sin(e.yaw)
   const local=([x,z])=>[(x-e.x)*cs-(z-e.z)*sn,(x-e.x)*sn+(z-e.z)*cs]
   const intersection=r=>area(clip(clip(clip(clip(r.map(local),0,-half,1),0,half,-1),1,.0005,1),1,depth,-1))
