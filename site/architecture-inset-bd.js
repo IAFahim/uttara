@@ -56,15 +56,15 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
  let best=null,fallback=null
  for(let i=0;i<p.length;i++){
   const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
-  if(width<2.1||width>28)continue
+  if(width<(yard==='narrow'?1.95:2.1)||width>28)continue
   const ux=dx/width,uz=dz/width,nx=sign*uz,nz=-sign*ux,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
-  const half=Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
+  const half=yard==='narrow'?.37:Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
   const at=(u,d)=>[x+u*ux-d*nx,z+u*uz-d*nz]
   const inner=[at(-half,depth+.035),at(half,depth+.035)]
   if(yard){
-   if(width<2.6)continue
+   if(width<(yard==='narrow'?1.95:2.6))continue
    const span=width*.5-half-.65
-   const offsets=yard==='offset'?(span>=.3?[-span,span]:[]):[0]
+   const offsets=yard==='narrow'?(span>=.3?[0,-span,span]:[0]):yard==='offset'?(span>=.3?[-span,span]:[]):[0]
    for(const offset of offsets){
     const shifted=(u,d)=>at(u+offset,d)
     if(!containsInsetStrip(p,i,shifted,half,depth+.035))continue

@@ -129,3 +129,15 @@ const extents=m=>[0,1,2].map(k=>{
  return [Math.min(...values),Math.max(...values)]
 })
 assert.deepEqual(extents(open.meshed),extents(open.stock),'an offset opening does not move the wall endpoints or roof')
+const slotWalls=[...rectangles.slice(0,3),
+ [[-4,-9],[1.08,-9],[1.08,-.05],[-4,-.05]],
+ [[2.42,-9],[10,-9],[10,-.05],[2.42,-.05]]
+]
+const slot=testYard(blank,slotWalls)
+assert.equal(slot.receipts.length,1,'a narrow clear yard should get a recessed window')
+assert.equal(slot.receipts[0].clearance,8)
+assert.equal(slot.receipts[0].openings,2)
+assert.ok(slot.meshed.v.some((v,i)=>i%11===2&&v<-.08&&v>-.24),'glass remains inside the source wall')
+assert.deepEqual(extents(slot.meshed),extents(slot.stock))
+const blockedSlot=testYard(blank,[...slotWalls,[[1.05,-4],[2.45,-4],[2.45,-3],[1.05,-3]]])
+assert.deepEqual(blockedSlot.meshed,blockedSlot.stock,'do not shorten the clearance to fit a window')
