@@ -6,6 +6,7 @@ import {gameFootprintFor} from '../site/game-footprints.js'
 import {indexStreetEvidence} from '../site/street-evidence.js'
 import {appendSmuct} from '../site/landmarks/smuct.js'
 import {makeSmallInsetPreview} from '../site/small-inset-preview.js'
+import {insetFront} from '../site/architecture-inset-bd.js'
 
 const load=name=>JSON.parse(readFileSync(new URL('../site/data/'+name,import.meta.url)))
 const world=load('world.json'),evidence=indexStreetEvidence(load('street-evidence.json'),world)
@@ -48,3 +49,22 @@ for(const id of ['w490287434','w875683196','w587809868','w499025852','w502283581
  assert.equal(receipts.length,n)
 }
 console.log(`PASS: ${openings.length} recessed-wall witnesses preserve world bounds and roofs; 5 authored or existing buildings unchanged`)
+
+const house={id:'w123',f:{type:'house',levels:2},rr:[[[0,0],[6,0],[6,6],[0,6]]],area:36,layer:'buildings',b:[0,0,6,6]}
+const street=(id,z,highway,extra={})=>({id,layer:'roads',f:{highway,...extra},rr:[[[-10,z],[16,z]]],width:5})
+const publicRoad=street('pub',-17,'residential'), path=street('path',-1,'footway')
+const privateLane=street('priv',-3,'service',{access:'private'}), raised=street('raised',-2,'residential',{bridge:'yes'})
+const options={context:true,priorParts:0,irregular:true}
+const at=(roads,eligibleRoads)=>{
+  const items=[house,...roads]
+  const grid=new Map(['0,0','-1,0','0,-1','-1,-1'].map(k=>[k,items]))
+  return insetFront({grid},house,{...options,eligibleRoads})
+}
+const original=at([publicRoad],false)
+assert.equal(original?.road,'pub')
+for(const decoy of [path,privateLane,raised]){
+  assert.equal(at([decoy,publicRoad],false),null)
+  assert.deepEqual(at([decoy,publicRoad],true),original)
+  assert.equal(at([decoy],true),null)
+}
+assert.deepEqual(at([publicRoad],true),original)

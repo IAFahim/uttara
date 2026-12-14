@@ -33,6 +33,7 @@ jobs:
         run: |
           cmp baseline/site/data/world.json site/data/world.json
           node tests/painter-roads.test.mjs
+          node tests/small-inset-preview.mjs
           node --test tests/painter-voxel-mesh.test.mjs tests/painter-voxel-pick.test.mjs tests/painter-voxels.test.mjs tests/painter-voxel-motion.test.mjs tests/painter-bangladesh.test.mjs tests/painter-street-*.test.mjs tests/painter-sector3-*.test.mjs tests/civic-lake.test.mjs
       - name: Preserve audited source and regenerate renderer fingerprints
         run: |
@@ -50,6 +51,9 @@ jobs:
               for path in ("renderer.js", "render-geometry.js"):
                   before["inputHashes"].pop(path)
                   after["inputHashes"].pop(path)
+              inset = "architecture-inset-bd.js"
+              assert before["inputHashes"].pop(inset) == "9f9346d00bc421127f7aed84c8dac54c1e0979a6338846f9a7cfa952e5fa9198", name + ": unexpected pinned inset implementation"
+              assert after["inputHashes"].pop(inset) == "a5389db40ace99e8ab52700668a720b5057f8ebc191f9374776f76668557e8e4", name + ": unexpected candidate inset implementation"
               assert before == after, name + ": source coverage or baseline statistics changed"
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

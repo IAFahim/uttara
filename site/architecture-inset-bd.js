@@ -36,7 +36,9 @@ function containsInsetStrip(ring,edge,at,half,depth){
  return ring.every((a,i)=>i===edge||separated(strip,[a,ring[(i+1)%ring.length]]))
 }
 
-export function insetFront(model,o,{context=false,priorParts,shops,irregular=false}={}){
+const eligibleStreet=(o,y)=>Math.abs(y)<=.60&&street.test(o.f.highway)&&o.f.access!=='private'
+
+export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false}={}){
  const f=o?.f,p=o?.rr?.[0]
  if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>12||
      f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
@@ -47,13 +49,20 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
  if(!sign)return null
  const convex=p.every((a,i)=>p.every((v,j)=>j===i||j===(i+1)%p.length||sign*cross(a,p[(i+1)%p.length],v)>.008))
  if(!convex&&!irregular)return null
- let best=null
+ let best=null,fallback=null
  for(let i=0;i<p.length;i++){
   const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
   if(width<2.1||width>28)continue
   const ux=dx/width,uz=dz/width,nx=sign*uz,nz=-sign*ux,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
-  const road=findRoad(model,x,z,{radius:38,paved:true,elevation:0})
-  if(!road||Math.abs(road.y)>.60||!street.test(road.road.f.highway)||road.road.f.access==='private')continue
+  const options={radius:38,paved:true,elevation:0}
+  let road=findRoad(model,x,z,options)
+  if(!road)continue
+  const useFallback=!eligibleStreet(road.road,road.y)
+  if(useFallback){
+   if(!eligibleRoads||best)continue
+   road=findRoad(model,x,z,{...options,accept:eligibleStreet})
+   if(!road)continue
+  }
   const rx=road.x-x,rz=road.z-z,front=rx*nx+rz*nz
   if(front<road.width*.5+.10||front<.55*road.dist)continue
   const half=Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
@@ -65,11 +74,14 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
   const corridor=[inner[0],inner[1],right,[right[0]+rdx*stop,right[1]+rdz*stop],[left[0]+rdx*stop,left[1]+rdz*stop],left]
   if(!corridorIsClear(model,o,corridor))continue
   const score=road.dist*.16+Math.abs(width-6)*.09+(1-front/road.dist)*2
-  if(!best||score<best.score-1e-9||Math.abs(score-best.score)<=1e-9&&(x<best.x||x===best.x&&z<best.z)){
-   best={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x,z,levels:clamp(Math.round(levels),1,5),score,road:road.road.id,mode:'style-estimate'}
+  const current=useFallback?fallback:best
+  if(!current||score<current.score-1e-9||Math.abs(score-current.score)<=1e-9&&(x<current.x||x===current.x&&z<current.z)){
+   const plan={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x,z,levels:clamp(Math.round(levels),1,5),score,road:road.road.id,mode:'style-estimate'}
+   if(useFallback)fallback=plan
+   else best=plan
   }
  }
- return best
+ return best??fallback
 }
 
 export function writeInsetWall(mesh,s,material){
