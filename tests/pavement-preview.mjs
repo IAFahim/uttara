@@ -20,7 +20,7 @@ const intersects=(a,b)=>[a,b].every((p,i)=>p.every((s,k)=>{
  const d=([x,z])=>u*(z-s[1])-v*(x-s[0]),sgn=Math.sign(d(p[(k+2)%3]))
  return q.some(x=>sgn*d(x)>1e-7)
 }))
-const minCases=[['w367608775:4923590734:4924025151','w501659535'],['w367608775:4923590733:4926123911','w502013026']]
+const minCases=[['w367608775:4923590734:4924025151','w501659535'],['w367608775:4923590733:4926123911','w502013026'],['w367608775:4923767192:3108614909','w501965063'],['w367608775:4923950422:3108614912','w501988744']]
 for(const [roadId,buildingId] of minCases){
  const name='roads:'+roadId,before=stock.registry.get(name),after=model.registry.get(name)
  const s=after.pavementPreview.sections

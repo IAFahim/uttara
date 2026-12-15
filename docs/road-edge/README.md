@@ -63,3 +63,19 @@ node tests/pavement-preview.mjs
 ```
 
 ![Matched Atipara renderer frames, same camera and light](atipara-pavement-matched.jpg)
+
+## Atipara extension
+
+Three more pieces (35.5 m, 44.0 m and 79.0 m) use the same November 2023 [DNCC/GPAD source imagery](https://api.openaerialmap.org/meta/6555f9bc3aa0a7000131665f). Both visible edges were checked at cross-sections; interior samples trace a 4.25–5.45 m paved core. The ends of each piece return to the original mesh width and endpoints. Adjacent candidates where roofing, vegetation or a displaced mapped centerline obscured the two edges were not used. OSM source geometry and the opt-in gate are unchanged. This is a historical rendering estimate, not a surveyed curb, a footpath width, or a present-day condition claim.
+
+| Same audit, previous opt-in vs extension | Previous | With extension |
+| --- | ---: | ---: |
+| Buildings overlapping ground pavement | 6,928 | 6,926 |
+| Ground pavement building–road pairs | 7,828 | 7,826 |
+| All-grade projected building overlaps | 7,205 | 7,203 |
+| Buildings crossing a source centerline | 1,158 | 1,158 |
+| Footprint intersection area on the three edited strips | 285.23 m² | 138.59 m² |
+
+No new building–road pairs were introduced. All 67,067 exported building loops and the other 7,326 asphalt-export road records are unchanged. Two witnesses are `w501965063` (21.61 → 0 m²) and `w501988744` (16.48 → 0 m²). The paired captures use the same camera coordinates, light and renderer; default-mode captures at these poses were byte-identical before and after.
+
+![Atipara extension, fixed Street and overhead comparisons](atipara-pavement-extension.jpg)
