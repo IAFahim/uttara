@@ -155,3 +155,38 @@ assert.equal(gap.receipts.length,1,'a window can fit a clear gap between the sam
 assert.ok(gap.receipts[0].view[0]>2.99&&gap.receipts[0].view[0]<3.02)
 assert.deepEqual(extents(gap.stock),extents(gap.meshed))
 assert.deepEqual(testYard(offsetWall,[...gapWalls,slab(2.35,-5,3.67,-1)]).receipts,[])
+
+const industrial={...offsetWall,id:'w232',f:{type:'industrial',height:8.1},area:440,
+  rr:[[[0,0],[22,0],[22,20],[0,20]]],b:[0,0,22,20]}
+for(const ring of [industrial.rr[0],[...industrial.rr[0]].reverse()]){
+ const out=testYard({...industrial,rr:[ring]},[])
+ assert.equal(out.receipts.length,1,'a mapped industrial shell needs structurally modeled cladding')
+ assert.equal(out.receipts[0].mode,'industrial-cladding-estimate')
+ assert.equal(out.receipts[0].walls,4)
+ assert.equal(out.receipts[0].bays,24)
+ assert.deepEqual(extents(out.stock),extents(out.meshed))
+ const roof=mesh=>{const p=[];for(let i=0;i<mesh.v.length;i+=11)if(mesh.v[i+9]===6)p.push(mesh.v.slice(i,i+11));return p}
+ assert.deepEqual(roof(out.stock),roof(out.meshed))
+ const inward=(x,z)=>Math.min(x,22-x,z,20-z)
+ for(let i=0;i<out.meshed.v.length;i+=11){
+   const [x,,z]=out.meshed.v.slice(i,i+3)
+   assert.ok(inward(x,-z)>=-1e-9&&inward(x,-z)<=.07500001)
+ }
+ assert.ok(out.meshed.v.some((z,i)=>i%11===2&&Math.abs(z+.075)<1e-9),'the wall must have real recessed faces')
+ assert.equal(out.meshed.i.length/3-out.stock.i.length/3,out.receipts[0].triangles-8)
+ const v=out.meshed.v
+ for(let i=0;i<out.meshed.i.length;i+=3){
+   const [a,b,c]=out.meshed.i.slice(i,i+3).map(j=>j*11)
+   if(v[a+9]===6||!v[a+4])continue
+   const y=(v[b+2]-v[a+2])*(v[c]-v[a])-(v[b]-v[a])*(v[c+2]-v[a+2])
+   assert.ok(y*v[a+4]>0,'recess caps must face their free space at either winding')
+ }
+}
+const anonymous=testYard({...industrial,f:{type:'yes',height:8.1}},[])
+assert.ok(anonymous.receipts.every(r=>r.mode!=='industrial-cladding-estimate'))
+for(const f of [{...industrial.f,name:'Named factory'},
+ {type:'industrial',height:17},{...industrial.f,levels:3}]){
+ const out=testYard({...industrial,f},[])
+ assert.deepEqual(out.meshed,out.stock)
+ assert.deepEqual(out.receipts,[])
+}

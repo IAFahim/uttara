@@ -2,11 +2,22 @@ import {swatch} from './render-geometry.js'
 import {emitCityFacades} from './city-building.js'
 import {insetFront,insetMesh} from './architecture-inset-bd.js'
 
+import {industrialWallMesh,industrialWallPlan} from './industrial-wall-preview.js'
 export function makeSmallInsetPreview(model,shops,base,onApplied){
   const plans=new WeakMap()
   return (mesh,o)=>{
     const authored=base(mesh,o)
-    if(authored!==mesh||o.gameFootprintEstimate||o.area<12||o.area>465||o.f.name)return authored
+    if(authored!==mesh||o.gameFootprintEstimate||o.f.name)return authored
+    if(o.f.type==='industrial'){
+      let plan=plans.get(o)
+      if(plan===undefined){
+        const options={context:true,shops:shops.get(o.id),detailed:true}
+        plan=industrialWallPlan(o,options.shops,emitCityFacades(model,o,options,()=>{}).parts)
+        plans.set(o,plan)
+      }
+      return plan?industrialWallMesh(mesh,plan,onApplied):mesh
+    }
+    if(o.area<12||o.area>465)return mesh
     let plan=plans.get(o)
     if(plan===undefined){
       const options={context:true,shops:shops.get(o.id),detailed:true}
