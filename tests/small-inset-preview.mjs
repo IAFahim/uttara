@@ -141,3 +141,17 @@ assert.ok(slot.meshed.v.some((v,i)=>i%11===2&&v<-.08&&v>-.24),'glass remains ins
 assert.deepEqual(extents(slot.meshed),extents(slot.stock))
 const blockedSlot=testYard(blank,[...slotWalls,[[1.05,-4],[2.45,-4],[2.45,-3],[1.05,-3]]])
 assert.deepEqual(blockedSlot.meshed,blockedSlot.stock,'do not shorten the clearance to fit a window')
+
+const quarterWalls=[...walls.slice(0,3),slab(-1,-9,1.84,-.05),slab(3.18,-9,9,-.05)]
+const quarter=testYard(offsetWall,quarterWalls)
+assert.equal(quarter.receipts.length,1,'an off-center gap away from the middle and wall ends needs a window')
+assert.ok(quarter.receipts[0].view[0]>2.48&&quarter.receipts[0].view[0]<2.54)
+assert.deepEqual(extents(quarter.stock),extents(quarter.meshed))
+assert.deepEqual(testYard(offsetWall,[...quarterWalls,slab(1.83,-5,3.2,-1)]).receipts,[])
+
+const gapWalls=[...walls.slice(0,3),slab(-1,-9,2.37,-.05),slab(3.65,-9,9,-.05)]
+const gap=testYard(offsetWall,gapWalls)
+assert.equal(gap.receipts.length,1,'a window can fit a clear gap between the sampled quarter points')
+assert.ok(gap.receipts[0].view[0]>2.99&&gap.receipts[0].view[0]<3.02)
+assert.deepEqual(extents(gap.stock),extents(gap.meshed))
+assert.deepEqual(testYard(offsetWall,[...gapWalls,slab(2.35,-5,3.67,-1)]).receipts,[])
