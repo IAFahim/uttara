@@ -50,7 +50,16 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
    if((f.tunnel&&f.tunnel!=='no')||Number(f.layer)<0)continue;
    const y=roadY(f),w=o.width,foot=/^(path|steps|track|pedestrian|footway|cycleway|bridleway)$/.test(f.highway),muddied=overrides.get(id)==='mud',unpaved=muddied||['dirt','earth','mud','unpaved','gravel','sand','compacted','ground'].includes(f.surface);
    const mat=swatch(overrides.get(id)||(unpaved?'mud':isLakeFootway(f)?'paint':foot?'stone':'asphalt')),major=!foot&&!unpaved&&['motorway','trunk','primary','secondary','tertiary'].includes(f.highway);
-    const path=o.profile?.points||o.streetPath||r,ys=o.profile?.y||null;ribbon(m,path,w,ys||y,mat,major?2:foot?0:3,Math.min(45,w));drawStreetCorners(m,o,mat,y);
+    const path=o.profile?.points||o.streetPath||r,ys=o.profile?.y||null,kind=major?2:foot?0:3
+    if(o.pavementPreview){
+     let prev
+     for(const {a,b,t,w} of o.pavementPreview.sections){
+      const cur=[m.vert(a[0],y,a[1],0,1,0,mat,0,t,kind,w),m.vert(b[0],y,b[1],0,1,0,mat,1,t,kind,w)]
+      if(prev)m.quad(prev[0],prev[1],cur[1],cur[0])
+      prev=cur
+     }
+    }else ribbon(m,path,w,ys||y,mat,kind,Math.min(45,w))
+    drawStreetCorners(m,o,mat,y);
     drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){
    const rr=o.lotSetback?.rings??o.rr,r=rr[0];
@@ -70,13 +79,13 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
  return meshes
 }
 export function nearestFeature(model,x,n,radius=50){const candidates=new Set();for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((n-radius)/512);j<=Math.floor((n+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])candidates.add(o);
- let best=null,d=radius*radius;for(const o of candidates){if(x<o.b[0]-radius||n<o.b[1]-radius||x>o.b[2]+radius||n>o.b[3]+radius)continue;const p=o.rr[0];if(o.layer==='buildings'){const inside=q=>{let hit=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>n)!==(b[1]>n)&&x<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};const rr=o.lotSetback?.rings??o.rr;if(inside(rr[0])&&!rr.slice(1).some(inside))return o;continue}for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(x-a[0]-t*u)**2+(n-a[1]-t*v)**2;if(ds<d){d=ds;best=o}}}return best}
+ let best=null,d=radius*radius;for(const o of candidates){if(x<o.b[0]-radius||n<o.b[1]-radius||x>o.b[2]+radius||n>o.b[3]+radius)continue;const p=o.pavementPreview?.path??o.rr[0];if(o.layer==='buildings'){const inside=q=>{let hit=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>n)!==(b[1]>n)&&x<(b[0]-a[0])*(n-a[1])/(b[1]-a[1])+a[0])hit=!hit}return hit};const rr=o.lotSetback?.rings??o.rr;if(inside(rr[0])&&!rr.slice(1).some(inside))return o;continue}for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(x-a[0]-t*u)**2+(n-a[1]-t*v)**2;if(ds<d){d=ds;best=o}}}return best}
 
-export function findRoad(model,x,z,{radius=120,elevation=null,paved=false}={}){
+export function findRoad(model,x,z,{radius=120,elevation=null,paved=false,renderedPavement=false}={}){
  const roads=new Set;for(let i=Math.floor((x-radius)/512);i<=Math.floor((x+radius)/512);i++)for(let j=Math.floor((z-radius)/512);j<=Math.floor((z+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='roads')roads.add(o);
- let best=null,score=Infinity;for(const o of roads){const f=o.f;if(f.tunnel&&f.tunnel!=='no'||+f.layer<0)continue;const foot=/^(footway|steps|track|path|cycleway|bridleway)$/.test(f.highway);const p=o.profile?.points||o.rr[0],ys=o.profile?.y;
+ let best=null,score=Infinity;for(const o of roads){const f=o.f;if(f.tunnel&&f.tunnel!=='no'||+f.layer<0)continue;const foot=/^(footway|steps|track|path|cycleway|bridleway)$/.test(f.highway);const preview=renderedPavement?o.pavementPreview:null,section=preview?.sections,p=o.profile?.points||preview?.path||o.rr[0],ys=o.profile?.y;
   for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],len2=dx*dx+dz*dz,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/len2,0,1),px=a[0]+t*dx,pz=a[1]+t*dz,dist=Math.hypot(px-x,pz-z);
-   if(dist>radius)continue;const y=ys?ys[i-1]+t*(ys[i]-ys[i-1]):roadY(f),weighted=dist+(elevation==null?Math.max(y,0)*1.65:Math.abs(y-elevation)*2.5)+(paved&&foot?13:0);if(weighted<score||weighted===score&&o.id<best.road.id){score=weighted;best={road:o,x:px,z:pz,y,dx,dz,dist,width:o.width,heading:Math.atan2(dx,dz)}}}
+   if(dist>radius)continue;const y=ys?ys[i-1]+t*(ys[i]-ys[i-1]):roadY(f),weighted=dist+(elevation==null?Math.max(y,0)*1.65:Math.abs(y-elevation)*2.5)+(paved&&foot?13:0);if(weighted<score||weighted===score&&o.id<best.road.id){score=weighted;best={road:o,x:px,z:pz,y,dx,dz,dist,width:section?section[i-1].w*(1-t)+section[i].w*t:o.width,heading:Math.atan2(dx,dz)}}}
  }return best
 }
 

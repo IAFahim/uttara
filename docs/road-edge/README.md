@@ -37,3 +37,29 @@ Positive area means more than 10⁻⁷ m² after Float32 vertex rounding. The gr
 Compared with the original opt-in preview at `7bbfc9b`, a second pass selects 26 additional clips. A disconnected clip keeps only the dominant connected polygon, and complex corners get simplified only when the final Float32 polygon still fits inside the source footprint (1 mm tolerance) and stays at least 1.5 m from paved triangles. Accepted polygons keep ≥75% of the source area; the road mesh and original footprint records are unchanged. The same audit gives 6,957 → 6,931 ground-pavement conflicts and 1,177 → 1,158 centerline conflicts, without adding a road/building or building/building intersection. Neither the 5,195 plain boxes nor unsurveyed street widths are fixed by this preview.
 
 ![Same native-renderer camera, original preview and revised corner estimate](road-corner-matched.jpg)
+
+## Atipara pavement profiles
+
+The same opt-in now replaces the uniform 9 m ribbons on two straight pieces of Atipara Termukh Road with narrower sections traced inside visible pavement. Source: [DNCC / Geo Planning for Advanced Development, via OpenAerialMap](https://api.openaerialmap.org/meta/6555f9bc3aa0a7000131665f), November 2023 catalog acquisition, 3 cm raster spacing, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Raster spacing is not survey accuracy. The trace shows an approximate paved core, not the exact curb line, a legal right of way, or a current survey. No source imagery is bundled.
+
+The 51.7 m and 59.4 m pieces keep their original endpoints, surrounding junctions, OSM IDs and source centerlines. Only the rendered strip and its local Street-mode placement change; the tapered ends rejoin the original width. Measured interior sections in the preview are 4.25–5.28 m. The preview rejects any profile that puts pavement outside the original ribbon; an exploratory wider, shifted profile registered against the opposite bank introduced five new overlaps and was excluded. This is an opt-in rendering correction, not a change to OSM data, source footprints, default City or Painter.
+
+| Same whole-map audit, 67,067 building records | Previous opt-in | With Atipara profiles |
+| --- | ---: | ---: |
+| Buildings overlapping ground pavement | 6,931 | 6,928 |
+| Ground pavement building–road pairs | 7,831 | 7,828 |
+| All-grade projected overlaps | 7,208 | 7,205 |
+| Buildings crossing a source centerline | 1,158 | 1,158 |
+| Added building–road overlap pairs | | 0 |
+
+The two changed road pieces have 264.63 → 119.36 m² of summed footprint intersection area. For three affected buildings: `w501659535` 2.34 → 0 m², `w502002109` 38.99 → 0 m², and `w502013026` 11.39 → 0 m². The other 7,864 road records and all 67,067 building loops are unchanged. The same exporter measures both arms:
+
+```sh
+node docs/road-edge/export.mjs . --setbacks > /tmp/uttara-lots.json
+node docs/road-edge/export.mjs . --setbacks --pavement > /tmp/uttara-pavement.json
+python docs/road-edge/overlaps.py /tmp/uttara-lots.json
+python docs/road-edge/overlaps.py /tmp/uttara-pavement.json
+node tests/pavement-preview.mjs
+```
+
+![Matched Atipara renderer frames, same camera and light](atipara-pavement-matched.jpg)
