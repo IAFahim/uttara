@@ -1,4 +1,5 @@
 import {polygonArea} from './render-geometry.js'
+import {walkRoadSections} from './road-junctions.js'
 
 const insideBounds=([x,z],[l,n,r,s])=>x>=l-.001&&x<=r+.001&&z>=n-.001&&z<=s+.001
 const intersects=([l,n,r,s],b)=>l<=b[2]&&r>=b[0]&&n<=b[3]&&s>=b[1]
@@ -24,14 +25,16 @@ export function applyLotSetbacks(model,world,preview,painterBounds){
 
 export function applyImageryPavement(model,world,preview,painterBounds){
  if(preview?.schema!=='uttara-imagery-pavement-v1'||!preview.source||preview.source!==world.metadata?.regionalInputSha256||!Array.isArray(preview.rows))return 0
+ const applied=new Map()
  let count=0
  for(const row of preview.rows){
   if(!row)continue
-  const {id,source,roadWidth,image,stations}=row,o=model.registry.get('roads:'+id)
+  const {id,source,roadWidth,image,stations,segment}=row,o=model.registry.get('roads:'+id)
   if(!o||o.pavementPreview||o.profile||o.streetPath||o.f.bridge||o.f.tunnel||o.f.layer||o.f.widthSource==='width'||o.width!==roadWidth)continue
-  if(!Array.isArray(source)||source.length!==2||!same(o.rr[0],source)||!Array.isArray(stations)||stations.length<2||stations.length>24)continue
+  if(!Array.isArray(source)||source.length<2||!same(o.rr[0],source)||!Array.isArray(stations)||stations.length<2||stations.length>24)continue
+  if(source.length===2?segment!==undefined:segment!==source.length-2)continue
   if(typeof image!=='string'||!/^[0-9a-f]{24}$/.test(image)||painterBounds&&intersects(o.b.map((v,i)=>v+(i<2?-o.width:o.width)),painterBounds))continue
-  const [a,b]=o.rr[0],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),h=o.width*.5
+  const i=segment??0,[a,b]=source.slice(i),dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),h=o.width*.5
   if(L<20)continue
   let last=0
   const valid=stations.every(q=>{
@@ -43,13 +46,43 @@ export function applyImageryPavement(model,world,preview,painterBounds){
   })
   if(!valid)continue
   const nx=-dz/L,nz=dx/L
-  const sections=[[0,-h,h],...stations,[L,-h,h]].map(([t,l,r],i)=>{
-   const p=i===0?a:t===L?b:[a[0]+dx*t/L,a[1]+dz*t/L]
+  const sections=[]
+  walkRoadSections(source,o.width,(j,a,b,t)=>sections.push({t,a,b,p:source[j],w:o.width}))
+  const offset=sections[i].t
+  sections.splice(i+1,0,...stations.map(([t,l,r])=>{
+   const p=[a[0]+dx*t/L,a[1]+dz*t/L]
    const side=k=>[p[0]+nx*k,p[1]+nz*k]
-   return {t,a:side(l),b:side(r),p:l===-r?p:side((l+r)*.5),w:r-l}
-  })
+   return {t:offset+t,a:side(l),b:side(r),p:l===-r?p:side((l+r)*.5),w:r-l}
+  }))
   o.pavementPreview={mode:'imagery-pavement-estimate',image,sections,path:sections.map(q=>q.p)}
+  applied.set(id,o)
   count++
+ }
+ const used=new Set()
+ for(const item of Array.isArray(preview.joins)?preview.joins:[]){
+  if(!Array.isArray(item)||item.length!==4)continue
+  const [before,after,l,r]=item
+  if(typeof before!=='string'||typeof after!=='string'||!Number.isFinite(l)||!Number.isFinite(r))continue
+  const [way,aNode,joinNode]=before.split(':'),[nextWay,nextNode,bNode]=after.split(':')
+  const a=applied.get(before),b=applied.get(after)
+  if(!a||!b||a===b||a.rr[0].length!==2||b.rr[0].length!==2||used.has(before+'+end')||used.has(after+'+start')||
+     way!==nextWay||!joinNode||joinNode!==nextNode||!aNode||!bNode||aNode===bNode||
+     a.width!==b.width||a.pavementPreview.image!==b.pavementPreview.image)continue
+  const [from,meet]=a.rr[0],[other,to]=b.rr[0]
+  if(!same([meet],[other]))continue
+  const h=a.width*.5
+  if(l < -h||r>h||l>=0||r<=0||r-l<3)continue
+  const tangent=(q,p)=>{const x=p[0]-q[0],z=p[1]-q[1],d=Math.hypot(x,z);return [x/d,z/d]}
+  const u=tangent(from,meet),v=tangent(meet,to)
+  if(u[0]*v[0]+u[1]*v[1]<.94)continue
+  const dx=u[0]+v[0],dz=u[1]+v[1],d=Math.hypot(dx,dz)
+  const edge=k=>[meet[0]-dz*k/d,meet[1]+dx*k/d]
+  for(const [road,atEnd] of [[a,true],[b,false]]){
+   const p=road.pavementPreview,i=atEnd?p.sections.length-1:0
+   p.sections[i]={t:p.sections[i].t,a:edge(l),b:edge(r),p:edge((l+r)*.5),w:r-l}
+   p.path[i]=p.sections[i].p
+  }
+  used.add(before+'+end');used.add(after+'+start')
  }
  return count
 }

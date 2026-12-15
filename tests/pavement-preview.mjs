@@ -27,7 +27,7 @@ for(const [roadId,buildingId] of minCases){
  const original=mesh(before),changed=mesh(after)
  assert.notDeepEqual(original,changed)
  assert.deepEqual(changed.v.slice(0,22),original.v.slice(0,22))
- for(const off of [0,11])assert.deepEqual(changed.v.slice((s.length-1)*22+off,(s.length-1)*22+off+3),original.v.slice(22+off,25+off))
+ if(!data.joins?.some(([id])=>id===roadId))for(const off of [0,11])assert.deepEqual(changed.v.slice((s.length-1)*22+off,(s.length-1)*22+off+3),original.v.slice(22+off,25+off))
  for(let i=1;i<s.length;i++){
   assert.ok(s[i].t>s[i-1].t&&s[i].w<=before.width)
   assert.ok(Number.isFinite(s[i].p[0]+s[i].p[1]))
@@ -45,6 +45,26 @@ for(const [roadId,buildingId] of minCases){
  assert.ok(meshTri(original,asphalt).some(t=>roof.some(b=>intersects(t,b))))
  assert.ok(meshTri(changed,asphalt).every(t=>roof.every(b=>!intersects(t,b))))
 }
+const lane='roads:w502002091:4926123912:4926123911'
+const laneBefore=stock.registry.get(lane),laneAfter=model.registry.get(lane)
+const laneMesh=mesh(laneAfter),p0=mesh(laneBefore)
+assert.deepEqual(laneAfter.rr,laneBefore.rr)
+assert.deepEqual(laneMesh.v.slice(0,44),p0.v.slice(0,44))
+for(const offset of [0,11]){
+ const pos=22*(laneAfter.pavementPreview.sections.length-1)+offset
+ assert.deepEqual(laneMesh.v.slice(pos,pos+3),p0.v.slice(44+offset,47+offset))
+}
+const corner=meshTri(mesh(stock.registry.get('buildings:w502002093')),swatch('roof'))
+const asphalt=swatch('asphalt')
+assert.ok(meshTri(p0,asphalt).some(t=>corner.some(b=>intersects(t,b))))
+assert.ok(meshTri(laneMesh,asphalt).every(t=>corner.every(b=>!intersects(t,b))))
+for(const [left,right] of data.joins){
+ const a=model.registry.get('roads:'+left).pavementPreview.sections.at(-1)
+ const b=model.registry.get('roads:'+right).pavementPreview.sections[0]
+ assert.deepEqual([a.a,a.b],[b.a,b.b])
+ assert.ok(mesh(model.registry.get('roads:'+left)).i.length&&mesh(model.registry.get('roads:'+right)).i.length)
+}
+
 assert.equal(preview.applyImageryPavement(model,world,data),0)
 assert.equal(preview.applyImageryPavement(skipped,world,{...data,source:'other'}),0)
 assert.equal(preview.applyImageryPavement(skipped,world,data,[3000,1800,3600,2050]),0)

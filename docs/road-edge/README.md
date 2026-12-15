@@ -79,3 +79,11 @@ Three more pieces (35.5 m, 44.0 m and 79.0 m) use the same November 2023 [DNCC/G
 No new building–road pairs were introduced. All 67,067 exported building loops and the other 7,326 asphalt-export road records are unchanged. Two witnesses are `w501965063` (21.61 → 0 m²) and `w501988744` (16.48 → 0 m²). The paired captures use the same camera coordinates, light and renderer; default-mode captures at these poses were byte-identical before and after.
 
 ![Atipara extension, fixed Street and overhead comparisons](atipara-pavement-extension.jpg)
+
+## Atipara east side lane
+
+The November 2023 DNCC/GPAD orthophoto resolves the gap between the side lane and the east wall of `w502002093`. The opt-in lane trace narrows only the last leg of the three-point OSM line. Its endpoints and original bend cross-sections stay fixed. Two near-collinear, independently traced main-road segments share one identical cross-section at their mapped node, eliminating the over-wide endpoint tapers beside the same building. The 3.15–3.45 m side-lane samples describe the visible paved core, not surveyed curb lines or a current road width.
+
+The same Float32 whole-map audit finds **6,926 → 6,925** ground-pavement buildings, **7,826 → 7,824** ground building–road pairs, and no new pairs. The two intersections at `w502002093` total **37.53 → 0 m²**; all three edited road records total **195.96 → 113.17 m²**. The 67,067 building loops, all source axes, the other 7,326 asphalt-export records, and default export are unchanged. The nearby `w502002106` remains unresolved: its mapped edge overlaps the pale road margin, and the imagery alone does not justify moving it.
+
+![Fixed overhead renderer screenshot of the Atipara junction, before and after](atipara-side-lane.jpg)
