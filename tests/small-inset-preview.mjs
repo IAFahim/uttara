@@ -15,7 +15,7 @@ const base=cityInsetWalls(model,evidence.byBuilding,true,undefined,true,true,evi
 const receipts=[]
 const preview=makeSmallInsetPreview(model,evidence.byBuilding,base,r=>receipts.push(r))
 const mesh=(id,walls)=>geometry({features:[model.registry.get('buildings:'+id)]},null,new Map(),null,appendSmuct,walls).main
-const openings=['w501312203','w1323966887','w502540118','w502529151','w500107069','w989177156','w502525277','w502010127','w501639029']
+const openings=['w501312203','w1323966887','w502540118','w502529151','w500107069','w989177156','w502525277','w502010127','w501639029','w1255480536','w1425068426','w441452869']
 for(const id of openings){
  const n=receipts.length,before=mesh(id,base),after=mesh(id,preview)
  assert.equal(receipts.length,n+1,id+' did not add a recessed wall')
@@ -23,7 +23,7 @@ for(const id of openings){
  assert.equal(applied.id,id)
  assert.equal(applied.openings,3)
  assert.equal(applied.mode,'style-estimate')
- if(id==='w501639029'){assert.equal(applied.exposure,'yard');assert.equal(applied.clearance,8)}
+ if(['w501639029','w1255480536','w1425068426','w441452869'].includes(id)){assert.equal(applied.exposure,'yard');assert.equal(applied.clearance,8)}
  assert.ok(after.i.length>before.i.length)
  assert.ok(applied.triangles*3>after.i.length-before.i.length)
  const bounds=m=>{

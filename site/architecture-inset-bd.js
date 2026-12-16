@@ -42,9 +42,9 @@ function containsInsetStrip(ring,edge,at,half,depth){
 
 const eligibleStreet=(o,y)=>Math.abs(y)<=.60&&street.test(o.f.highway)&&o.f.access!=='private'
 
-export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate,onBlocked,yard=false,maxArea=465}={}){
+export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate,onBlocked,yard=false,maxArea=465,maxYardVertices=12}={}){
  const f=o?.f,p=o?.rr?.[0]
- if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>12||
+ if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>(yard?maxYardVertices:12)||
      f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
      o.art?.photoPlaced||o.art?.reference||o.art?.retailBuilding||shops?.length||o.area<12||o.area>maxArea)return null
  const {min,h,levels}=buildingMeasures(o),H=h-min
