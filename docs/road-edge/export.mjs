@@ -17,7 +17,7 @@ if(process.argv.includes('--setbacks')){
  if(process.argv.includes('--pavement')){
   if(process.argv.includes('--inventory')){
    const inv=JSON.parse(readFileSync(join(dir,'site/data/road-width-inventory.json')))
-   if(applyInventoryRoadWidths(model,world,inv)!==inv.rows.length)throw Error('Incomplete inventory pavement preview')
+   if(applyInventoryRoadWidths(model,world,inv)!==inv.routes.reduce((sum,route)=>sum+route.rows.length,0))throw Error('Incomplete inventory pavement preview')
   }
   const p=JSON.parse(readFileSync(join(dir,'site/data/pavement-preview.json')))
   if(applyImageryPavement(model,world,p)!==p.rows.length)throw Error('Incomplete imagery pavement preview')

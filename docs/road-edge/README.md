@@ -110,3 +110,20 @@ python docs/road-edge/overlaps.py /tmp/uttara-after.json
 ```
 
 ![Matched native-renderer views of Shah Kabir Mazar Road before and after](shah-kabir-rhd-width.jpg)
+
+## Atipara Termukh Road: RHD carriageway width
+
+The [RHD width inventory](https://rhd.gov.bd/OnlineRoadNetwork/road_width.asp?RoadID=2467&RoadName=Abdullahpur-Tairmukh-Ulukhola+Road&RoadNo=Z3003) lists a 7 m single carriageway for Z3003 from chainage 0.000–4.999 km. Its [reference points](https://rhd.gov.bd/OnlineRoadNetwork/roadlrp.asp?RoadID=2467&RoadName=Abdullahpur-Tairmukh-Ulukhola+Road&RoadNo=Z3003) at 1.000 km, 1.966 km, and the Z3012 junction at 2.148 km are within 0.96, 4.77, and 2.42 m of the mapped Atipara Termukh Road. Only ten contiguous, previously untraced records of OSM way `w367608775` (869 m) use the 7 m centered estimate in opt-in City. The other sections and seven existing imagery-traced road profiles keep their prior geometry. This is not a current curb survey.
+
+| Same rendered audit, 67,067 buildings | Previous opt-in | Updated opt-in |
+| --- | ---: | ---: |
+| Buildings overlapping ground asphalt | 6,904 | 6,898 |
+| Ground building–road pairs | 7,800 | 7,792 |
+| All-grade projected overlapping buildings | 7,181 | 7,175 |
+| Buildings crossing a ground centerline | 1,158 | 1,158 |
+
+No new pairs. Twelve asphalt-export records changed, including corner geometry on two adjoining records. The raw axes, building loops, default export, and all seven imagery-traced asphalt records are unchanged. At the pictured location, footprint `w502529179` goes from 7.41 m² of ground-asphalt overlap to zero.
+
+To reproduce, run the same `--setbacks --pavement --inventory` export and `overlaps.py` on both this tree and `f3c4f2c4`.
+
+![Matched Street and overhead views of the Atipara inventory width estimate](atipara-rhd-z3003.jpg)

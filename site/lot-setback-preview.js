@@ -23,23 +23,40 @@ export function applyLotSetbacks(model,world,preview,painterBounds){
  return changed
 }
 
+const inventoryScopes={
+ Z3012:['w1054316796',5.5,.071,3.397,27],
+ Z3003:['w367608775',7,0,4.999,10,4923590733,3108627561]
+}
+
 export function applyInventoryRoadWidths(model,world,plan,painterBounds){
- if(plan?.schema!=='uttara-rhd-carriageway-v1'||!plan.source||plan.source!==world.metadata?.regionalInputSha256||
-    plan.road!=='Z3012'||plan.way!=='w1054316796'||plan.width!==5.5||plan.rangeKm?.[0]!==.071||plan.rangeKm?.[1]!==3.397||!Array.isArray(plan.rows)||plan.rows.length!==27)return 0
- const roads=new Set()
- for(const row of plan.rows){
-  if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||!row[0].startsWith(plan.way+':'))return 0
-  const [id,points]=row,o=model.registry.get('roads:'+id)
-  if(!o||roads.has(o)||o.inventoryPavement||o.pavementPreview||o.profile||o.f.bridge||o.f.layer||o.f.tunnel||
-    o.f.widthSource!=='class-estimate'||o.width!==9||!Array.isArray(points)||!same(o.rr[0],points)||
-    painterBounds&&intersects(o.b.map((v,i)=>v+(i<2?-o.width:o.width)),painterBounds))return 0
-  roads.add(o)
+ if(plan?.schema!=='uttara-rhd-carriageways-v2'||!plan.source||plan.source!==world.metadata?.regionalInputSha256||
+    !Array.isArray(plan.routes)||plan.routes.length!==2)return 0
+ const roads=new Map(),routes=new Set()
+ for(const scope of plan.routes){
+  const range=inventoryScopes[scope?.road]
+  if(!Array.isArray(range)||routes.has(scope.road))return 0
+  const [way,width,first,last,count,start,finish]=range
+  let join=start
+  if(scope.way!==way||scope.width!==width||scope.rangeKm?.[0]!==first||scope.rangeKm?.[1]!==last||
+     !Array.isArray(scope.rows)||scope.rows.length!==count)return 0
+  routes.add(scope.road)
+  for(const row of scope.rows){
+   if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||!row[0].startsWith(way+':'))return 0
+   const [id,points]=row,o=model.registry.get('roads:'+id)
+   if(!o||roads.has(o)||o.inventoryPavement||o.pavementPreview||o.profile||o.f.bridge||o.f.layer||o.f.tunnel||
+     o.f.widthSource!=='class-estimate'||o.width!==9||!Array.isArray(points)||!same(o.rr[0],points)||
+     painterBounds&&intersects(o.b.map((v,i)=>v+(i<2?-o.width:o.width)),painterBounds))return 0
+   if(start&&o.f.endNode!==join)return 0
+   join=o.f.startNode
+   roads.set(o,{mode:'inventory-pavement-estimate',road:scope.road,width})
+  }
+  if(finish&&join!==finish)return 0
  }
  const originals=new Map()
- for(const o of roads){originals.set(o,o.width);o.width=plan.width}
+ for(const [o,preview] of roads){originals.set(o,o.width);o.width=preview.width}
  try{prepareStreetGeometry(model.groups,model.sourceBounds)}
  finally{for(const [o,width] of originals)o.width=width}
- for(const o of roads)o.inventoryPavement={mode:'inventory-pavement-estimate',road:plan.road,width:plan.width}
+ for(const [o,preview] of roads)o.inventoryPavement=preview
  return roads.size
 }
 
