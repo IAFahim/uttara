@@ -8,10 +8,10 @@ Use CITY mode with the query parameter road-edge-lots=1. Off by default; never a
 | Buildings overlapping asphalt, all projected grades | 11,619 | 7,208 |
 | Buildings overlapping ground-grade asphalt | 11,351 | 6,931 |
 | Buildings crossing a ground-grade centerline | 1,177 | 1,158 |
-| Blank masses, excluding parapet-only models | 5,195 | 5,195 |
+| Blank masses, excluding parapet-only models | 5,195 | 6,060 |
 | Road 10 example w904367954, pavement overlap | 24.75 m² | 0 m² |
 
-The 4,420 proposed rings retain at least 75% of their original area. They are clipped **inside** existing source rings away from the measured road triangle mesh. They do not approximate an official lot boundary and do not replace a documented building. For ambiguous centerline crossings, the preview leaves the source alone; the only exceptions are 19 short corner crossings of local-road segments whose ends are outside the building, with the same area and pavement-clearance limits. No road movement or building was deleted. The raw all-grade projection does not prove physical collision at elevated roads.
+The initial 4,420 proposed rings retain at least 75% of their original area. They are clipped **inside** existing source rings away from the measured road triangle mesh. They do not approximate an official lot boundary and do not replace a documented building. For ambiguous centerline crossings, the preview leaves the source alone; the only exceptions are 19 short corner crossings of local-road segments whose ends are outside the building, with the same area and pavement-clearance limits. No road movement or building was deleted. The raw all-grade projection does not prove physical collision at elevated roads.
 
 The audit compares 102,835 rendered asphalt triangles against the 67,067 building loops with the same intersection threshold. The renderer and picker both consume the same candidate loop; displaced strips no longer pick the old shell. The same native EGL pose below keeps the original asphalt geometry. It is a fixed witness, not browser acceptance, not a claim that the whole map is finished.
 
@@ -34,7 +34,7 @@ Positive area means more than 10⁻⁷ m² after Float32 vertex rounding. The gr
 
 ## Road-corner follow-up
 
-Compared with the original opt-in preview at `7bbfc9b`, a second pass selects 26 additional clips. A disconnected clip keeps only the dominant connected polygon, and complex corners get simplified only when the final Float32 polygon still fits inside the source footprint (1 mm tolerance) and stays at least 1.5 m from paved triangles. Accepted polygons keep ≥75% of the source area; the road mesh and original footprint records are unchanged. The same audit gives 6,957 → 6,931 ground-pavement conflicts and 1,177 → 1,158 centerline conflicts, without adding a road/building or building/building intersection. Neither the 5,195 plain boxes nor unsurveyed street widths are fixed by this preview.
+Compared with the original opt-in preview at `7bbfc9b`, a second pass selects 26 additional clips. A disconnected clip keeps only the dominant connected polygon, and complex corners get simplified only when the final Float32 polygon still fits inside the source footprint (1 mm tolerance) and stays at least 1.5 m from paved triangles. Accepted polygons keep ≥75% of the source area; the road mesh and original footprint records are unchanged. The same audit gives 6,957 → 6,931 ground-pavement conflicts and 1,177 → 1,158 centerline conflicts, without adding a road/building or building/building intersection. Neither the default plain boxes nor unsurveyed street widths are fixed by this preview.
 
 ![Same native-renderer camera, original preview and revised corner estimate](road-corner-matched.jpg)
 
@@ -149,3 +149,28 @@ No new building–road pairs. Six cleared walls are at least 15 cm outside the u
 `node tests/exterior-road-bends.mjs` checks the real road and wall witness, both turn directions, preserved corner coverage and the exclusion cases. The images use the local WebGL renderer with the same day lighting and camera per row. Street: (29.7, 2956.3), look at (25, 2958.7), pitch −0.52 rad. Orbit: (26.7, 2957.6), distance 10 m, pitch 1.515 rad, heading 0.28 rad.
 
 ![Matched views of the exterior bend before and after](round-exterior-bends.png)
+
+## Retain the frontage when setting back a rear or side wall
+
+The opt-in preview has **4,518** estimated loops, up from 4,420. The 98 additions affect only anonymous single-ring ways tagged solely `building=yes`. They leave the source and default renderer untouched. This is a proposed rendering setback, not a revised survey. Neither nominal road widths nor mapped centerlines were adjusted.
+
+For each remaining ground overlap, subtract the rendered ground pavement buffered by 1.51 m and check the resulting loop after Float32 rounding. Reject centerline crossings, holes, narrow slivers, neighboring building contacts, attached shops, authored walls and the Sector 3 Painter frame with a 30 m margin. Keep only loops retaining ≥75% area, a consistent roof type and ≥1.5 m of space from the rendered road surfaces. Against the 98 accepted estimates, the minimum retained area was 75.17% and the minimum asphalt clearance exceeded 1.501 m. Containment was checked to 0.4 mm on rounded vertices.
+
+The existing façade and window placements must still fit. Re-evaluating near and far detail against each replacement loop on the same indexed feature emitted the same **10,614** detail boxes across 73 buildings, none on the removed strip. The other 25 shells had no emitted façade in either arm. No new building-to-building or building-to-road pair. The full 109,266 asphalt triangles and the other 66,969 building loops are unchanged.
+
+| Same Float32 audit of all 67,067 buildings | `882bf7c9` opt-in | Updated opt-in |
+| --- | ---: | ---: |
+| Buildings overlapping ground asphalt | 6,892 | 6,794 |
+| Ground building–road pairs | 7,786 | 7,687 |
+| Projected all-grade buildings | 7,169 | 7,071 |
+| Ground centerline conflicts | 1,158 | 1,158 |
+| Missing modeled façade or placed study | 32,992 | 32,992 |
+| Of those, plain masses without parapets | 6,060 | 6,060 |
+
+The earlier **5,195** plain-mass figure is the default game ledger. Applying the lot preview before measuring the generated roofs gives **6,060**; the earlier cuts lose some parapets. This change does not repair that prior limitation or resolve the missing façades.
+
+Repeat the `--setbacks --pavement --inventory` export and `overlaps.py` above for each revision. For the façade rows, use the game coverage procedure with inventory widths, lot setbacks and imagery pavement applied to the model in that order before the building loop. `node tests/road-edge-lots.mjs` checks a real Road 11 point: the picker returns the road rather than the wall, roof and wall vertices clear the pavement, and both frontage detail levels are retained.
+
+At `w904367944`, the footprint overlap on Road 11 drops **15.75 → 0 m²**. Matched daylight WebGL views: Street (−1470, −2747.55), target (−1462, −2745), pitch −0.31; overhead (−1462, −2745.2), distance 19, pitch 1.519, heading 0.0126 rad. Adjacent unresolved walls remain visible.
+
+![Road 11: retained front, corrected rear wall. Matched Street and overhead screenshots.](road11-retained-front.png)

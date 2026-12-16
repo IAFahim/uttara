@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeFeatures,nearestFeature,polygonArea} from '../site/render-geometry.js'
+import {cityProfile,emitCityFacades} from '../site/city-building.js'
+import {makeFeatures,nearestFeature,polygonArea,geometry,findRoad} from '../site/render-geometry.js'
 import {applyLotSetbacks} from '../site/lot-setback-preview.js'
 
 const read=p=>JSON.parse(readFileSync(new URL('../site/data/'+p,import.meta.url)))
@@ -44,3 +45,42 @@ const pavementPoint=[337.4510588168397,1553.161929146851]
 assert.equal(nearestFeature(cornerModel,...pavementPoint)?.id,corner.id)
 assert.equal(applyLotSetbacks(cornerModel,cornerWorld,plan),1)
 assert.equal(nearestFeature(cornerModel,...pavementPoint),null)
+
+const id='w904367944', house=byId.get(id), road=world.roads.find(r=>r.id==='w441943622:3639344625:4396310500')
+const rowWorld={metadata:world.metadata,buildings:[house],roads:[road,world.roads.find(r=>r.id==='w676546541:4396310500:4396310501')]}
+const local=makeFeatures(rowWorld,cityProfile),shell=local.registry.get('buildings:'+id),lane=local.registry.get('roads:'+road.id)
+const hit=[-1462,-2745.6],front=[-1462,-2728]
+const mesh=o=>geometry({features:[o]},null,new Map(),null).main
+const street=mesh(lane),dist=p=>findRoad(local,...p).dist-lane.width/2
+const vertices=o=>{
+ const {v}=mesh(o),out=[]
+ for(let k=0;k<v.length;k+=11)out.push([Math.fround(v[k]),Math.fround(-v[k+2])])
+ return out
+}
+const frontage=()=>{
+ const boxes=[]
+ for(const detailed of [true,false]){
+  const {parts}=emitCityFacades(local,shell,{context:true,detailed},q=>boxes.push(q))
+  assert.ok(parts>0)
+ }
+ return boxes
+}
+const prior=frontage()
+assert.equal(nearestFeature(local,...hit),shell)
+assert.ok(dist(hit)<0&&vertices(shell).some(p=>dist(p)<0))
+applyLotSetbacks(local,rowWorld,plan)
+assert.equal(nearestFeature(local,...hit)?.id,lane.id,'Road 11 pavement must no longer pick the rear wall')
+assert.equal(nearestFeature(local,...front),shell)
+assert.ok(vertices(shell).every(p=>dist(p)>=1.5),'keep at least 1.5 m between pavement and shell')
+assert.deepEqual(mesh(lane),street)
+assert.deepEqual(shell.rr,[house.pts])
+assert.deepEqual(frontage(),prior)
+const originalRing=shell.rr,originalArea=shell.area
+try{
+ shell.rr=shell.lotSetback.rings
+ shell.area=Math.abs(polygonArea(shell.rr[0]))
+ assert.deepEqual(frontage(),prior)
+}finally{
+ shell.rr=originalRing
+ shell.area=originalArea
+}
