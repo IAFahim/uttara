@@ -1,5 +1,5 @@
 import {polygonArea} from './render-geometry.js'
-import {walkRoadSections} from './road-junctions.js'
+import {prepareStreetGeometry,walkRoadSections} from './road-junctions.js'
 
 const insideBounds=([x,z],[l,n,r,s])=>x>=l-.001&&x<=r+.001&&z>=n-.001&&z<=s+.001
 const intersects=([l,n,r,s],b)=>l<=b[2]&&r>=b[0]&&n<=b[3]&&s>=b[1]
@@ -21,6 +21,23 @@ export function applyLotSetbacks(model,world,preview,painterBounds){
   changed++
  }
  return changed
+}
+
+export function applyInventoryRoadWidths(model,world,plan,painterBounds){
+ if(plan?.schema!=='uttara-rhd-carriageway-v1'||!plan.source||plan.source!==world.metadata?.regionalInputSha256||
+    plan.road!=='Z3012'||plan.way!=='w1054316796'||plan.width!==5.5||plan.rangeKm?.[0]!==.071||plan.rangeKm?.[1]!==3.397||!Array.isArray(plan.rows)||plan.rows.length!==27)return 0
+ const roads=new Set()
+ for(const row of plan.rows){
+  if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||!row[0].startsWith(plan.way+':'))return 0
+  const [id,points]=row,o=model.registry.get('roads:'+id)
+  if(!o||roads.has(o)||o.inventoryPavement||o.pavementPreview||o.profile||o.f.bridge||o.f.layer||o.f.tunnel||
+    o.f.widthSource!=='class-estimate'||o.width!==9||!Array.isArray(points)||!same(o.rr[0],points)||
+    painterBounds&&intersects(o.b.map((v,i)=>v+(i<2?-o.width:o.width)),painterBounds))return 0
+  roads.add(o)
+ }
+ for(const o of roads)o.inventoryPavement={mode:'inventory-pavement-estimate',road:plan.road,width:plan.width}
+ prepareStreetGeometry(model.groups,model.sourceBounds)
+ return roads.size
 }
 
 export function applyImageryPavement(model,world,preview,painterBounds){
@@ -93,6 +110,8 @@ const readPreview=async name=>{
  return response.json()
 }
 export async function previewLotSetbacks(model,world,painterBounds){
+ try{applyInventoryRoadWidths(model,world,await readPreview('road-width-inventory.json'),painterBounds)}
+ catch(e){console.warn('Road inventory preview not loaded:',e.message)}
  const changed=applyLotSetbacks(model,world,await readPreview('lot-setback-preview.json'),painterBounds)
  try{applyImageryPavement(model,world,await readPreview('pavement-preview.json'),painterBounds)}
  catch(e){console.warn('Imagery pavement preview not loaded:',e.message)}

@@ -10,11 +10,15 @@ const world=JSON.parse(readFileSync(join(dir,'site/data/world.json')))
 const model=makeFeatures(world,(f,c)=>cityProfile(f,c,true),gameFootprintFor)
 const {groups}=model
 if(process.argv.includes('--setbacks')){
- const {applyLotSetbacks,applyImageryPavement}=await get('lot-setback-preview.js')
+ const {applyLotSetbacks,applyImageryPavement,applyInventoryRoadWidths}=await get('lot-setback-preview.js')
  const plan=JSON.parse(readFileSync(join(dir,'site/data/lot-setback-preview.json')))
  const n=applyLotSetbacks(model,world,plan)
  if(n!==plan.rows.length)throw Error('Missing expected lot applications: '+n+' vs '+plan.rows.length)
  if(process.argv.includes('--pavement')){
+  if(process.argv.includes('--inventory')){
+   const inv=JSON.parse(readFileSync(join(dir,'site/data/road-width-inventory.json')))
+   if(applyInventoryRoadWidths(model,world,inv)!==inv.rows.length)throw Error('Incomplete inventory pavement preview')
+  }
   const p=JSON.parse(readFileSync(join(dir,'site/data/pavement-preview.json')))
   if(applyImageryPavement(model,world,p)!==p.rows.length)throw Error('Incomplete imagery pavement preview')
  }

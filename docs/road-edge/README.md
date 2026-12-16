@@ -87,3 +87,26 @@ The November 2023 DNCC/GPAD orthophoto resolves the gap between the side lane an
 The same Float32 whole-map audit finds **6,926 → 6,925** ground-pavement buildings, **7,826 → 7,824** ground building–road pairs, and no new pairs. The two intersections at `w502002093` total **37.53 → 0 m²**; all three edited road records total **195.96 → 113.17 m²**. The 67,067 building loops, all source axes, the other 7,326 asphalt-export records, and default export are unchanged. The nearby `w502002106` remains unresolved: its mapped edge overlaps the pale road margin, and the imagery alone does not justify moving it.
 
 ![Fixed overhead renderer screenshot of the Atipara junction, before and after](atipara-side-lane.jpg)
+
+
+## Shah Kabir Mazar Road: RHD carriageway width
+
+The [RHD width inventory](https://rhd.gov.bd/OnlineRoadNetwork/road_width.asp?RoadID=2475&RoadNo=Z3012&RoadName=Uttara%2DTairmukh+Road) reports Z3012 as a 5.50 m single carriageway from chainage 0.071–3.397 km, distinct from the first 71 m of split carriageway. The [RHD reference points](https://rhd.gov.bd/OnlineRoadNetwork/roadlrp.asp?RoadID=2475&RoadNo=Z3012&RoadName=Uttara%2DTairmukh+Road) place the rail crossing and the 1 km and 2 km posts within 5.1, 0.9 and 10.1 m of the same continuous OSM way, mapped locally as Shah Kabir Mazar Road. Only the 27 mapped records on that way (1.817 km) use the inventory width. This is an estimate centered on the mapped axis, not a curb survey or a claim about the whole route. The Atipara imagery profiles are unchanged.
+
+| Same Float32 rendered audit, 67,067 buildings | Previous opt-in | With inventory preview |
+| --- | ---: | ---: |
+| Buildings overlapping ground asphalt | 6,925 | 6,904 |
+| Ground building–road pairs | 7,824 | 7,800 |
+| All-grade projected overlapping buildings | 7,202 | 7,181 |
+| Buildings crossing a ground centerline | 1,158 | 1,158 |
+
+No new pairs. All building loops, raw widths and mapped axes stay unchanged. Only the 27 carriageway records and rounding at 15 adjoining road records change. At the pictured stretch, overlap is 30.50 → 0 m² for `w500647030` and 26.68 → 0 m² for `w500642699`. The default export remains byte-identical.
+
+```sh
+node docs/road-edge/export.mjs . --setbacks --pavement > /tmp/uttara-before.json
+node docs/road-edge/export.mjs . --setbacks --pavement --inventory > /tmp/uttara-after.json
+python docs/road-edge/overlaps.py /tmp/uttara-before.json
+python docs/road-edge/overlaps.py /tmp/uttara-after.json
+```
+
+![Matched native-renderer views of Shah Kabir Mazar Road before and after](shah-kabir-rhd-width.jpg)

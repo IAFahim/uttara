@@ -27,6 +27,7 @@ if(!process.argv.includes('--source-only')){
   await import('../tests/model-gallery.mjs')
   await import('../tests/road-edge-lots.mjs')
   await import('../tests/pavement-preview.mjs')
+  await import('../tests/inventory-width-preview.mjs')
   const w=JSON.parse(await readFile('site/data/world.json','utf8'))
   assert.ok(Array.isArray(w.roads)&&w.roads.length>50)
   assert.ok(Array.isArray(w.buildings)&&w.buildings.length>100)
