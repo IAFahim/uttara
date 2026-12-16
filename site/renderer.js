@@ -27,6 +27,13 @@ function surfaceGL(gl,mesh,can32,shadow=false){let out=[];if(!mesh.i.length)retu
 }
 function bbox(data){if(Array.isArray(data.bounds)&&data.bounds.length===4&&data.bounds.every(Number.isFinite))return data.bounds;let b=[Infinity,Infinity,-Infinity,-Infinity];for(const f of [...(data.roads||[]),...(data.buildings||[])])for(const q of f.pts||[]){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1])}if(!b.every(Number.isFinite))throw Error('Missing projected map extent');return b}
 const clearSurface=(gl,g)=>{for(const q of g){gl.deleteBuffer(q.vb);gl.deleteBuffer(q.ib)}};
+// Only the drawing pass follows a fitted lot. Keep source audits and the spatial index on the mapped feature.
+export function emitRenderedFacades(model,o,options,emitBox){
+ const shift=o.lotSetback?.offset
+ if(shift)return emitCityFacades(model,o,options,q=>emitBox({...q,x:q.x+shift[0],z:q.z+shift[1]}))
+ const front=o.lotSetback?.fitFront?{...o,rr:o.lotSetback.rings,frontOwner:o}:o
+ return emitCityFacades(model,front,options,emitBox)
+}
 export async function createUttaraRenderer(canvas,options){
  const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
@@ -34,7 +41,8 @@ export async function createUttaraRenderer(canvas,options){
  const model=makeFeatures(world,profile,gameFootprintFor),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
  const starterCells=cityStyle?buildPainterGrid(world,model):[]
- const roadFrameRequested=new URLSearchParams(globalThis.location?.search??'').get('painter-area')==='sector3-road-frame'
+ const ap=new URLSearchParams(globalThis.location?.search??'')
+ const roadFrameRequested=ap.get('painter-area')==='sector3-road-frame'
  let roadFrame=null,seedPlan=null,framedCells=null
  if(cityStyle&&roadFrameRequested){
   const [{buildSector3Topology},{buildSector3Cells,alignSector3Footprints},{planSector3MapSeed}]=await Promise.all([
@@ -82,15 +90,23 @@ export async function createUttaraRenderer(canvas,options){
   readFallback:previewRequested?()=>storage.getItem(legacyStorageKey+'-ground-v2')??storage.getItem(legacyStorageKey):undefined,
   permits,readOnly:structurePreview==='unavailable',structurePreview,
   seed:mapDraft?seedPlan.entries:undefined,onChange:()=>{painterDirty=true;queueMicrotask(invalidate)}})
- const replaced=new Set()
- if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})
  const painterBounds=painterCells.length?[
   Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[1]))),
   Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[1])))
  ]:null;
+ let insetBuilder=cityInsetWalls
  const pickWalls=new Map(),wallMargin=180
+ if(cityStyle&&!roadFrameRequested&&ap.get('road-edge-lots')==='1'){
+  try{
+   const lots=await import('./lot-setback-preview.js')
+   if(await lots.previewLotSetbacks(model,world,painterBounds))insetBuilder=lots.lotInsetWalls
+  }
+  catch(e){console.warn('Road-edge lot preview not loaded:',e.message)}
+ }
+ const replaced=new Set()
+ if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})
  const gameWallSelections=new Map();
- const insetWalls=cityInsetWalls(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
+ const insetWalls=insetBuilder(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
 
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;
@@ -259,7 +275,7 @@ export async function createUttaraRenderer(canvas,options){
   for(const o of sorted){
    if(replaced.has(o.id)||o.art?.photoPlaced||(!cityStyle&&o.art?.kind==='mapped-shell'&&!realShops.has(o.id)))continue
    if(++attempts>128||placed>=(inStreet?45:37))break
-   const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
+   const r=emitRenderedFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
    if(r.parts>0)placed++
   }
   emitUtilityDetail(utilities,{x:px0,z:pz0,radius,lod:inStreet?2:1},m);
@@ -304,7 +320,7 @@ export async function createUttaraRenderer(canvas,options){
  function invalidate(){viewDirty=true;if(!frame&&!disposed)frame=requestAnimationFrame(render)}
  function camera(){lens=mode==='street'?Math.tan(31*radians):tan;let elev=mode==='street'?streetPitch:-pitch;const sh=Math.sin(heading),ch=Math.cos(heading),se=Math.sin(elev),ce=Math.cos(elev);
  fwd=[sh*ce,se,-ch*ce];right=[ch,0,sh];up=[-sh*se,ce,ch*se];eye=mode==='street'?[x,streetElevation,-n]:[x-fwd[0]*distance,5-fwd[1]*distance,-n-fwd[2]*distance];}
- function move(forward,side,amount){const s=Math.sin(heading),c=Math.cos(heading);x=clamp(x+(s*forward+c*side)*amount,x0-pad,x1+pad);n=clamp(n+(c*forward-s*side)*amount,n0-pad,n1+pad);if(mode==='street'){const cur=streetElevation-1.74,q=findRoad(model,x,n,{radius:24,elevation:cur});const target=1.74+(q&&q.dist<q.width*.5+1.4?q.y:0);streetElevation+=clamp(target-streetElevation,-Math.max(.15,amount*.18),Math.max(.15,amount*.18))}}
+ function move(forward,side,amount){const s=Math.sin(heading),c=Math.cos(heading);x=clamp(x+(s*forward+c*side)*amount,x0-pad,x1+pad);n=clamp(n+(c*forward-s*side)*amount,n0-pad,n1+pad);if(mode==='street'){const cur=streetElevation-1.74,q=findRoad(model,x,n,{radius:24,elevation:cur,renderedPavement:true});const target=1.74+(q&&q.dist<q.width*.5+1.4?q.y:0);streetElevation+=clamp(target-streetElevation,-Math.max(.15,amount*.18),Math.max(.15,amount*.18))}}
  function resize(){const client=canvas.getBoundingClientRect();viewportVisible=client.width>0&&client.height>0;const dpr=Math.min(window.devicePixelRatio||1,1.65,2300/Math.max(client.width,client.height,1));const w=Math.max(1,Math.round(client.width*dpr)),h=Math.max(1,Math.round(client.height*dpr));if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}aspect=w/h;invalidate()}
  const renderable=(s)=>{if(s.key==='painter-lot-guide'&&!painterEdit)return false;if(s.layer==='channels'&&!layers.water)return false;if(!layers[s.layer]&&s.layer!=='ground'&&!(painterEdit&&(s.key==='sector3-painter'||s.kind.startsWith('painter-'))))return false;if(s.layer==='shadows'&&(!layers.buildings||light==='night'))return false;if(s.kind==='shadow'&&mode==='orbit'&&distance>span*1.5)return false;if(s.kind==='street-actor'&&!s.streetPose)return false;const b=s.b,dx=(b[0]+b[2])*.5-eye[0],dz=-(b[1]+b[3])*.5-eye[2],dy=48-eye[1];const r=Math.hypot(b[2]-b[0],b[3]-b[1])*.5+190,z=dx*fwd[0]+dy*fwd[1]+dz*fwd[2];if(z+r<0)return false;if(mode==='street'&&z-r>2300)return false;return Math.abs(dx*right[0]+dz*right[2])<Math.max(0,z)*lens*aspect+r*1.7&&Math.abs(dx*up[0]+dy*up[1]+dz*up[2])<Math.max(0,z)*lens+r*1.7};
  function render(now){frame=0;if(disposed||gl.isContextLost())return;for(const [k,fx] of motions)if(now-fx.started>=180){retire(fx.surface);motions.delete(k);if(!fx.remove)painterSurfaceDirty=true}if(painterDirty||painterSurfaceDirty)buildPainter();const dt=clamp((now-last)/1000,0,.05);last=now;const fw=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0),sd=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
@@ -352,7 +368,7 @@ export async function createUttaraRenderer(canvas,options){
  function groundPoint(e){const ray=viewRay(e);if(ray[1]>=-.001)return null;const t=-eye[1]/ray[1];return [eye[0]+ray[0]*t,-eye[2]-ray[2]*t,t,ray]}
  function pick(e){const q=groundPoint(e);if(!q)return null;const target=nearestFeature(model,q[0],q[1],clamp(q[2]*.009,5,70));return target&&!replaced.has(target.id)?target:null}
  function reset(){mode='orbit';x=cx;n=cn;heading=.15;pitch=.98;const side=(x1-x0)/Math.max(.55,aspect),deep=(n1-n0)*.94;distance=clamp(Math.max(side,deep)/(2*tan)*1.20,35,span*3.8);invalidate()}
- function streetStart(tx,tn,laneHeading=heading){const q=findRoad(model,tx,tn,{paved:true,radius:135})||findRoad(model,tx,tn,{paved:true,radius:430});if(q){
+ function streetStart(tx,tn,laneHeading=heading){const q=findRoad(model,tx,tn,{paved:true,radius:135,renderedPavement:true})||findRoad(model,tx,tn,{paved:true,radius:430,renderedPavement:true});if(q){
   let direction=Math.cos(laneHeading-q.heading)>=0?1:-1;const flow=q.road.f.oneway;if(['yes','true','1',1,true].includes(flow))direction=1;if(flow==='-1'||flow===-1)direction=-1;
   const next=q.heading+(direction<0?Math.PI:0),side=Math.min(.18*q.width,1.5),px=q.x-Math.cos(next)*side,pz=q.z+Math.sin(next)*side;
   if(nearestFeature(model,px,pz,1)?.layer!=='buildings'){x=px;n=pz}else{x=q.x;n=q.z}heading=next;streetElevation=1.74+q.y;
@@ -363,7 +379,7 @@ export async function createUttaraRenderer(canvas,options){
  add(canvas,'pointerdown',e=>{if(painterEdit&&!painterMove&&!(e.button===1||e.button===0&&e.shiftKey&&!e.altKey))return;canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,btn:e.button,shift:e.shiftKey});if(pointers.size===1)drag=false;if(pointers.size===2){const a=[...pointers.values()];pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};drag=true}canvas.style.cursor='grabbing'});
  add(canvas,'pointermove',e=>{const a=pointers.get(e.pointerId);if(!a)return;const dx=e.clientX-a.x,dy=e.clientY-a.y;a.x=e.clientX;a.y=e.clientY;if(Math.hypot(a.x-a.ox,a.y-a.oy)>4)drag=true;if(pointers.size===2&&pinch){const q=[...pointers.values()],d=Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y),px=(q[0].x+q[1].x)/2,py=(q[0].y+q[1].y)/2;if(d>5&&pinch.d>5)zoom(pinch.d/d);move(py-pinch.y,-(px-pinch.x),mode==='street'?.05:distance*.0015);pinch={d,x:px,y:py}}
  else if(pointers.size===1){if(a.btn===1||a.btn===2||a.shift)move(dy,-dx,mode==='street'?.04:distance*.00135);else{heading+=(mode==='street'?1:-1)*dx*.0055;if(mode==='street')streetPitch=clamp(streetPitch-dy*.0045,-1.1,1.15);else pitch=clamp(pitch+dy*.006,.12,1.52)}}invalidate()});
- function upPointer(e){const a=pointers.get(e.pointerId);if(!a)return;if(!drag&&e.type==='pointerup'&&a.btn!==2&&!painterEdit){selected=pick(e);if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??gameWallSelections.get(selected.id)??null)}pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;canvas.style.cursor='grab';invalidate()}
+ function upPointer(e){const a=pointers.get(e.pointerId);if(!a)return;if(!drag&&e.type==='pointerup'&&a.btn!==2&&!painterEdit){selected=pick(e);if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??selected.lotSetback??selected.pavementPreview??selected.inventoryPavement??gameWallSelections.get(selected.id)??null)}pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;canvas.style.cursor='grab';invalidate()}
  add(canvas,'pointerup',upPointer);add(canvas,'pointercancel',upPointer);add(canvas,'wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*.0014,-.65,.65)))},{passive:false});
  add(window,'keydown',e=>{if(painterEdit||e.target?.matches?.('input,textarea,select,button')||e.altKey||e.ctrlKey||e.metaKey||!canvas.offsetParent)return;const k=e.key.toLowerCase();if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoom(.8);else if(k==='-')zoom(1.25);else keys.add(k);invalidate()});add(window,'keyup',e=>keys.delete(e.key.toLowerCase()));add(window,'blur',()=>keys.clear());add(canvas,'webglcontextlost',e=>{e.preventDefault();options.onError?.('Graphics context lost. Reload the 3D view or use the street atlas.')});
  const ro=new ResizeObserver(resize);ro.observe(canvas);resize();reset();
@@ -387,7 +403,7 @@ export async function createUttaraRenderer(canvas,options){
   painterAnimate,isPainterAnimating:()=>motions.size>0,clearPainterAnimations(){if(!motions.size)return;for(const fx of motions.values())retire(fx.surface);motions.clear();painterSurfaceDirty=true;invalidate()},redrawPainter(){painterDirty=true;invalidate()},
   setMode(v){if(v==='street'&&mode!=='street')streetStart(x,n);else if(v==='orbit'&&mode!=='orbit'){mode='orbit';distance=260;pitch=.67;invalidate()}},
   setLayer(k,v){if(k in layers)layers[k]=!!v;invalidate()},setLighting(k){if(k==='sunset')k='gold';if(k in LIGHTS){light=k;invalidate()}},
-  select(id){selected=model.registry.get(String(id));if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??gameWallSelections.get(selected.id)??null);return selected?.f},
+  select(id){selected=model.registry.get(String(id));if(selected)options.onSelect?.(selected.source??selected.f,selected.gameFootprintEstimate??selected.lotSetback??selected.pavementPreview??selected.inventoryPavement??gameWallSelections.get(selected.id)??null);return selected?.f},
   setSurface(id,value){return result.setSurfaces({[id]:value})>0},
   setSurfaces(values){const dirty=new Set;let count=0;for(const [raw,val] of Object.entries(values||{})){const id=String(raw);if(!['mud','asphalt','concrete',undefined,null,''].includes(val))continue;const a=model.registry.get('roads:'+id);if(!a)continue;count++;if(val===(overrides.get(id)??null))continue;if(val)overrides.set(id,val);else overrides.delete(id);dirty.add(a)}if(dirty.size)for(const g of model.groups)if(g.layer==='roads'&&g.features.some(f=>dirty.has(f)))build(g);if(dirty.size)invalidate();return count},
   dispose(){disposed=true;cancelAnimationFrame(frame);ro.disconnect();listeners.forEach(f=>f());surfaces.forEach(s=>clearSurface(gl,s.gpu));tex.forEach(t=>gl.deleteTexture(t));gl.deleteProgram(p.p)}};
