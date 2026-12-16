@@ -27,6 +27,11 @@ function surfaceGL(gl,mesh,can32,shadow=false){let out=[];if(!mesh.i.length)retu
 }
 function bbox(data){if(Array.isArray(data.bounds)&&data.bounds.length===4&&data.bounds.every(Number.isFinite))return data.bounds;let b=[Infinity,Infinity,-Infinity,-Infinity];for(const f of [...(data.roads||[]),...(data.buildings||[])])for(const q of f.pts||[]){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1])}if(!b.every(Number.isFinite))throw Error('Missing projected map extent');return b}
 const clearSurface=(gl,g)=>{for(const q of g){gl.deleteBuffer(q.vb);gl.deleteBuffer(q.ib)}};
+// Only the drawing pass follows a fitted lot. Keep source audits and the spatial index on the mapped feature.
+export function emitRenderedFacades(model,o,options,emitBox){
+ const front=o.lotSetback?.fitFront?{...o,rr:o.lotSetback.rings,frontOwner:o}:o
+ return emitCityFacades(model,front,options,emitBox)
+}
 export async function createUttaraRenderer(canvas,options){
  const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
  const p=program(gl),{un,at}=p,can32=!!gl.getExtension('OES_element_index_uint'),tex=await loadPalette(gl,p,options.textures||world.textures||{base:'./textures/base.png',emission:'./textures/emission.png',attributes:'./textures/attributes.png'});
@@ -264,7 +269,7 @@ export async function createUttaraRenderer(canvas,options){
   for(const o of sorted){
    if(replaced.has(o.id)||o.art?.photoPlaced||(!cityStyle&&o.art?.kind==='mapped-shell'&&!realShops.has(o.id)))continue
    if(++attempts>128||placed>=(inStreet?45:37))break
-   const r=emitCityFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
+   const r=emitRenderedFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
    if(r.parts>0)placed++
   }
   emitUtilityDetail(utilities,{x:px0,z:pz0,radius,lod:inStreet?2:1},m);

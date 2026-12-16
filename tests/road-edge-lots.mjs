@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {cityProfile,emitCityFacades} from '../site/city-building.js'
 import {makeFeatures,nearestFeature,polygonArea,geometry,findRoad} from '../site/render-geometry.js'
+import {emitRenderedFacades} from '../site/renderer.js'
 import {applyLotSetbacks} from '../site/lot-setback-preview.js'
 
 const read=p=>JSON.parse(readFileSync(new URL('../site/data/'+p,import.meta.url)))
@@ -60,7 +61,7 @@ const vertices=o=>{
 const frontage=()=>{
  const boxes=[]
  for(const detailed of [true,false]){
-  const {parts}=emitCityFacades(local,shell,{context:true,detailed},q=>boxes.push(q))
+  const {parts}=emitRenderedFacades(local,shell,{context:true,detailed},q=>boxes.push(q))
   assert.ok(parts>0)
  }
  return boxes
@@ -88,9 +89,9 @@ try{
 const total=makeFeatures(world,cityProfile)
 const frontRows=plan.rows.filter(r=>r[3]==='fit-front')
 const refitted=total.registry.get('buildings:w502337317')
-const details=(o,detailed)=>{
+const details=(o,detailed,emit=emitRenderedFacades)=>{
  const parts=[]
- const result=emitCityFacades(total,o,{context:true,detailed},q=>parts.push(q))
+ const result=emit(total,o,{context:true,detailed},q=>parts.push(q))
  assert.equal(result.parts,result.estimateParts)
  return parts
 }
@@ -108,6 +109,7 @@ for(const [index,[key,source,lot]] of frontRows.entries()){
  assert.deepEqual(o.lotSetback.rings,[lot])
  for(const [lod,detailed] of [false,true].entries()){
   const boxes=details(o,detailed),prior=original[index][lod]
+  assert.deepEqual(details(o,detailed,emitCityFacades),prior,key+': preview must not change source facade queries')
   assert.ok(boxes.length>=prior.length&&boxes.some(p=>p.part.startsWith('window-inset-')),key)
   const yaw=boxes[0].yaw,sn=Math.sin(yaw),cs=Math.cos(yaw),sign=Math.sign(polygonArea(lot))
   if(prior.length)assert.ok(Math.cos(prior[0].yaw-yaw)>=Math.cos(Math.PI/12),key+': wrong side of block')

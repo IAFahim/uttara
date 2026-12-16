@@ -77,8 +77,6 @@ function emitBaseCityFacades(model,o,{context=true,shops,detailed=true,shallow=t
 
 export function emitCityFacades(model,o,opts={},emitBox){
   if(o.gameFootprintEstimate)return {parts:0,estimateParts:0}
-  // Refit every frontage path to the estimated wall, without changing the indexed source.
-  if(o.lotSetback?.fitFront)o={...o,rr:o.lotSetback.rings,frontOwner:o}
   const base=emitBaseCityFacades(model,o,opts,emitBox)
   if(base.parts||opts.context===false||opts.sparse===false)return base
   const parts=emitSparseCellFrontage(model,o,{context:true,shops:opts.shops,detailed:opts.detailed,priorParts:0},emitBox)
