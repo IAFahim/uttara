@@ -1,3 +1,4 @@
+export {lotInsetWalls} from './lot-cut-envelope.js'
 import {polygonArea} from './render-geometry.js'
 import {prepareStreetGeometry,walkRoadSections} from './road-junctions.js'
 

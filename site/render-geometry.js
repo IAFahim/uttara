@@ -80,7 +80,8 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
     const walls=decorateWalls?.(m,o)??m
     if(!(o.art?.cityMassing&&rr.length===1&&renderParapet(walls,r,min,h,{wall:mat,roof,trim:swatch('concrete')},13,floor))){
      for(let j=0;j<rr.length;j++){const p=rr[j],out=(polygonArea(p)>0?1:-1)*(j===0?1:-1);for(let k=0;k<p.length;k++)walls.wall(p[k],p[(k+1)%p.length],min,h,mat,style,floor,out)}
-     m.face(rr,h,roof,6)
+     if(walls.lotDeck)walls.lotDeck(h,roof)
+     else m.face(rr,h,roof,6)
     }
    }
    const sm=meshes.shadows;const shadowMat=swatch('dark');const off=[h*.56,-h*.35];sm.face(rr.map(p=>p.map(([x,n])=>[x+off[0],n+off[1]])),.17,shadowMat,8);for(let k=0;k<r.length;k++){const a=r[k],b=r[(k+1)%r.length];const i=sm.v.length/11;for(const q of [a,b,[b[0]+off[0],b[1]+off[1]],[a[0]+off[0],a[1]+off[1]]])sm.vert(q[0],.17,q[1],0,1,0,shadowMat,0,0,8,0);sm.quad(i,i+1,i+2,i+3)}

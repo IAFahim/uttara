@@ -92,15 +92,19 @@ export async function createUttaraRenderer(canvas,options){
   Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.min(...painterCells.flatMap(c=>c.corners.map(p=>p[1]))),
   Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[0]))),Math.max(...painterCells.flatMap(c=>c.corners.map(p=>p[1])))
  ]:null;
+ let insetBuilder=cityInsetWalls
  const pickWalls=new Map(),wallMargin=180
  if(cityStyle&&!roadFrameRequested&&ap.get('road-edge-lots')==='1'){
-  try{await (await import('./lot-setback-preview.js')).previewLotSetbacks(model,world,painterBounds)}
+  try{
+   const lots=await import('./lot-setback-preview.js')
+   if(await lots.previewLotSetbacks(model,world,painterBounds))insetBuilder=lots.lotInsetWalls
+  }
   catch(e){console.warn('Road-edge lot preview not loaded:',e.message)}
  }
  const replaced=new Set()
  if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})
  const gameWallSelections=new Map();
- const insetWalls=cityInsetWalls(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
+ const insetWalls=insetBuilder(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
 
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;

@@ -193,3 +193,26 @@ Each selected shell retains at least 75.27% of its source area. After allowing 1
 No new asphalt-overlap pairs. The opt-in game coverage audit uses the production model with the inventory, lot and pavement previews applied before mesh generation, not the default ledger. On Road 3A, `w502337317` drops from 31.65 m² of asphalt overlap to zero. On Fulbaria Road, `w502540306` clears two pavement records and gains its first modeled front. The arithmetic does not combine these estimates with other draft branches.
 
 ![Same Street and overhead cameras, previous opt-in at left and fitted fronts at right](fitted-fronts.png)
+
+## Recover the roof deck on cut walls
+
+Some clipped residential estimates lost their parapet entirely. The source ring had a roof deck, but a short edge or shallow inward bend in the clipped ring made the original convex-only roof builder fall back to a bare solid. The road-edge preview now offsets the **clipped** wall inward by the original 12.5 cm, rejecting folded offsets. It retains the source massing height and does not change the lot or push a wall back into traffic.
+
+Only 855 previously blank, anonymous clipped estimates pass the recovery checks. Of these, 816 also have a new cut edge with a clear path toward a street. They gain a masonry stair screen with two or three modeled lights on each floor. Each opening has four reveals and glass set back 18 cm from the wall. The window motifs either side are shading, not additional modeled openings. The other 39 get only their parapet back. These are estimates of a local building form, not claims about where real stairwells or windows are. Existing detailed fronts, fitted lots, shops, source geometry and the default renderer are excluded.
+
+| Same opt-in Game audit, 67,067 buildings | Before (2c9557e8) | After |
+| --- | ---: | ---: |
+| Plain masses | 6,056 | 5,201 |
+| No modeled façade or placed study, including parapet only | 32,987 | 32,171 |
+| Buildings with a parapet | 57,487 | 58,342 |
+| Modeled inset openings | 856 | 8,035 |
+| Main building triangles | 1,766,372 | 1,905,260 |
+| Ground pavement overlaps / pairs | 6,764 / 7,655 | 6,764 / 7,655 |
+
+The **opt-in** building mesh grows by 7.86%. At the matched Street views GPU buffer use grew by 7,002,960 bytes, with unchanged draw calls (330 on Shah Kabir Mazar Road, 352 on Link Road 9). The default Game ledger still has 5,195 plain masses. This recovery does not address the remaining road crossings.
+
+To reproduce the coverage comparison, use the Game pass of `tools/check-city-buildings.mjs` on both revisions, applying inventory, lots and imagery as in `previewLotSetbacks` before iterating features. Use `emitRenderedFacades` for the drawing pass as above, and the preview's `lotInsetWalls` instead of `cityInsetWalls` when available, with the same arguments and inset receipt callback. Do not overwrite the default ledgers with the optional counts. The same Float32 road audit gave byte-identical footprint, asphalt and pair exports. The 855 roofs tessellated to the original cut outlines; the minimum ground-asphalt clearance for this group was 1.501 m. The 816 screens had no corridor intersections with their own adjacent walls or neighboring shells.
+
+`node tests/road-edge-lots.mjs` checks the lost deck at `w904367962`, the recessed panes, unchanged source queries and opt-out, shop and reference guards. The daylight WebGL screenshots use Street at (3421.7, 569.2) toward (3412.7, 575.87), pitch 0.22; Street at (−1480, −2849.5) toward (−1475, −2841), pitch 0.24; and orbit at (−1476, −2837), distance 34 m, pitch 1.28, heading 0.04 rad.
+
+![Shah Kabir Mazar Road and Link Road 9, matched before and after views of cut wall and roof recovery](cut-wall-roofs.png)

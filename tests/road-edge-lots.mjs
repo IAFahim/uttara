@@ -135,3 +135,48 @@ for(const detailed of [true,false])for(const p of details(refitted,detailed)){
  const side=Math.abs(Math.cos(p.yaw))*p.w/2+Math.abs(Math.sin(p.yaw))*p.d/2
  assert.ok(p.x+side<=bank-1.5,'keep clearance to the outermost balcony')
 }
+
+import {innerParapet} from '../site/roof-massing.js'
+import {lotInsetWalls} from '../site/lot-setback-preview.js'
+import {buildingMeasures,swatch} from '../site/render-geometry.js'
+
+const witness=total.registry.get('buildings:w904367962'),cutRing=witness.lotSetback.rings[0]
+assert.ok(innerParapet(witness.rr[0]))
+assert.equal(innerParapet(cutRing),null)
+const drawCut=(o,shops=new Map(),context=true)=>{
+ const receipts=[]
+ const draw=lotInsetWalls(total,shops,context,r=>receipts.push(r),true,true)
+ const m=geometry({features:[o]},null,new Map(),null,null,draw).main
+ const heights=new Set(m.v.filter((_,i,v)=>i%11===1&&v[i+8]===6))
+ return {m,receipts,heights}
+}
+const {m:skin,receipts,heights}=drawCut(witness)
+assert.equal(heights.size,2,'Link Road 9: restore the lost deck and parapet cap')
+assert.equal(Math.max(...heights),buildingMeasures(witness).h)
+assert.equal(receipts.length,1)
+const screen=receipts[0]
+assert.equal(screen.basis,'road-edge-stair-screen')
+assert.equal(screen.openings,9)
+assert.equal(screen.mode,'style-estimate')
+const base=cutRing[screen.edge],end=cutRing[(screen.edge+1)%cutRing.length],outward=Math.sign(polygonArea(cutRing))
+const len=Math.hypot(end[0]-base[0],end[1]-base[1])
+let glass=0,roofArea=0
+for(let k=0;k<skin.v.length;k+=11){
+ if(skin.v[k+6]!==swatch('glass'))continue
+ const x=skin.v[k]-base[0],z=-skin.v[k+2]-base[1]
+ const depth=outward*((end[0]-base[0])*z-(end[1]-base[1])*x)/len
+ assert.ok(Math.abs(depth-.18)<1e-6,'the glazed back must sit 18 cm behind the actual cut')
+ glass++
+}
+assert.equal(glass,screen.openings*4)
+for(let k=0;k<skin.i.length;k+=3){
+ const indices=skin.i.slice(k,k+3).map(j=>j*11)
+ if(indices.every(j=>skin.v[j+9]===6))roofArea+=Math.abs(polygonArea(indices.map(j=>[skin.v[j],-skin.v[j+2]])))
+}
+assert.ok(Math.abs(roofArea-Math.abs(polygonArea(cutRing)))<1e-6)
+assert.deepEqual(drawCut(witness,new Map(),false).m,mesh(witness))
+assert.deepEqual(drawCut(witness,new Map([[witness.id,[{}]]])).m,mesh(witness))
+assert.deepEqual(drawCut({...witness,art:{...witness.art,reference:true}}).m,mesh(witness))
+assert.deepEqual(drawCut({...witness,lotSetback:undefined}).receipts,[])
+assert.deepEqual(drawCut(refitted).m,mesh(refitted))
+assert.equal(emitCityFacades(total,witness,{context:true},()=>{}).parts,0,'no authored front was added')
