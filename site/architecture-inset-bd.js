@@ -98,6 +98,7 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
   const rdx=rx/road.dist,rdz=rz/road.dist,stop=road.dist-road.width*.5
   const left=at(-half-.09,-.02),right=at(half+.09,-.02)
   const corridor=[inner[0],inner[1],right,[right[0]+rdx*stop,right[1]+rdz*stop],[left[0]+rdx*stop,left[1]+rdz*stop],left]
+  if(o.area>465&&!convex&&!p.every((q,k)=>separated(corridor.slice(2),[q,p[(k+1)%p.length]])))continue
   if(!corridorIsClear(model,o,corridor,separate,onBlocked))continue
   const score=road.dist*.16+Math.abs(width-6)*.09+(1-front/road.dist)*2
   const current=useFallback?fallback:best

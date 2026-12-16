@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {makeFeatures,geometry} from '../site/render-geometry.js'
+import {makeFeatures,geometry,findRoad} from '../site/render-geometry.js'
 import {cityProfile,cityInsetWalls} from '../site/city-building.js'
 import {gameFootprintFor} from '../site/game-footprints.js'
 import {indexStreetEvidence} from '../site/street-evidence.js'
@@ -50,6 +50,29 @@ for(const id of ['w490287434','w875683196','w587809868','w499025852','w502283581
  assert.equal(receipts.length,n)
 }
 console.log(`PASS: ${openings.length} recessed-wall witnesses preserve world bounds and roofs; 5 authored or existing buildings unchanged`)
+
+for(const id of ['w502281029','w505249112','w610204234','w500069041']){
+ const o=model.registry.get('buildings:'+id)
+ const n=receipts.length,before=mesh(id,base),after=mesh(id,preview)
+ assert.ok(after.i.length>before.i.length,id+' lost its modeled façade')
+ assert.equal(receipts.length,n+1)
+ const applied=receipts.at(-1)
+ assert.equal(applied.id,id)
+ assert.equal(applied.openings,3)
+ if(applied.exposure==='yard'){
+  assert.equal(applied.clearance,8)
+  continue
+ }
+ const options={context:true,priorParts:0,irregular:true,eligibleRoads:true,maxArea:900}
+ const p=insetFront(model,o,options)||insetFront(model,o,{...options,separate:frontageSeparated})
+ const {x,z,ux,uz,nx,nz,half}=p
+ const q=findRoad(model,x,z,{radius:38,paved:true,elevation:0,accept:road=>road.id===p.road})
+ const run=(q.dist-q.width*.5)/q.dist,dx=(q.x-x)*run,dz=(q.z-z)*run
+ const at=u=>[x+u*ux+.02*nx,z+u*uz+.02*nz]
+ const left=at(-half-.09),right=at(half+.09)
+ const outside=[right,[right[0]+dx,right[1]+dz],[left[0]+dx,left[1]+dz],left]
+ assert.ok(frontageSeparated(outside,o.rr[0]),id+' street approach goes through its own shell')
+}
 
 const house={id:'w123',f:{type:'house',levels:2},rr:[[[0,0],[6,0],[6,6],[0,6]]],area:36,layer:'buildings',b:[0,0,6,6]}
 const street=(id,z,highway,extra={})=>({id,layer:'roads',f:{highway,...extra},rr:[[[-10,z],[16,z]]],width:5})
