@@ -1,7 +1,6 @@
 const tau=Math.PI*2,halfPi=Math.PI/2,cos=Math.cos,sin=Math.sin,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const ground=f=>!(Number(f.layer)||0)&&!(f.bridge&&f.bridge!=='no')&&!(f.tunnel&&f.tunnel!=='no')
 const street=f=>ground(f)&&/^(primary|secondary|tertiary|residential|unclassified|living_street|service|road)$/.test(f.highway)
-const effectiveWidth=o=>o.inventoryPavement?.width??o.width
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 const turn=(a,b,c)=>[b[0]-a[0],b[1]-a[1],c[0]-b[0],c[1]-b[1]]
 export function roundStreetPath(p,w){
@@ -53,7 +52,7 @@ function obstacleIndex(groups,sourceBounds){
   if(g.layer==='buildings'||g.layer==='water'){put(sourceBounds?.get(o.id)||o.b||bounds(o.rr[0]),o);continue}
   if(g.layer!=='roads'||!ground(o.f))continue
   let prev
-  walkRoadSections(o.streetPath||o.rr[0],effectiveWidth(o),(_,a,b)=>{
+  walkRoadSections(o.streetPath||o.rr[0],o.width,(_,a,b)=>{
    if(prev){const r=[prev[0],prev[1],b,a];put(bounds(r),o,fan(r))}
    prev=[a,b]
   })
@@ -62,7 +61,7 @@ function obstacleIndex(groups,sourceBounds){
 }
 function arm(o,rev){
  const p=o.streetPath||o.rr[0],a=rev?p.at(-1):p[0],b=rev?p.at(-2):p[1],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
- return {o,a,l,dir:Math.atan2(dz,dx),r:effectiveWidth(o)/2,u:[dx/l,dz/l]}
+ return {o,a,l,dir:Math.atan2(dz,dx),r:o.width/2,u:[dx/l,dz/l]}
 }
 function ringPair(a,b,angle){
  const p=a.a,center=(rr,t)=>[p[0]+rr*cos(t),p[1]+rr*sin(t)]
@@ -83,7 +82,7 @@ export function prepareStreetGeometry(groups,sourceBounds){
  const nodes=new Map
  for(const group of groups){if(group.layer!=='roads')continue
   for(const o of group.features){delete o.streetPath;delete o.streetCorners
-   if(street(o.f)){const p=roundStreetPath(o.rr[0],effectiveWidth(o));if(p!==o.rr[0])o.streetPath=p}
+   if(street(o.f)){const p=roundStreetPath(o.rr[0],o.width);if(p!==o.rr[0])o.streetPath=p}
    for(const [node,rev] of [[o.f.startNode,false],[o.f.endNode,true]])if(node!=null){let a=nodes.get(node);if(!a)nodes.set(node,a=[]);a.push(arm(o,rev))}
   }
  }

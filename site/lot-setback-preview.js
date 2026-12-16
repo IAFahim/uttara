@@ -35,8 +35,11 @@ export function applyInventoryRoadWidths(model,world,plan,painterBounds){
     painterBounds&&intersects(o.b.map((v,i)=>v+(i<2?-o.width:o.width)),painterBounds))return 0
   roads.add(o)
  }
+ const originals=new Map()
+ for(const o of roads){originals.set(o,o.width);o.width=plan.width}
+ try{prepareStreetGeometry(model.groups,model.sourceBounds)}
+ finally{for(const [o,width] of originals)o.width=width}
  for(const o of roads)o.inventoryPavement={mode:'inventory-pavement-estimate',road:plan.road,width:plan.width}
- prepareStreetGeometry(model.groups,model.sourceBounds)
  return roads.size
 }
 
