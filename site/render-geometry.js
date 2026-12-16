@@ -39,9 +39,21 @@ export function makeFeatures(world,architectureProfile,gameFootprintFor){
 export function roadY(f){let l=Number(f.layer)||0;return (l>0?l*5:(f.bridge&&f.bridge!=='no'?5:0))+.11}
 function makeProfile(p,nom,ys=nom,ye=nom){const grade=.09,ds=[0];for(let i=1;i<p.length;i++)ds.push(ds.at(-1)+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));const total=ds.at(-1);if(total<=0)return {points:p,y:p.map(()=>nom)};const peak=Math.max(ys,ye,Math.min(nom,(ys+ye+total*grade)*.5)),climb=Math.max(0,peak-ys),fall=Math.max(0,peak-ye),slope=Math.max(grade,(climb+fall)/total),a=climb/slope,b=total-fall/slope,extra=[a,b].filter((d,i)=>d>.0001&&d<total-.0001&&(!i||Math.abs(d-a)>.0001)),pts=[],h=[];function add(d,i){const t=(d-ds[i-1])/(ds[i]-ds[i-1]);pts.push([p[i-1][0]+t*(p[i][0]-p[i-1][0]),p[i-1][1]+t*(p[i][1]-p[i-1][1])]);h.push(Math.min(peak,ys+d*slope,ye+(total-d)*slope))}pts.push(p[0]);h.push(ys);for(let i=1;i<p.length;i++){for(const d of extra)if(d>ds[i-1]+.0001&&d<ds[i]-.0001)add(d,i);add(ds[i],i)}h[h.length-1]=ye;return {points:pts,y:h}}
 export function roadLevelAt(o,x,n){if(!o?.profile)return o?roadY(o.f):0;let nearest=Infinity,y=0;const p=o.profile.points,ys=o.profile.y;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(n-a[1])*v)/(u*u+v*v),0,1),ds=(a[0]+t*u-x)**2+(a[1]+t*v-n)**2;if(ds<nearest){nearest=ds;y=t===0?ys[i-1]:t===1?ys[i]:ys[i-1]+t*(ys[i]-ys[i-1])}}return y}
-function ribbon(m,p,width,y,mat,kind,misc){
+function ribbon(m,p,width,y,mat,kind,misc,bends){
  let prev
- walkRoadSections(p,width,(i,a,b,v)=>{const lev=Array.isArray(y)?y[i]:y,cur=[m.vert(a[0],lev,a[1],0,1,0,mat,0,v,kind,misc),m.vert(b[0],lev,b[1],0,1,0,mat,1,v,kind,misc)];if(prev)m.quad(prev[0],prev[1],cur[1],cur[0]);prev=cur})
+ walkRoadSections(p,width,(i,a,b,v)=>{
+  const lev=Array.isArray(y)?y[i]:y,bend=bends?.[i]
+  const vert=([x,z],side)=>m.vert(x,lev,z,0,1,0,mat,side,v,kind,misc)
+  if(bend){if(bend.side)b=bend.arc[0];else a=bend.arc[0]}
+  const cur=[vert(a,0),vert(b,1)]
+  if(prev)m.quad(prev[0],prev[1],cur[1],cur[0])
+  if(bend)for(let k=1;k<bend.arc.length;k++){
+   const next=vert(bend.arc[k],bend.side)
+   m.i.push(cur[0],cur[1],next)
+   cur[bend.side]=next
+  }
+  prev=cur
+ })
 }
 export function buildingMeasures(o){const {f}=o,min=clamp(+f.minHeight||0,0,240),tagged=+f.height,lev=+f.levels,ref=Number(o.art?.referenceLevels),preferred=Number(o.art?.preferredHeight),useReference=f.heightSource!=='height'&&!(lev>0)&&ref>0&&(f.heightSource==='type-estimate'||!f.heightSource||f.heightSource==='unknown'),ar=o.area,h=clamp(preferred>0?preferred:useReference?ref*3.1:tagged>0?tagged:lev>0?lev*3.1:3.4*(ar<36?1:ar<85?2:ar<160?3:4),min+.3,430),levels=clamp((useReference?ref:lev)||Math.round(h/3.25),1,150);return {min,h,levels,floor:(h-min)/levels}}
 export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorateWalls){const meshes={main:new Mesh(),shadows:new Mesh(),props:new Mesh()};const m=meshes.main;
@@ -58,7 +70,7 @@ export function geometry(group,mods,overrides,emitDetail,replaceBuilding,decorat
       if(prev)m.quad(prev[0],prev[1],cur[1],cur[0])
       prev=cur
      }
-    }else ribbon(m,path,w,ys||y,mat,kind,Math.min(45,w))
+    }else ribbon(m,path,w,ys||y,mat,kind,Math.min(45,w),o.exteriorBends)
     drawStreetCorners(m,o,mat,y);
     drawFlyover(m,o,swatch);
   }else if(o.layer==='buildings'){

@@ -127,3 +127,25 @@ No new pairs. Twelve asphalt-export records changed, including corner geometry o
 To reproduce, run the same `--setbacks --pavement --inventory` export and `overlaps.py` on both this tree and `f3c4f2c4`.
 
 ![Matched Street and overhead views of the Atipara inventory width estimate](atipara-rhd-z3003.jpg)
+
+## Local road bends: keep pavement at its intended radius
+
+At sharp turns, two offset pavement edges met at a point well beyond the intended half-width. On the mapped 5.5 m residential bend beside `w503115406`, the generated tip extended **1.952 m** beyond that radius. The building is not on the intended ribbon: its nearest wall already had 1.55 m of room.
+
+In opt-in City, eligible residential, living-street and unclassified outer corners now use short tangent segments rather than a spike. The inner intersection, section width, axis, terminal sections and junction geometry are not moved. The arc uses exterior tangents rather than inscribed chords so the approximation does not trim into the road. Ordinary joins under 20 cm of excess, capped hairpins, adjoining capped sections, legs with insufficient room, bridges, tunnels and protected Painter bounds are excluded. This corrects the rendering of an estimated width; it is not new evidence about the physical curb.
+
+Using the same `--setbacks --pavement --inventory` export and Float32 audit as above, against `292a1a8c`:
+
+| 67,067 unchanged building loops | Previous preview | With round exterior joins |
+| --- | ---: | ---: |
+| Buildings on ground asphalt | 6,898 | 6,892 |
+| Ground building–road pairs | 7,792 | 7,786 |
+| All-grade projected overlaps, buildings | 7,175 | 7,169 |
+| Ground centerline conflicts, buildings | 1,158 | 1,158 |
+| Rendered asphalt triangles | 102,947 | 109,266 |
+
+No new building–road pairs. Six cleared walls are at least 15 cm outside the unchanged nominal half-width. On the 371 changed asphalt records, total ground intersection area fell by about 65.6 m². Straight edges can shift by fractions of a millimetre from Float32 rounding when endpoint triangles change. The default export remains byte-identical.
+
+`node tests/exterior-road-bends.mjs` checks the real road and wall witness, both turn directions, preserved corner coverage and the exclusion cases. The images use the local WebGL renderer with the same day lighting and camera per row. Street: (29.7, 2956.3), look at (25, 2958.7), pitch −0.52 rad. Orbit: (26.7, 2957.6), distance 10 m, pitch 1.515 rad, heading 0.28 rad.
+
+![Matched views of the exterior bend before and after](round-exterior-bends.png)

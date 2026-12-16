@@ -5,6 +5,38 @@ const insideBounds=([x,z],[l,n,r,s])=>x>=l-.001&&x<=r+.001&&z>=n-.001&&z<=s+.001
 const intersects=([l,n,r,s],b)=>l<=b[2]&&r>=b[0]&&n<=b[3]&&s>=b[1]
 const same=(a,b)=>a.length===b.length&&a.every((p,i)=>Array.isArray(b[i])&&b[i].length===2&&p.every((v,j)=>v===b[i][j]))
 
+function prepareExteriorBends(model,painterBounds){
+ for(const group of model.groups)if(group.layer==='roads')for(const o of group.features){
+  const f=o.f,p=o.streetPath||o.rr[0],r=o.width/2
+  if(p.length<3||f.layer||f.bridge||f.tunnel||o.profile||o.inventoryPavement||o.pavementPreview||
+     !['residential','living_street','unclassified'].includes(f.highway)||
+     painterBounds&&intersects(o.b.map((v,i)=>v+(i<2?-o.width:o.width)),painterBounds))continue
+  const sections=[]
+  walkRoadSections(p,o.width,(i,a,b)=>sections.push([a,b]))
+  const heading=p.slice(1).map(([x,z],i)=>Math.atan2(z-p[i][1],x-p[i][0]))
+  const capped=i=>i>0&&i<heading.length&&Math.abs(Math.cos((heading[i]-heading[i-1])/2))<=.52
+  for(let i=1;i<p.length-1;i++){
+   const [x,z]=p[i],u=heading[i-1],v=heading[i]
+   const turn=Math.atan2(Math.sin(v-u),Math.cos(v-u)),c=Math.cos(turn/2)
+   // Keep ordinary joins and the existing limit for hairpins. The two
+   // adjoining offset strips must have room to reach both tangent points.
+   if(r/c-r<.2||capped(i-1)||capped(i)||capped(i+1))continue
+   const side=turn>0?0:1,inner=sections[i][1-side]
+   const along=([a,b],t)=>(a-x)*Math.cos(t)+(b-z)*Math.sin(t)
+   if(sections[i-1].some(a=>along(a,u)>=along(inner,u)-.01)||
+      sections[i+1].some(b=>along(b,v)<=along(inner,v)+.01))continue
+   // Intersect adjacent tangents instead of cutting chords inside the radius.
+   const count=Math.ceil(Math.abs(turn)/.11),step=turn/count,radius=r/Math.cos(step/2)
+   const arc=Array.from({length:count},(_,j)=>{
+    const t=u+(side?Math.PI/2:-Math.PI/2)+step*(j+.5)
+    return [x+radius*Math.cos(t),z+radius*Math.sin(t)]
+   })
+   o.exteriorBends??=[]
+   o.exteriorBends[i]={side,arc}
+  }
+ }
+}
+
 export function applyLotSetbacks(model,world,preview,painterBounds){
  if(preview?.schema!=='uttara-road-edge-lots-v1'||!preview.source||preview.source!==world.metadata?.regionalInputSha256||!Array.isArray(preview.rows))return 0
  let changed=0
@@ -20,6 +52,7 @@ export function applyLotSetbacks(model,world,preview,painterBounds){
   o.lotSetback={mode:'road-edge-lot-estimate',rings:[result]}
   changed++
  }
+ if(changed)prepareExteriorBends(model,painterBounds)
  return changed
 }
 

@@ -26,6 +26,7 @@ assert.throws(()=>exportTiles(trial,0))
 if(!process.argv.includes('--source-only')){
   await import('../tests/model-gallery.mjs')
   await import('../tests/road-edge-lots.mjs')
+  await import('../tests/exterior-road-bends.mjs')
   await import('../tests/pavement-preview.mjs')
   await import('../tests/inventory-width-preview.mjs')
   const w=JSON.parse(await readFile('site/data/world.json','utf8'))
