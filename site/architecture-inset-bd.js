@@ -42,11 +42,11 @@ function containsInsetStrip(ring,edge,at,half,depth){
 
 const eligibleStreet=(o,y)=>Math.abs(y)<=.60&&street.test(o.f.highway)&&o.f.access!=='private'
 
-export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate,onBlocked,yard=false}={}){
+export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate,onBlocked,yard=false,maxArea=465}={}){
  const f=o?.f,p=o?.rr?.[0]
  if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>12||
      f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
-     o.art?.photoPlaced||o.art?.reference||o.art?.retailBuilding||shops?.length||o.area<12||o.area>465)return null
+     o.art?.photoPlaced||o.art?.reference||o.art?.retailBuilding||shops?.length||o.area<12||o.area>maxArea)return null
  const {min,h,levels}=buildingMeasures(o),H=h-min
  if(min>.4||H<2.65||H>26||levels<1||levels>5||H/levels<2.2||H/levels>4.7)return null
  const sign=Math.sign(polygonArea(p))

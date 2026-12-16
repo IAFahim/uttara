@@ -17,11 +17,11 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
       }
       return plan?industrialWallMesh(mesh,plan,onApplied):mesh
     }
-    if(o.area<12||o.area>465)return mesh
+    if(o.area<12||o.area>900)return mesh
     let plan=plans.get(o)
     if(plan===undefined){
       const options={context:true,shops:shops.get(o.id),detailed:true}
-      const frontage={...options,irregular:true,eligibleRoads:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts}
+      const frontage={...options,maxArea:900,irregular:true,eligibleRoads:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts}
       let retry=false
       plan=insetFront(model,o,{...frontage,onBlocked:(a,b)=>{
         retry||=frontageSeparated(a,b)
