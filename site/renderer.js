@@ -29,6 +29,8 @@ function bbox(data){if(Array.isArray(data.bounds)&&data.bounds.length===4&&data.
 const clearSurface=(gl,g)=>{for(const q of g){gl.deleteBuffer(q.vb);gl.deleteBuffer(q.ib)}};
 // Only the drawing pass follows a fitted lot. Keep source audits and the spatial index on the mapped feature.
 export function emitRenderedFacades(model,o,options,emitBox){
+ const shift=o.lotSetback?.offset
+ if(shift)return emitCityFacades(model,o,options,q=>emitBox({...q,x:q.x+shift[0],z:q.z+shift[1]}))
  const front=o.lotSetback?.fitFront?{...o,rr:o.lotSetback.rings,frontOwner:o}:o
  return emitCityFacades(model,front,options,emitBox)
 }

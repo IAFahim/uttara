@@ -38,15 +38,49 @@ function prepareExteriorBends(model,painterBounds){
  }
 }
 
+// Whole shells stay in their original index cells. The offset applies only
+// to the game mesh and picker, not to the shared source-facing feature.
+function wholeLot(model,o,spec,painterBounds){
+ const f=o.f
+ if(!Array.isArray(spec)||spec.length!==6||f.type!=='yes'||f.heightSource!=='type-estimate'||f.levels||f.heightReview||
+    f.name||f.shop||f.amenity||f.office||f.leisure||f.tourism||f.landmark||f.part||o.art?.retailBuilding||
+    !o.art?.cityContext||o.area<26||o.area>500)return
+ const [roadId,a,b,width,gap,sideId]=spec
+ const road=model.registry.get('roads:'+roadId),neighbor=model.registry.get('buildings:'+sideId)
+ if(!road||!neighbor||neighbor===o||road.profile||road.f.bridge||road.f.tunnel||road.f.layer||
+    road.width!==width||road.f.widthSource!=='class-estimate'||!['living_street','residential','unclassified'].includes(road.f.highway)||
+    ![1.52,1.85,2.08,2.34,2.56,2.76].includes(gap))return
+ const axis=road.rr[0]
+ if(!axis.some((p,i)=>i>0&&same([axis[i-1],p],[a,b])))return
+ const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
+ if(len<7)return
+ const at=([x,z])=>((z-a[1])*dx-(x-a[0])*dz)/len
+ const r=o.rr[0],sign=Math.sign(at(r[0])),side=r.map(p=>sign*at(p))
+ const near=Math.min(...side),dist=width/2+gap-near
+ const flank=Math.min(...neighbor.rr[0].map(p=>sign*at(p)))-width/2
+ if(flank<0||flank>5.5||near<.25||near>=width/2||dist>4.25||dist>(Math.max(...side)-near)*.32)return
+ const offset=[-dz,dx].map(v=>Math.round(v/len*sign*dist*1e5)/1e5)
+ const bounds=o.b.map((v,i)=>v+offset[i%2])
+ if(bounds.some((v,i)=>Math.floor(v/512)!==Math.floor(o.b[i]/512))||painterBounds&&intersects(bounds,painterBounds))return
+ const ring=r.map(([x,z])=>[x+offset[0],z+offset[1]])
+ return {mode:'game-placement-estimate',rings:[ring],offset,bounds}
+}
+
 export function applyLotSetbacks(model,world,preview,painterBounds){
  if(preview?.schema!=='uttara-road-edge-lots-v1'||!preview.source||preview.source!==world.metadata?.regionalInputSha256||!Array.isArray(preview.rows))return 0
  let changed=0
  for(const row of preview.rows){
-  if(!Array.isArray(row)||!(row.length===3||row.length===4&&row[3]==='fit-front'))continue
+  if(!Array.isArray(row)||!(row.length===3||row.length===4&&(row[3]==='fit-front'||row[3]==='whole')))continue
   const [id,source,result,front]=row
   const o=model.registry.get('buildings:'+id)
   if(!o||o.source||o.lotSetback||o.art?.photoPlaced||o.art?.reference||o.rr.length!==1||painterBounds&&intersects(o.b,painterBounds))continue
-  if(!Array.isArray(source)||!same(o.rr[0],source)||!Array.isArray(result)||result.length<3||result.length>12)continue
+  if(!Array.isArray(source)||!same(o.rr[0],source))continue
+  if(front==='whole'){
+   const registration=wholeLot(model,o,result,painterBounds)
+   if(registration){o.lotSetback=registration;changed++}
+   continue
+  }
+  if(!Array.isArray(result)||result.length<3||result.length>12)continue
   if(!result.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&insideBounds(p,o.b)))continue
   const area=Math.abs(polygonArea(result))
   if(area<Math.max(18,o.area*.75)||area>=o.area)continue

@@ -1,6 +1,6 @@
 # Road-edge lot preview
 
-Use CITY mode with the query parameter road-edge-lots=1. Off by default; never active in the Sector 3 road-frame Painter. Selected changed buildings are explicitly labeled road-edge lot estimates, not surveys. The default view, source footprints, authored façades and road meshes are preserved.
+Use CITY mode with the query parameter road-edge-lots=1. Off by default; never active in the Sector 3 road-frame Painter. Selection distinguishes estimates from surveys. Source footprints, authored façades and the default view are preserved. The table below describes the initial cut-only version. See [whole-shell placement](#whole-shell-placement) for the current preview, including the intervening pavement changes.
 
 | Whole-map asphalt audit | Default | Preview |
 | --- | ---: | ---: |
@@ -216,3 +216,26 @@ To reproduce the coverage comparison, use the Game pass of `tools/check-city-bui
 `node tests/road-edge-lots.mjs` checks the lost deck at `w904367962`, the recessed panes, unchanged source queries and opt-out, shop and reference guards. The daylight WebGL screenshots use Street at (3421.7, 569.2) toward (3412.7, 575.87), pitch 0.22; Street at (−1480, −2849.5) toward (−1475, −2841), pitch 0.24; and orbit at (−1476, −2837), distance 34 m, pitch 1.28, heading 0.04 rad.
 
 ![Shah Kabir Mazar Road and Link Road 9, matched before and after views of cut wall and roof recovery](cut-wall-roofs.png)
+
+## Whole-shell placement
+
+With `?road-edge-lots=1`, 52 more anonymous game buildings clear 51 road segments without cutting a wall, deleting a building or changing a road. Selection labels these **FICTIONAL GAME PLACEMENT · NOT SURVEYED**. The source map stays put. There are **zero verified real-world relocations**: the PBF supplies outlines and neighboring buildings, not property lines, yards, legal setbacks or surveyed road widths.
+
+| Whole-map comparison, same opt-in settings | d8b06301 | Whole shells |
+| --- | ---: | ---: |
+| Buildings overlapping ground asphalt / pairs | 6,764 / 7,655 | 6,712 / 7,603 |
+| Buildings overlapping projected asphalt, all grades / pairs | 7,041 / 7,973 | 6,989 / 7,921 |
+| Ground centerline crossings / pairs | 1,158 / 1,256 | 1,158 / 1,256 |
+| Plain masses / main building triangles | 5,201 / 1,905,260 | 5,201 / 1,905,260 |
+
+The same 67,067 buildings and 109,266 Float32 asphalt triangles lost 52 pairs and gained none. The removed ground intersection area was 197.72 m². At Road 27, `w444132706` formerly picked as a building on 16.14 m² of pavement. Its 239.70 m² shell now sits 2.82 m farther west. Pick (1794.1, 1173.66) for the street or (1776.94, 1173.91) for the new rear strip. The visual mesh, shadow and picker move together. The 6,995 façade parts across the two detail levels retain their local geometry and materials.
+
+**How the snapshot was selected.** Use only uncut one-ring PBF ways tagged solely `building=yes`, without mapped shops, references, authored replacements or known elevations. Require one ground overlap, no centerline crossing and a nearby flanking building on the same side of the actual segment. These streets retain their existing class-estimated widths. Each `whole` record pins the exact outline, road ID, local axis endpoints, existing width, game clearance and flanking ID. The game translates perpendicular to the axis, not along the street. The chosen clearances (1.52, 1.85 or 2.08 m) allow for protruding details; they are not surveyed distances. No outline moves over 32% of its depth. Both centroids remain inside both footprints and at least 70% of the source area stays common. No other mapped shell is nearer to the destination than the translation length. Recheck the full snapshot if changing any record; the runtime guards do not recompute this spatial audit.
+
+**Clearance checks.** Screen the swept outline against other mapped buildings and green/water areas, including a 6 m channel buffer. Exclude the Painter area, mapped reservations and rail corridors. Project both detail levels onto the final outlines. The minimum resulting gap to any of 113,620 upward road triangles, including paths, was 1.519 m; the nearest other building with nearby detail was 1.749 m away. Check a 0.76 m radius on the nearest approach to each affected street and against 618 entry/shop projections, 816 existing stair-screen clearances and 337 previously open neighboring approaches. None became blocked. These are geometric checks, not a walkable-route guarantee.
+
+**Cost and reproduction.** The optional plan grew 9,352 uncompressed bytes. Seven matched daylight WebGL views had unchanged draw calls, triangles and buffer bytes. The first row below used 341 draws and 140,744,214 buffer bytes in both runs. The additional work is placement validation and translating the affected detail boxes, not extra mesh. No frame-time claim. Seven corresponding default PNGs were byte-identical.
+
+Run `node tests/road-edge-lots.mjs`. On each revision, from its root, run `node docs/road-edge/export.mjs . --setbacks --pavement --inventory > /tmp/whole.json`, then `python docs/road-edge/overlaps.py /tmp/whole.json /tmp/pairs.json`. Save the first pair lists before comparing sets. Use day lighting at 1000 × 650: Street (1796.6, 1188.4) toward (1793, 1178), pitch 0.11; orbit (1794, 1174), distance 26, pitch 1.515, heading 0.02 rad; Street (−691.5, 3022) toward (−709, 3021.6), pitch 0.135.
+
+![Matched views of Road 27 and an unnamed northern lane, before and after the opt-in game placement](whole-shells.png)

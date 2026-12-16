@@ -14,11 +14,15 @@ const intersects=(a,b,c,d)=>tilt(a,b,c)*tilt(a,b,d)<=0&&tilt(c,d,a)*tilt(c,d,b)<
 const simple=ring=>ring.every((a,i)=>ring.every((c,j)=>j<=i+1||!i&&j===ring.length-1||!intersects(a,ring[i+1],c,ring[(j+1)%ring.length])))
 assert.ok(!simple([[0,0],[2,2],[0,2],[2,0]]))
 const changed=new Set()
-for(const [id,source,lot] of plan.rows){
+for(const [id,source,lot,mode] of plan.rows){
   const f=byId.get(id)
   assert.ok(f&&!changed.has(id)&&!f.holes?.length,id)
   changed.add(id)
   assert.equal(JSON.stringify(f.pts),JSON.stringify(source),id)
+  if(mode==='whole'){
+    assert.ok(simple(source)&&lot.length===6)
+    continue
+  }
   assert.ok(lot.length>=3&&lot.length<=12&&simple(lot),id)
   assert.ok(lot.every((a,i)=>Math.hypot(a[0]-lot[(i+1)%lot.length][0],a[1]-lot[(i+1)%lot.length][1])>=.034),id)
   const area=Math.abs(polygonArea(lot)),before=Math.abs(polygonArea(source))
@@ -180,3 +184,49 @@ assert.deepEqual(drawCut({...witness,art:{...witness.art,reference:true}}).m,mes
 assert.deepEqual(drawCut({...witness,lotSetback:undefined}).receipts,[])
 assert.deepEqual(drawCut(refitted).m,mesh(refitted))
 assert.equal(emitCityFacades(total,witness,{context:true},()=>{}).parts,0,'no authored front was added')
+
+// Road 27: clear the asphalt without shrinking the house or unhooking the frontage.
+assert.equal(nearestFeature(total,1794.1,1173.66)?.id,'w24576556:6124106951:1683090875','Road 27: the asphalt must pick the street, not the former wall')
+const wholeRows=plan.rows.filter(row=>row[3]==='whole')
+assert.ok(wholeRows.length>=40)
+let rigidBoxes=0
+for(const [key,source] of wholeRows){
+ const house=total.registry.get('buildings:'+key)
+ const {offset:[dx,dz],rings:[ring],mode}=house.lotSetback
+ assert.equal(mode,'game-placement-estimate')
+ assert.deepEqual(house.rr,[source])
+ assert.deepEqual(ring,source.map(([x,z])=>[x+dx,z+dz]))
+ assert.ok(simple(ring)&&Math.abs(polygonArea(ring)-polygonArea(source))<1e-6)
+ const original={...house,lotSetback:undefined}
+ const before=mesh(original),after=mesh(house)
+ assert.equal(before.i.length,after.i.length)
+ assert.equal(before.v.length,after.v.length)
+ for(let i=0;i<before.v.length;i+=11){
+  assert.ok(Math.abs(after.v[i]-before.v[i]-dx)<1e-6&&Math.abs(after.v[i+2]-before.v[i+2]+dz)<1e-6,key)
+  assert.equal(after.v[i+1],before.v[i+1])
+ }
+ for(const detailed of [true,false]){
+  const sourceParts=details(house,detailed,emitCityFacades)
+  const rendered=details(house,detailed)
+  assert.deepEqual(rendered,sourceParts.map(p=>({...p,x:p.x+dx,z:p.z+dz})))
+  rigidBoxes+=rendered.length
+ }
+}
+assert.ok(rigidBoxes>0)
+const registered=total.registry.get('buildings:w444132706')
+assert.equal(nearestFeature(total,1776.94,1173.91,0),registered,'a new rear strip outside the mapped bounds remains selectable')
+assert.ok(vertices(registered).every(p=>findRoad(total,...p).dist>=4.25))
+const sample=wholeRows.find(([id])=>id===registered.id)
+const example={metadata:world.metadata,buildings:[registered.f,byId.get(sample[2][5])],roads:[world.roads.find(r=>r.id===sample[2][0])]}
+const run=(row,guard,patch={})=>{
+ const data={...example,buildings:[{...registered.f,...patch},example.buildings[1]]}
+ return applyLotSetbacks(makeFeatures(data,cityProfile),data,{...plan,rows:[row]},guard)
+}
+assert.equal(run(sample),1)
+assert.equal(run(sample,registered.lotSetback.bounds),0)
+assert.equal(run(sample,undefined,{name:'Surveyed'}),0)
+for(const [i,v] of [[0,'unknown'],[1,[0,0]],[2,null],[3,1],[4,40],[5,null]]){
+ const altered=structuredClone(sample)
+ altered[2][i]=v
+ assert.equal(run(altered),0)
+}
