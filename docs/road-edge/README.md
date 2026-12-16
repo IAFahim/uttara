@@ -174,3 +174,22 @@ Repeat the `--setbacks --pavement --inventory` export and `overlaps.py` above fo
 At `w904367944`, the footprint overlap on Road 11 drops **15.75 → 0 m²**. Matched daylight WebGL views: Street (−1470, −2747.55), target (−1462, −2745), pitch −0.31; overhead (−1462, −2745.2), distance 19, pitch 1.519, heading 0.0126 rad. Adjacent unresolved walls remain visible.
 
 ![Road 11: retained front, corrected rear wall. Matched Street and overhead screenshots.](road11-retained-front.png)
+
+## Fitted fronts on road-edge lots
+
+Thirty anonymous, height-estimated lots now use the same clipped ring for the wall and its estimated windows, posts and balconies. The optional fourth row field `fit-front` tells the façade generator which outlines are qualified. Both detail settings retain the original indexed owner for neighbor checks. Prior rows still use their original façade rules. No source footprint, verified landmark, marked shop, road width, mapped axis or Painter geometry changes.
+
+Each selected shell retains at least 75.27% of its source area. After allowing 1.24 m for projections, the closest actual detail box is 1.516 m from ground road geometry. The 25 previously furnished fronts retain their orientation within 15° and keep at least as many boxes at both detail levels. Five previously bare fronts now qualify for the existing residential estimates; this does not assert surveyed use. An initial edge-only calculation left the alternate front checking an obsolete wall. The final placement checks the new ring in both the primary and alternate paths. The production regression asserts the anchored posts and bounded projections on each fitted lot, plus the Road 3A witness.
+
+| Same 67,067 records, opt-in City | Before `a376e5ee` | Fitted fronts |
+| --- | ---: | ---: |
+| Buildings on ground asphalt | 6,794 | 6,764 |
+| Ground building–road pairs | 7,687 | 7,655 |
+| Buildings overlapping asphalt in projection | 7,071 | 7,041 |
+| Ground centerline conflicts | 1,158 | 1,158 |
+| No modeled façade or placed study | 32,992 | 32,987 |
+| Plain masses without parapet | 6,060 | 6,056 |
+
+No new asphalt-overlap pairs. The opt-in game coverage audit uses the production model with the inventory, lot and pavement previews applied before mesh generation, not the default ledger. On Road 3A, `w502337317` drops from 31.65 m² of asphalt overlap to zero. On Fulbaria Road, `w502540306` clears two pavement records and gains its first modeled front. The arithmetic does not combine these estimates with other draft branches.
+
+![Same Street and overhead cameras, previous opt-in at left and fitted fronts at right](fitted-fronts.png)

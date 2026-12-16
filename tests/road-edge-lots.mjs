@@ -84,3 +84,52 @@ try{
  shell.rr=originalRing
  shell.area=originalArea
 }
+
+const total=makeFeatures(world,cityProfile)
+const frontRows=plan.rows.filter(r=>r[3]==='fit-front')
+const refitted=total.registry.get('buildings:w502337317')
+const details=(o,detailed)=>{
+ const parts=[]
+ const result=emitCityFacades(total,o,{context:true,detailed},q=>parts.push(q))
+ assert.equal(result.parts,result.estimateParts)
+ return parts
+}
+const beforeFront=details(refitted,true)
+assert.ok(beforeFront.length>0)
+const original=frontRows.map(([key])=>{
+ const o=total.registry.get('buildings:'+key)
+ return [details(o,false),details(o,true)]
+})
+assert.equal(applyLotSetbacks(total,world,plan),plan.rows.length)
+assert.notDeepEqual(details(refitted,true),beforeFront,'Road 3A: the furnished front must follow its new wall')
+for(const [index,[key,source,lot]] of frontRows.entries()){
+ const o=total.registry.get('buildings:'+key)
+ assert.deepEqual(o.rr,[source])
+ assert.deepEqual(o.lotSetback.rings,[lot])
+ for(const [lod,detailed] of [false,true].entries()){
+  const boxes=details(o,detailed),prior=original[index][lod]
+  assert.ok(boxes.length>=prior.length&&boxes.some(p=>p.part.startsWith('window-inset-')),key)
+  const yaw=boxes[0].yaw,sn=Math.sin(yaw),cs=Math.cos(yaw),sign=Math.sign(polygonArea(lot))
+  if(prior.length)assert.ok(Math.cos(prior[0].yaw-yaw)>=Math.cos(Math.PI/12),key+': wrong side of block')
+  const attached=lot.some(([x,z],j)=>{
+   const [x1,z1]=lot[(j+1)%lot.length],dx=x1-x,dz=z1-z,len=Math.hypot(dx,dz)
+   if(Math.abs(sign*dz/len-sn)>1e-7||Math.abs(-sign*dx/len-cs)>1e-7)return false
+   return boxes.every(p=>{
+    const u=(p.x-x)*dx/len+(p.z-z)*dz/len
+    const t=(p.x-x)*sn+(p.z-z)*cs,back=t-p.d/2
+    return p.yaw===yaw&&u>=p.w/2&&u<=len-p.w/2&&back>=-1e-7&&t+p.d/2<=1.240001&&
+      (!p.part.startsWith('pier-')||back<1e-7)
+   })
+  })
+  assert.ok(attached,key+': front overhangs or floats off the new wall')
+ }
+}
+const road3a=total.registry.get('roads:w34151806:3789420071:391694402')
+const bank=road3a.rr[0][0][0]-road3a.width/2
+assert.ok(road3a.rr[0].every(p=>p[0]===1291)&&road3a.width===5.5)
+assert.ok(refitted.rr[0].some(p=>p[0]>bank))
+assert.ok(vertices(refitted).every(p=>p[0]<=bank-1.5))
+for(const detailed of [true,false])for(const p of details(refitted,detailed)){
+ const side=Math.abs(Math.cos(p.yaw))*p.w/2+Math.abs(Math.sin(p.yaw))*p.d/2
+ assert.ok(p.x+side<=bank-1.5,'keep clearance to the outermost balcony')
+}

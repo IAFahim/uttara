@@ -102,6 +102,7 @@ export function findRoad(model,x,z,{radius=120,elevation=null,paved=false,render
 }
 
 export function facadeClearance(model,owner,x,z,nx,nz,length,requested){
+ owner=owner.frontOwner??owner
  const r=length*.5+2;let clear=requested;const nearby=new Set;
  for(let i=Math.floor((x-r)/512);i<=Math.floor((x+r)/512);i++)for(let j=Math.floor((z-r)/512);j<=Math.floor((z+r)/512);j++)for(const f of model.grid.get(i+','+j)||[])if(f!==owner&&f.layer==='buildings'&&f.b[0]<x+r&&f.b[2]>x-r&&f.b[1]<z+r&&f.b[3]>z-r)nearby.add(f);
  for(const f of nearby){let l=Infinity,h=-Infinity,near=Infinity,far=-Infinity;for(const [px,pz] of f.rr[0]){const dx=px-x,dz=pz-z,s=dx*nz-dz*nx,t=dx*nx+dz*nz;l=Math.min(l,s);h=Math.max(h,s);near=Math.min(near,t);far=Math.max(far,t)}if(l<length*.48&&h>-length*.48&&far>.04&&near<clear+.24){clear=Math.max(0,near-.24);if(clear<.065)return 0}}
