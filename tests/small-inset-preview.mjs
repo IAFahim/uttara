@@ -313,3 +313,38 @@ const yardBlocked=insetFront({...model,grid:yardGrid},yardTarget,yardPlans)
 assert.ok(yardBlocked?.bands.length>=3,'blocked middle should not erase other eligible strips')
 assert.ok(yardBlocked.bands.every(p=>Math.hypot(p.x-yardMiddle.x,p.z-yardMiddle.z)>p.half),'blocked middle was not rejected')
 console.log('PASS: all 22 yard-side receipts; 357 windows, 16 multibay walls, unchanged bounds/roofs and synthetic obstruction rejection')
+
+{
+const rect=(l,b,r,t)=>[[l,b],[r,b],[r,t],[l,t]]
+const house={id:'w123',f:{type:'house',levels:2},art:{kind:'mapped-shell'},rr:[rect(0,0,3,3)],area:9,b:[0,0,3,3],layer:'buildings'}
+const ob=(l,b,r,t,i)=>({id:'n'+i,rr:[rect(l,b,r,t)],b:[l,b,r,t],layer:'buildings'})
+const neighbors=[
+  ob(-10,-10,-.05,10,1),ob(3.05,-10,10,10,2),ob(-10,3.05,10,10,3),ob(-10,-10,10,-.05,4)
+]
+function run(h,o){
+ const grid=new Map(['0,0','-1,0','0,-1','-1,-1'].map(k=>[k,[h,...o]]))
+ const receipts=[]
+ const map={features:[h]}
+ const orig=geometry(map,null,new Map()).main
+ const got=geometry(map,null,new Map(),null,null,makeSmallInsetPreview({grid},new Map(),m=>m,x=>receipts.push(x))).main
+ return {orig,got,receipts}
+}
+const open=run(house,neighbors.slice(0,3))
+assert.equal(open.receipts.length,1,'clear yard on compact mapped house needs one modeled wall')
+assert.equal(open.receipts[0].openings,2)
+assert.equal(open.receipts[0].exposure,'yard')
+assert.equal(open.receipts[0].clearance,8)
+assert.ok(open.got.i.length>open.orig.i.length)
+for(const v of [
+ run(house,neighbors),
+ run({...house,f:{...house.f,name:'verified landmark'}},[]),
+ run({...house,f:{...house.f,type:'school'}},[]),
+ run({...house,art:{...house.art,reference:true}},[]),
+ run({...house,gameFootprintEstimate:true},[]),
+ run({...house,area:7.5,rr:[rect(0,0,2.5,3)],b:[0,0,2.5,3]},[]),
+]){
+ assert.deepEqual(v.receipts,[])
+ assert.deepEqual(v.got,v.orig)
+}
+console.log('compact red/green + six strict negative controls passed')
+}

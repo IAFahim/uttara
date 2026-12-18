@@ -17,22 +17,25 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
       }
       return plan?industrialWallMesh(mesh,plan,onApplied):mesh
     }
-    if(o.area<12||o.area>900)return mesh
+    if(o.area<8||o.area>900)return mesh
     let plan=plans.get(o)
     if(plan===undefined){
       const options={context:true,shops:shops.get(o.id),detailed:true}
       const frontage={...options,maxArea:900,maxYardVertices:o.f.type==='yes'?24:12,irregular:true,eligibleRoads:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts}
-      let retry=false
-      plan=insetFront(model,o,{...frontage,onBlocked:(a,b)=>{
-        retry||=frontageSeparated(a,b)
-      }})
-      if(!plan&&retry)plan=insetFront(model,o,{...frontage,separate:frontageSeparated})
-      if(!plan)plan=insetFront(model,o,{...frontage,yard:true,separate:frontageSeparated})
-      if(!plan)plan=insetFront(model,o,{...frontage,yard:'offset',separate:frontageSeparated})
-      if(!plan)plan=insetFront(model,o,{...frontage,yard:'narrow',separate:frontageSeparated})
-      if(!plan)plan=insetFront(model,o,{...frontage,yard:'quarter',separate:frontageSeparated})
-      if(!plan)plan=insetFront(model,o,{...frontage,yard:'gap',separate:frontageSeparated})
-      if(!plan)plan=insetFront(model,o,{...frontage,yard:'multi',separate:frontageSeparated}); if(!plan)plan=insetFront(model,o,{...frontage,yard:'long',separate:frontageSeparated})
+      if(o.area<12)plan=insetFront(model,o,{...frontage,minArea:8,maxArea:12,yard:'narrow',separate:frontageSeparated})
+      else{
+        let retry=false
+        plan=insetFront(model,o,{...frontage,onBlocked:(a,b)=>{
+          retry||=frontageSeparated(a,b)
+        }})
+        if(!plan&&retry)plan=insetFront(model,o,{...frontage,separate:frontageSeparated})
+        if(!plan)plan=insetFront(model,o,{...frontage,yard:true,separate:frontageSeparated})
+        if(!plan)plan=insetFront(model,o,{...frontage,yard:'offset',separate:frontageSeparated})
+        if(!plan)plan=insetFront(model,o,{...frontage,yard:'narrow',separate:frontageSeparated})
+        if(!plan)plan=insetFront(model,o,{...frontage,yard:'quarter',separate:frontageSeparated})
+        if(!plan)plan=insetFront(model,o,{...frontage,yard:'gap',separate:frontageSeparated})
+        if(!plan)plan=insetFront(model,o,{...frontage,yard:'multi',separate:frontageSeparated}); if(!plan)plan=insetFront(model,o,{...frontage,yard:'long',separate:frontageSeparated})
+      }
       plans.set(o,plan)
     }
     if(!plan)return mesh
