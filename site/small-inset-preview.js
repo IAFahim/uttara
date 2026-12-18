@@ -32,13 +32,14 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
       if(!plan)plan=insetFront(model,o,{...frontage,yard:'narrow',separate:frontageSeparated})
       if(!plan)plan=insetFront(model,o,{...frontage,yard:'quarter',separate:frontageSeparated})
       if(!plan)plan=insetFront(model,o,{...frontage,yard:'gap',separate:frontageSeparated})
+      if(!plan)plan=insetFront(model,o,{...frontage,yard:'multi',separate:frontageSeparated}); if(!plan)plan=insetFront(model,o,{...frontage,yard:'long',separate:frontageSeparated})
       plans.set(o,plan)
     }
     if(!plan)return mesh
     return insetMesh(mesh,plan,receipt=>{
       const indices=mesh.i.length
-      frameOpenings(mesh,plan)
-      onApplied?.({...receipt,...(plan.exposure&&{exposure:plan.exposure,clearance:plan.clear,view:[plan.x,plan.z,plan.nx,plan.nz]}),triangles:receipt.triangles+(mesh.i.length-indices)/3})
+      for(const bay of plan.bands??[plan]) frameOpenings(mesh,bay)
+      onApplied?.({...receipt,bays:plan.bands?.length??1,coverage:plan.covered??(2*plan.half/plan.width),span:plan.span??(2*plan.half/plan.width),wallWidth:plan.width,...(plan.exposure&&{exposure:plan.exposure,clearance:plan.clear,view:[plan.x,plan.z,plan.nx,plan.nz]}),triangles:receipt.triangles+(mesh.i.length-indices)/3})
     })
   }
 }

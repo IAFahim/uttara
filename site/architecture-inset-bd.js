@@ -44,7 +44,7 @@ const eligibleStreet=(o,y)=>Math.abs(y)<=.60&&street.test(o.f.highway)&&o.f.acce
 
 export function insetFront(model,o,{context=false,priorParts,shops,irregular=false,eligibleRoads=false,separate,onBlocked,yard=false,maxArea=465,maxYardVertices=12}={}){
  const f=o?.f,p=o?.rr?.[0]
- if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!/^w\d+$/.test(o.id)||o.rr.length!==1||p.length<3||p.length>(yard?maxYardVertices:12)||
+ if(!context||priorParts!==0||!model?.grid||!f||!residential.test(f.type)||!(/^w\d+$/.test(o.id)&&o.rr.length===1||yard&&separate&&f.type==='yes'&&/^r\d+$/.test(o.id)&&o.rr.length>1)||p.length<3||p.length>(yard?maxYardVertices:12)||
      f.name||f.amenity||f.office||f.leisure||f.tourism||f.shop||f.man_made||f.part||f['building:part']||f.landmark||f.heightReview||
      o.art?.photoPlaced||o.art?.reference||o.art?.retailBuilding||shops?.length||o.area<12||o.area>maxArea)return null
  const {min,h,levels}=buildingMeasures(o),H=h-min
@@ -57,7 +57,7 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
  for(let i=0;i<p.length;i++){
   const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],width=Math.hypot(dx,dz)
   const narrow=yard==='narrow'||yard==='quarter'||yard==='gap'
-  if(width<(narrow?1.95:2.1)||width>28)continue
+  if((yard==='long'||yard==='multi') ? width<=28||width>45 : width<(narrow?1.95:2.1)||width>28)continue
   const ux=dx/width,uz=dz/width,nx=sign*uz,nz=-sign*ux,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
   const half=narrow?.37:Math.min(width*.31,1.17),depth=clamp(width*.055,.13,.22)
   const at=(u,d)=>[x+u*ux-d*nx,z+u*uz-d*nz]
@@ -66,21 +66,27 @@ export function insetFront(model,o,{context=false,priorParts,shops,irregular=fal
    if(width<(narrow?1.95:2.6))continue
    const span=width*.5-half-.65
    const count=Math.ceil(span/.55)
-   const offsets=yard==='narrow'?(span>=.3?[0,-span,span]:[0]):yard==='quarter'?(span>=.6?[-span*.5,span*.5]:[]):yard==='gap'?(count>1?Array.from({length:2*count-1},(_,i)=>(i-count+1)*span/count).filter(v=>Math.abs(v)>.05&&Math.abs(Math.abs(v)-span*.5)>.05):[]):yard==='offset'?(span>=.3?[-span,span]:[]):[0]
+   const bands=[]; const n=2*Math.floor((width-.5)/9)+1;
+   const offsets=yard==='multi'?Array.from({length:n},(_,i)=>(i-(n-1)/2)*width/n):yard==='narrow'?(span>=.3?[0,-span,span]:[0]):yard==='quarter'?(span>=.6?[-span*.5,span*.5]:[]):yard==='gap'?(count>1?Array.from({length:2*count-1},(_,i)=>(i-count+1)*span/count).filter(v=>Math.abs(v)>.05&&Math.abs(Math.abs(v)-span*.5)>.05):[]):yard==='offset'?(span>=.3?[-span,span]:[]):[0]
    for(const offset of offsets){
     const shifted=(u,d)=>at(u+offset,d)
     if(!containsInsetStrip(p,i,shifted,half,depth+.035))continue
-    for(const clear of [8,4.5]){
+    if(o.rr.length>1){
+     const strip=[shifted(-half-.25,-.025),shifted(half+.25,-.025),shifted(half+.25,depth+.065),shifted(-half-.25,depth+.065)]
+     if(o.rr.slice(1).some(hole=>!separate(strip,hole)))continue
+    }
+    for(const clear of yard==='long'||yard==='multi'?[8]:[8,4.5]){
      const c=[shifted(-half-.24,-.02),shifted(half+.24,-.02),shifted(half+.24,-clear),shifted(-half-.24,-clear)]
      if(!p.every((q,k)=>separated(c,[q,p[(k+1)%p.length]])))continue
      c[0]=shifted(-half-.24,depth+.025);c[1]=shifted(half+.24,depth+.025)
      if(!corridorIsClear(model,o,c,separate))continue
      const score=Math.abs(width-5)*.09-clear,cx=x+offset*ux,cz=z+offset*uz
-     if(!best||score<best.score-1e-9||Math.abs(score-best.score)<=1e-9&&(cx<best.x||cx===best.x&&cz<best.z))
-      best={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x:cx,z:cz,offset,levels:clamp(Math.round(levels),1,5),score,clear,mode:'style-estimate',exposure:'yard'}
+     const bay={id:o.id,edge:i,a,b,min,h,width,half,depth,ux,uz,nx,nz,x:cx,z:cz,offset,levels:clamp(Math.round(levels),1,5),score,clear,mode:'style-estimate',exposure:'yard'};
+     if(yard==='multi')bands.push(bay); else if(!best||score<best.score-1e-9||Math.abs(score-best.score)<=1e-9&&(cx<best.x||cx===best.x&&cz<best.z)) best=bay
      break
     }
    }
+   if(yard==='multi'&&bands.length>=3){const covered=2*half*bands.length/width, span=(bands.at(-1).offset-bands[0].offset+2*half)/width;if(covered>=.25&&span>=.55&&(!best||covered>best.covered+1e-9||Math.abs(covered-best.covered)<1e-9&&span>best.span)){const center=bands.reduce((l,r)=>Math.abs(l.offset)<Math.abs(r.offset)?l:r);best={...center,covered,span,bands};}}
    continue
   }
   const options={radius:38,paved:true,elevation:0}
@@ -150,7 +156,7 @@ export function insetMesh(mesh,plan,onApplied){
  if(!plan)return mesh
  const target=Object.create(mesh)
  target.wall=(a,b,lo,hi,mat,...rest)=>{
-  if(a===plan.a&&b===plan.b&&lo===plan.min&&hi===plan.h){const start=mesh.i.length,n=writeInsetWall(mesh,plan,mat);if(n)onApplied?.({id:plan.id,mode:plan.mode,openings:n,triangles:(mesh.i.length-start)/3})}
+  if(a===plan.a&&b===plan.b&&lo===plan.min&&hi===plan.h){const start=mesh.i.length; let n=0; if(plan.bands){const v=plan.bands;for(let i=0;i<v.length;i++){const p=v[i],lo=i?(v[i-1].offset+p.offset)/2:-p.width/2,hi=i===v.length-1?p.width/2:(p.offset+v[i+1].offset)/2; if(!(hi-lo>2*p.half&&p.offset-lo>p.half&&hi-p.offset>p.half))throw Error('Unsealed bay interval'); n+=writeInsetWall(mesh,{...p,width:hi-lo,offset:p.offset-(hi+lo)/2},mat);}}else n=writeInsetWall(mesh,plan,mat);if(n)onApplied?.({id:plan.id,mode:plan.mode,openings:n,triangles:(mesh.i.length-start)/3})}
   else mesh.wall(a,b,lo,hi,mat,...rest)
  }
  return target

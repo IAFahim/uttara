@@ -53,7 +53,7 @@ jobs:
                   after["inputHashes"].pop(path)
               inset = "architecture-inset-bd.js"
               assert before["inputHashes"].pop(inset) == "9f9346d00bc421127f7aed84c8dac54c1e0979a6338846f9a7cfa952e5fa9198", name + ": unexpected pinned inset implementation"
-              assert after["inputHashes"].pop(inset) == "6786c23180803658e278777ca28387a66a68ea8566afc05db9dcb10615d015ca", name + ": unexpected candidate inset implementation"
+              assert after["inputHashes"].pop(inset) == "66c113e3622be30ddbd59328e15dc285c6c7b12a49daabd228876990b3592b18", name + ": unexpected candidate inset implementation"
               assert before == after, name + ": source coverage or baseline statistics changed"
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

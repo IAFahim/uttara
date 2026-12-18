@@ -214,3 +214,102 @@ for(const f of [{...industrial.f,name:'Named factory'},
  assert.deepEqual(out.meshed,out.stock)
  assert.deepEqual(out.receipts,[])
 }
+
+const yardExpect=new Map([
+ ['r17232470',1],['r7345041',1],['r7346847',1],
+ ['w1030629517',7],['w1032421691',1],['w1035193889',7],['w352023897',7],['w352025193',7],
+ ['w441737427',7],['w500376065',6],['w501376335',7],['w501608588',1],['w501946155',7],
+ ['w501962270',1],['w502252048',7],['w502526457',9],['w502544826',5],['w505279422',9],
+ ['w508660861',7],['w508660883',7],['w976818276',7],['w991191768',7]
+])
+const yardBounds=m=>Array.from({length:3},(_,a)=>{
+ const v=m.v.filter((_,i)=>i%11===a)
+ return [Math.min(...v),Math.max(...v)]
+})
+const yardRoof=m=>Array.from({length:m.i.length/3},(_,i)=>m.i.slice(i*3,i*3+3).map(k=>m.v.slice(k*11,k*11+11)))
+ .filter(t=>t.every(v=>v[9]===6&&v[1]===t[0][1]&&v[4]>.95))
+const yardDist=(p,a,b)=>{
+ const x=b[0]-a[0],z=b[1]-a[1],d=x*x+z*z
+ const q=d?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*z)/d)):0
+ return Math.hypot(p[0]-a[0]-q*x,p[1]-a[1]-q*z)
+}
+const yardCross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+const yardIn=(p,ring)=>{
+ let count=0
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],b=ring[(i+1)%ring.length]
+  if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<a[0]+(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1]))count++
+ }
+ return count%2===1
+}
+const yardGap=(a,b)=>{
+ if(yardIn(a[0],b)||yardIn(b[0],a))return 0
+ let gap=Infinity
+ for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++){
+  const p=a[i],q=a[(i+1)%a.length],r=b[j],s=b[(j+1)%b.length]
+  if(yardCross(p,q,r)*yardCross(p,q,s)<0&&yardCross(r,s,p)*yardCross(r,s,q)<0)return 0
+  gap=Math.min(gap,yardDist(p,r,s),yardDist(q,r,s),yardDist(r,p,q),yardDist(s,p,q))
+ }
+ return gap
+}
+const yardNeighborIndex=[...new Set([...model.grid.values()].flat())].filter(o=>o.layer==='buildings')
+const yardPlans={context:true,priorParts:0,maxArea:900,maxYardVertices:24,irregular:true,eligibleRoads:true,separate:frontageSeparated,yard:'multi'}
+let yardOpeningCount=0,yardMultiCount=0
+for(const [id,bays] of yardExpect){
+ const o=model.registry.get('buildings:'+id),n=receipts.length,before=mesh(id,base),after=mesh(id,preview)
+ assert.equal(receipts.length,n+1,id+' did not emit a yard-side opening')
+ const hit=receipts.at(-1)
+ assert.equal(hit.id,id)
+ assert.equal(hit.exposure,'yard')
+ assert.equal(hit.clearance,8)
+ assert.equal(hit.bays??1,bays,id+' window-bay count')
+ assert.equal(hit.openings,bays*3,id+' must emit three real openings per bay')
+ assert.equal((after.i.length-before.i.length)/3,bays*62-2,id+' index-count coverage')
+ assert.ok(yardBounds(before).flat().every((n,i)=>Math.abs(n-yardBounds(after).flat()[i])<1e-8),id+' world bounds moved')
+ const ro=yardRoof(before)
+ assert.ok(ro.length,id+' has no roof control')
+ assert.deepEqual(yardRoof(after),ro,id+' roof changed')
+ yardOpeningCount+=hit.openings
+ if(bays===1)continue
+ yardMultiCount++
+ const plan=insetFront(model,o,yardPlans)
+ assert.equal(plan.bands.length,bays,id+' plan vs renderer band count')
+ assert.equal(plan.covered,hit.coverage)
+ assert.equal(plan.span,hit.span)
+ assert.ok(plan.covered>=.25&&plan.span>=.55,id+' sparse centered ribbon does not qualify')
+ assert.ok(plan.width>28&&plan.width<=45)
+ for(const [i,p] of plan.bands.entries()){
+  assert.equal(p.edge,plan.edge)
+  assert.equal(p.depth,.22)
+  assert.equal(p.half,1.17)
+  assert.ok(Math.abs(p.offset)+p.half+.025<p.width/2)
+  if(i)assert.ok(p.offset-plan.bands[i-1].offset>2*p.half+.5,id+' adjacent strips overlap')
+  const at=(x,d)=>[p.x+x*p.ux-d*p.nx,p.z+x*p.uz-d*p.nz]
+  const n=p.half+.24,strip=[at(-n,-.02),at(n,-.02),at(n,-8),at(-n,-8)]
+  assert.ok(yardGap(strip,o.rr[0])>.005,id+' yard ray crossed its own perimeter')
+  for(const x of [-p.half,0,p.half])for(const d of [.025,p.depth,p.depth+.035]){
+   const v=at(x,d)
+   assert.ok(yardIn(v,o.rr[0])&&!o.rr.slice(1).some(h=>yardIn(v,h)),id+' recess penetrated its received shell')
+  }
+  const lx=Math.min(...strip.map(x=>x[0]))-.005,lz=Math.min(...strip.map(x=>x[1]))-.005
+  const hx=Math.max(...strip.map(x=>x[0]))+.005,hz=Math.max(...strip.map(x=>x[1]))+.005
+  for(const b of yardNeighborIndex)
+   if(b!==o&&b.b[0]<=hx&&b.b[2]>=lx&&b.b[1]<=hz&&b.b[3]>=lz)assert.ok(yardGap(strip,b.rr[0])>.005,id+' band strikes '+b.id)
+ }
+}
+assert.equal(yardOpeningCount,357)
+assert.equal(yardMultiCount,16)
+const yardTarget=model.registry.get('buildings:w508660861'),yardOriginal=insetFront(model,yardTarget,yardPlans)
+const yardMiddle=yardOriginal.bands.find(p=>p.offset===0),yardCenter=[yardMiddle.x+yardMiddle.nx*5,yardMiddle.z+yardMiddle.nz*5]
+const buffer=.22
+const yardInjected={id:'test-neighbor-in-certified-strip',layer:'buildings',rr:[[
+ [yardCenter[0]-buffer,yardCenter[1]-buffer],[yardCenter[0]+buffer,yardCenter[1]-buffer],
+ [yardCenter[0]+buffer,yardCenter[1]+buffer],[yardCenter[0]-buffer,yardCenter[1]+buffer]
+]],b:[yardCenter[0]-buffer,yardCenter[1]-buffer,yardCenter[0]+buffer,yardCenter[1]+buffer]}
+const yardGrid=new Map(model.grid)
+const yardCell=yardCenter.map(v=>Math.floor(v/512)).join(',')
+yardGrid.set(yardCell,[...(yardGrid.get(yardCell)??[]),yardInjected])
+const yardBlocked=insetFront({...model,grid:yardGrid},yardTarget,yardPlans)
+assert.ok(yardBlocked?.bands.length>=3,'blocked middle should not erase other eligible strips')
+assert.ok(yardBlocked.bands.every(p=>Math.hypot(p.x-yardMiddle.x,p.z-yardMiddle.z)>p.half),'blocked middle was not rejected')
+console.log('PASS: all 22 yard-side receipts; 357 windows, 16 multibay walls, unchanged bounds/roofs and synthetic obstruction rejection')
