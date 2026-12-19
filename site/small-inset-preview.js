@@ -1,6 +1,7 @@
 import {swatch} from './render-geometry.js'
 import {emitCityFacades} from './city-building.js'
 import {insetFront,insetMesh} from './architecture-inset-bd.js'
+import {commercialUpperPlan,commercialUpperMesh} from './commercial-upper-preview.js'
 
 import {industrialWallMesh,industrialWallPlan} from './industrial-wall-preview.js'
 export function makeSmallInsetPreview(model,shops,base,onApplied){
@@ -22,7 +23,8 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
     if(plan===undefined){
       const options={context:true,shops:shops.get(o.id),detailed:true}
       const frontage={...options,maxArea:900,maxYardVertices:o.f.type==='yes'?24:12,irregular:true,eligibleRoads:true,priorParts:emitCityFacades(model,o,options,()=>{}).parts}
-      if(o.area<12)plan=insetFront(model,o,{...frontage,minArea:8,maxArea:12,yard:'narrow',separate:frontageSeparated})
+      if(o.f.type==='commercial')plan=commercialUpperPlan(model,o,options.shops,frontage.priorParts,frontageSeparated)
+      else if(o.area<12)plan=insetFront(model,o,{...frontage,minArea:8,maxArea:12,yard:'narrow',separate:frontageSeparated})
       else{
         let retry=false
         plan=insetFront(model,o,{...frontage,onBlocked:(a,b)=>{
@@ -39,6 +41,7 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
       plans.set(o,plan)
     }
     if(!plan)return mesh
+    if(o.f.type==='commercial')return commercialUpperMesh(mesh,plan,frameOpenings,onApplied)
     return insetMesh(mesh,plan,receipt=>{
       const indices=mesh.i.length
       for(const bay of plan.bands??[plan]) frameOpenings(mesh,bay)
@@ -56,9 +59,11 @@ function frameOpenings(mesh,p){
     if(nx*uz-nz*ux<0)mesh.quad(e,c,b,a)
     else mesh.quad(a,b,c,e)
   }
-  for(let floor=0;floor<levels;floor++){
+  const firstFloor=p.firstFloor??0
+  for(let floor=firstFloor;floor<levels;floor++){
     const y0=min+pitch*(floor+.28)+.07,y1=min+pitch*(floor+.73)-.07
-    patch(split-w,split+w,y0,y1,depth-.026)
+    const mullion=firstFloor?0:split
+    patch(mullion-w,mullion+w,y0,y1,depth-.026)
     if(half>.74){
       const mid=y0+(y1-y0)*.43
       patch(-half+.07,half-.07,mid-w,mid+w,depth-.033)

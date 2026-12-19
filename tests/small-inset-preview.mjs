@@ -348,3 +348,5 @@ for(const v of [
 }
 console.log('compact red/green + six strict negative controls passed')
 }
+
+await import("./commercial-upper-preview.mjs")
