@@ -3,6 +3,7 @@ import {emitCityFacades} from './city-building.js'
 import {insetFront,insetMesh} from './architecture-inset-bd.js'
 import {commercialUpperPlan,commercialUpperMesh} from './commercial-upper-preview.js'
 
+import {courtyardRecessPlan,courtyardRecessMesh} from './courtyard-recess-preview.js'
 import {industrialWallMesh,industrialWallPlan} from './industrial-wall-preview.js'
 export function makeSmallInsetPreview(model,shops,base,onApplied){
   const plans=new WeakMap()
@@ -17,6 +18,15 @@ export function makeSmallInsetPreview(model,shops,base,onApplied){
         plans.set(o,plan)
       }
       return plan?industrialWallMesh(mesh,plan,onApplied):mesh
+    }
+    if(o.area>900&&o.rr.length>1&&o.f.type==='yes'){
+      let plan=plans.get(o)
+      if(plan===undefined){
+        const options={context:true,shops:shops.get(o.id),detailed:true}
+        plan=courtyardRecessPlan(model,o,options.shops,emitCityFacades(model,o,options,()=>{}).parts,frontageSeparated)
+        plans.set(o,plan)
+      }
+      return plan?courtyardRecessMesh(mesh,plan,onApplied):mesh
     }
     if(o.area<8||o.area>900)return mesh
     let plan=plans.get(o)

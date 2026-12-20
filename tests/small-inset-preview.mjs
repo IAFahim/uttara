@@ -350,3 +350,5 @@ console.log('compact red/green + six strict negative controls passed')
 }
 
 await import("./commercial-upper-preview.mjs")
+
+await import("./courtyard-recess-preview.mjs")
