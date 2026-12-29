@@ -25,6 +25,7 @@ assert.throws(()=>exportTiles(trial,16,{version:1,origin:{lat:24,lon:90.379},sur
 assert.throws(()=>exportTiles(trial,0))
 if(!process.argv.includes('--source-only')){
   await import('../tests/model-gallery.mjs')
+  await import('../tests/mrt6-grade.mjs')
   const w=JSON.parse(await readFile('site/data/world.json','utf8'))
   assert.ok(Array.isArray(w.roads)&&w.roads.length>50)
   assert.ok(Array.isArray(w.buildings)&&w.buildings.length>100)
