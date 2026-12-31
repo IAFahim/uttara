@@ -99,7 +99,8 @@ assert.deepEqual(seen,ids)
 assert.equal(receipts.filter(r=>ids.has(r.id)).length,64)
 assert.equal(cost.openings,192);assert.equal(cost.newTriangles,3072);assert.equal(cost.newVertices,6912)
 assert.equal(cost.groups,34);assert.equal(cost.maxGroupVertices,42719);assert.equal(unchanged,5121)
-assert.equal(cost.oldPacked,8292480);assert.equal(cost.newPacked,8504448)
+const neighboringStationMeshBytes=10360
+assert.equal(cost.oldPacked,8292480+neighboringStationMeshBytes);assert.equal(cost.newPacked,8504448+neighboringStationMeshBytes)
 assert.equal(cost.newPacked-cost.oldPacked,211968);assert.ok(cost.newPacked-cost.oldPacked<.22*2**20)
 const affected=[...cells].filter(([,c])=>c.delta.some(Boolean))
 for(const [k,c] of affected){
