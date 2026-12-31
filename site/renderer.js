@@ -28,11 +28,13 @@ function surfaceGL(gl,mesh,can32,shadow=false){let out=[];if(!mesh.i.length)retu
 function bbox(data){if(Array.isArray(data.bounds)&&data.bounds.length===4&&data.bounds.every(Number.isFinite))return data.bounds;let b=[Infinity,Infinity,-Infinity,-Infinity];for(const f of [...(data.roads||[]),...(data.buildings||[])])for(const q of f.pts||[]){b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[0]);b[3]=Math.max(b[3],q[1])}if(!b.every(Number.isFinite))throw Error('Missing projected map extent');return b}
 const clearSurface=(gl,g)=>{for(const q of g){gl.deleteBuffer(q.vb);gl.deleteBuffer(q.ib)}};
 // Only the drawing pass follows a fitted lot. Keep source audits and the spatial index on the mapped feature.
-export function emitRenderedFacades(model,o,options,emitBox){
+export function emitRenderedFacades(model,o,options,emitBox,emit=emitCityFacades){
+ // A moved or cut lot is not covered by the service-bay road check, so it keeps the plain facades.
+ if(o.lotSetback)emit=emitCityFacades
  const shift=o.lotSetback?.offset
- if(shift)return emitCityFacades(model,o,options,q=>emitBox({...q,x:q.x+shift[0],z:q.z+shift[1]}))
+ if(shift)return emit(model,o,options,q=>emitBox({...q,x:q.x+shift[0],z:q.z+shift[1]}))
  const front=o.lotSetback?.fitFront?{...o,rr:o.lotSetback.rings,frontOwner:o}:o
- return emitCityFacades(model,front,options,emitBox)
+ return emit(model,front,options,emitBox)
 }
 export async function createUttaraRenderer(canvas,options){
  const world=options.data||options.world;const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance',depth:true,stencil:true});if(!gl||gl.getParameter(gl.STENCIL_BITS)<2)throw Error('WebGL is unavailable');
@@ -40,6 +42,8 @@ export async function createUttaraRenderer(canvas,options){
  const mod=await import('./modules.js').catch(()=>null),cityStyle=options.cityStyle!==false,profile=(f,c)=>cityProfile(f,c,cityStyle);
  const model=makeFeatures(world,profile,gameFootprintFor),bounds=bbox(world),[x0,n0,x1,n1]=bounds,cx=(x0+x1)/2,cn=(n0+n1)/2,span=Math.max(x1-x0,n1-n0,50);
  const realShops=options.streetEvidence?.byBuilding??new Map(), utilities=createUtilityLayer(options.streetEvidence,bounds);
+ const servicePreview=cityStyle&&new URLSearchParams(globalThis.location?.search??'').get('service-bays')==='1'
+ const emitCloseFacades=servicePreview?(await import('./service-bays.js')).emitServiceBayFacades:emitCityFacades
  const starterCells=cityStyle?buildPainterGrid(world,model):[]
  const ap=new URLSearchParams(globalThis.location?.search??'')
  const roadFrameRequested=ap.get('painter-area')==='sector3-road-frame'
@@ -265,18 +269,20 @@ export async function createUttaraRenderer(canvas,options){
  }
  let facadeMesh=null,facadeCell='',detailAnchor=null;
  function updateCloseDetail(){const enabled=layers.props&&layers.buildings;
-  if(enabled&&detailAnchor?.mode===mode&&Math.hypot(x-detailAnchor.x,n-detailAnchor.n)<44)return;
-  const key=enabled?mode+','+Math.floor(x/35)+','+Math.floor(n/35):'-';if(key===facadeCell)return;facadeCell=key;retire(facadeMesh);facadeMesh=null;if(!enabled||!mod?.emitDetail){detailAnchor=null;return}
+  const showServiceBays=servicePreview&&!painterEdit;
+  if(enabled&&detailAnchor?.showServiceBays===showServiceBays&&detailAnchor?.mode===mode&&Math.hypot(x-detailAnchor.x,n-detailAnchor.n)<44)return;
+  const key=enabled?mode+','+Math.floor(x/35)+','+Math.floor(n/35)+','+showServiceBays:'-';if(key===facadeCell)return;facadeCell=key;retire(facadeMesh);facadeMesh=null;if(!enabled||!mod?.emitDetail){detailAnchor=null;return}
   const candidates=new Set(),inStreet=mode==='street',radius=inStreet?118:145,px0=(Math.floor(x/35)+.5)*35,pz0=(Math.floor(n/35)+.5)*35;
-  detailAnchor={x:px0,n:pz0,mode};
+  detailAnchor={x:px0,n:pz0,mode,showServiceBays};
   for(let i=Math.floor((px0-radius)/512);i<=Math.floor((px0+radius)/512);i++)for(let j=Math.floor((pz0-radius)/512);j<=Math.floor((pz0+radius)/512);j++)for(const o of model.grid.get(i+','+j)||[])if(o.layer==='buildings'&&Math.hypot(o.cx-px0,o.cn-pz0)<radius)candidates.add(o);
   const m=new Mesh(),sorted=[...candidates].sort((a,b)=>(a.cx-px0)**2+(a.cn-pz0)**2-(b.cx-px0)**2-(b.cn-pz0)**2||(a.id<b.id?-1:a.id>b.id?1:0));
-  let placed=0,attempts=0
+  let placed=0,attempts=0,serviceBays=0
   for(const o of sorted){
    if(replaced.has(o.id)||o.art?.photoPlaced||(!cityStyle&&o.art?.kind==='mapped-shell'&&!realShops.has(o.id)))continue
    if(++attempts>128||placed>=(inStreet?45:37))break
-   const r=emitRenderedFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet},q=>m.box(q))
-   if(r.parts>0)placed++
+   const r=emitRenderedFacades(model,o,{context:cityStyle,shops:realShops.get(o.id),detailed:inStreet,serviceBays:showServiceBays&&serviceBays<4},q=>m.box(q),emitCloseFacades)
+   if(r.serviceBays)serviceBays++
+   else if(r.parts>0)placed++
   }
   emitUtilityDetail(utilities,{x:px0,z:pz0,radius,lod:inStreet?2:1},m);
   facadeMesh=stage(m,'props',[px0-radius-70,pz0-radius-70,px0+radius+70,pz0+radius+70])
