@@ -110,7 +110,14 @@ export async function createUttaraRenderer(canvas,options){
  const replaced=new Set()
  if(painterCells.length)for(const g of model.groups)if(g.layer==='buildings')g.features=g.features.filter(o=>{if(!(mapDraft?seedPlan.replacedIds.has(o.id):isInPaint(o)))return true;replaced.add(o.id);return false})
  const gameWallSelections=new Map();
- const insetWalls=insetBuilder(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
+ const sourceInsetWalls=insetBuilder(model,realShops,cityStyle,r=>{if(r.basis===riversEdgeBasis||r.basis===sourceWallBasis)gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'});else if(r.basis?.startsWith('game-only-'))gameWallSelections.set(r.id,{mode:'game-only-facade-estimate'})},true,true,options.streetEvidence)
+ let insetWalls=sourceInsetWalls
+ if(cityStyle&&!roadFrameRequested&&new URLSearchParams(globalThis.location?.search??'').get('small-insets')==='1'){
+  const {makeSmallInsetPreview}=await import('./small-inset-preview.js')
+  const inset=makeSmallInsetPreview(model,realShops,sourceInsetWalls,r=>gameWallSelections.set(r.id,{mode:'modeled-facade-estimate'}))
+  // The insets are planned on mapped walls, so a moved or cut lot keeps the walls that match it.
+  insetWalls=(mesh,o)=>o.lotSetback?sourceInsetWalls(mesh,o):inset(mesh,o)
+ }
 
  const overrides=new Map(),byGroup=new Map(),surfaces=[],layers={roads:true,buildings:true,water:true,channels:true,land:true,props:true,shadows:true},stats={triangles:0,drawCalls:0,tiles:model.groups.length,gpuBytes:0,textureFiles:3};
  const inv=1/Math.sqrt(2);let mode='orbit',light='gold',x=cx,n=cn,heading=.18,pitch=.82,distance=span,streetPitch=.04,streetElevation=1.74,lens=tan,disposed=false,last=performance.now(),frame=0,viewDirty=true,selected=null;

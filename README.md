@@ -27,6 +27,8 @@ python3 -m http.server 8000 --directory site
 
 The source data cover a roughly 9 × 7 km Uttara study area with all 18 mapped sector centres, not 18 verified administrative boundaries. Source IDs and shared source road nodes connect the geography; building heights, road widths without measurements, bridge profiles and the flat ground plane are blockout approximations. The 3D explorer is not a collision-checked game build.
 
+After starting the server, open [Recessed windows preview](http://localhost:8000/?small-insets=1) to see modeled windows on eligible residential shells, including buildings with roof parapets and footprints up to 465 m². When no street-facing wall qualifies, the preview can add recessed windows on a side with at least 4.5 m of clear space in the modeled footprints. It adds no doors or public access there. Existing façades, roofs, footprints, and the default map stay unchanged. Openings are estimates, not field-verified. Run `node tests/small-inset-preview.mjs` for the matched walls, blocked-yard case, and existing-building controls.
+
 Export modular tiles with `node tools/export-tiles.mjs site/data/world.json uttara-tiles.json 256`. You can append an exported surface-overrides file to apply authored mud, asphalt or concrete by source segment. See [production structure](docs/production-map.md), the [art kit](docs/modular-assets.md) and [data provenance](data/README.md).
 
 Clone with `git clone https://github.com/IAFahim/uttara.git`; see the preserved feature histories with `git branch -a`.
