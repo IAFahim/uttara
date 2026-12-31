@@ -204,6 +204,7 @@ jobs:
             node tests/exterior-008-071.mjs
             node tests/landmarks/sector18-east.mjs
             node tests/small-wall-geometry.mjs
+            node tests/service-bays.mjs
             node tests/sector18-flat-estimate.mjs --installed
             node tests/inset-single-gap-v13.mjs
             node tests/diabari-width-witness.mjs
