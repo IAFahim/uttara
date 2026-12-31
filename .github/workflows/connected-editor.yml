@@ -42,6 +42,7 @@ jobs:
           node tools/check-city-buildings.mjs --out "$receipt/city-building-coverage.json"
           node tools/check-city-buildings.mjs --game --out "$receipt/game-building-coverage.json"
           python3 - "$receipt" <<'PY'
+          import hashlib
           import json
           from pathlib import Path
           import sys
@@ -54,6 +55,13 @@ jobs:
               inset = "architecture-inset-bd.js"
               assert before["inputHashes"].pop(inset) == "9f9346d00bc421127f7aed84c8dac54c1e0979a6338846f9a7cfa952e5fa9198", name + ": unexpected pinned inset implementation"
               assert after["inputHashes"].pop(inset) == "a4ece7aa22eac502765f55ee585458a9aff33efe331c0c27bbbc083fc3561222", name + ": unexpected candidate inset implementation"
+              def sha(path):
+                  return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+              assert after["inputHashes"].pop("mrt6-station-grade.js") == sha("site/mrt6-station-grade.js")
+              assert after.pop("auditScriptSha256") == sha("tools/check-city-buildings.mjs")
+              before.pop("auditScriptSha256")
+              assert after["summary"]["mainTriangles"] - before["summary"]["mainTriangles"] == 519, name + ": unexpected MRT-6 mesh delta"
+              after["summary"]["mainTriangles"] -= 519
               assert before == after, name + ": source coverage or baseline statistics changed"
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
